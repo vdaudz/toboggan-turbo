@@ -46,6 +46,7 @@ func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 		var human: bool = e.input != null
 		r.setup(track, i, e.kind, human, "J%d" % (i + 1) if human else "CPU")
 		r.place_at(Track.START_S, lanes[i])
+		r.ready_start()
 		r.event.connect(_on_event)
 		racers.append(r)
 		if human:
@@ -230,6 +231,8 @@ func _collide() -> void:
 			var b := racers[j]
 			if a.crashed or b.crashed or a.locked:
 				continue
+			if a.lane >= 0 and b.lane >= 0 and a.lane != b.lane:   # chacun son couloir
+				continue
 			var dx := b.pos - a.pos
 			if absf(dx.y) > 1.8:
 				continue
@@ -388,7 +391,7 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_popup(r, "QUARTER-PIPE !", Color("8be36b"), 0.9)
 			_sound_for(r, "jump")
 		"trick":
-			_popup(r, "%s  +%d" % [SledModels.TRICKS[r.kind], int(x)], Color("ffd23c"), 1.3)
+			_popup(r, "%s  +%d" % [SledModels.trick_name(r.kind, r.trick_turns), int(x)], Color("ffd23c"), 1.3)
 			_sound_for(r, "boost")
 			Fx.burst(self, r.pos + Vector3.UP * 0.5, 16, 10, 1.1)
 		"trickstart": _sound_for(r, "jump")

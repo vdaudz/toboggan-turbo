@@ -14,7 +14,7 @@ var slots := []            # joueurs inscrits : {input, kind, ready}
 var totals := [0, 0, 0, 0]
 var style_totals := [0, 0, 0, 0]
 var round_no := 0
-var cpu_kinds := [0, 1, 2, 3]
+var cpu_kinds := range(SledModels.NAMES.size())
 var level := 1            # difficulté des CPU : 0 facile, 1 moyen, 2 difficile
 var last_results: Array = []
 var style_results: Array = []
@@ -24,6 +24,7 @@ var _auto := 0
 var _shots := []
 var _shot_dir := ""
 var _clock := 0.0
+var _from := 0.0        # --from=s : la démo commence à ce moment de la course
 var _busy := false
 
 func _ready() -> void:
@@ -57,6 +58,8 @@ func _ready() -> void:
 			_shot_dir = v.get_slice(":", 0)
 			for x in v.get_slice(":", 1).split(","):
 				_shots.append(float(x))
+		elif a.begins_with("--from="):
+			_from = float(a.get_slice("=", 1))
 		elif a.begins_with("--sim="):
 			_simulate(int(a.get_slice("=", 1)))
 			return
@@ -67,7 +70,7 @@ func _ready() -> void:
 	elif page == "select" or page == "results":
 		_goto_title()
 		for i in 3:
-			slots.append({input = PlayerInput.new([-1, -2, 0][i]), kind = i, ready = i == 1})
+			slots.append({input = PlayerInput.new([-1, -2, 0][i]), kind = i + (4 if "--new" in OS.get_cmdline_user_args() else 0), ready = i == 1})
 		_goto_select()
 		if page == "results":
 			start_race()
@@ -96,6 +99,12 @@ func _process(dt: float) -> void:
 	while state == RACE and race and not _shots.is_empty() and _shots[0] - _clock > 0.7 and race.state != "over":
 		race.step(1.0 / 30.0)
 		_clock += 1.0 / 30.0
+	if _from > 0.0 and state == RACE and race:
+		while race.time < _from and race.state != "over":
+			race.step(1.0 / 60.0)
+		_from = 0.0
+		for c in race.cams:
+			c.first = true
 	for j in Input.get_connected_joypads():
 		if not devices.has(j):
 			devices[j] = PlayerInput.new(j)
@@ -138,7 +147,8 @@ func _goto_title() -> void:
 	Sfx.music(true)
 
 func _demo_race() -> void:
-	_new_race([{kind = 0, input = null}, {kind = 1, input = null}, {kind = 2, input = null}, {kind = 3, input = null}], true)
+	cpu_kinds.shuffle()
+	_new_race(range(4).map(func(i): return {kind = cpu_kinds[i], input = null}), true)
 	race.over.connect(func(_r): _demo_race.call_deferred())
 	_views([race.racers[randi() % 4]], false)
 
@@ -178,7 +188,7 @@ func _select() -> void:
 			Sfx.play("ui")
 		if not sl.ready:
 			if p.just("left") or p.just("right"):
-				sl.kind = posmod(sl.kind + (1 if p.just("right") else -1), 4)
+				sl.kind = posmod(sl.kind + (1 if p.just("right") else -1), SledModels.NAMES.size())
 				Sfx.play("ui")
 			if p.just("ok"):
 				sl.ready = true
@@ -214,6 +224,10 @@ func start_race() -> void:
 	for a in OS.get_cmdline_user_args():   # test visuel : --kind=N, traîneau du pilote suivi
 		if a.begins_with("--kind="):
 			e[0].kind = int(a.get_slice("=", 1))
+		elif a.begins_with("--kinds="):   # les quatre : --kinds=4,5,6,7
+			var q := a.get_slice("=", 1).split(",")
+			for i in q.size():
+				e[i].kind = int(q[i])
 	_new_race(e, false)
 	race.over.connect(_on_over)
 	var v := []
@@ -337,9 +351,16 @@ func _on_results() -> void:
 func _simulate(n: int) -> void:
 	_busy = true
 	Sfx.music(false)
-	var sums := [0.0, 0.0, 0.0, 0.0]
-	var wins := [0, 0, 0, 0]
-	var prof := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+	var nk := SledModels.NAMES.size()
+	var sums := []
+	var wins := []
+	var runs := []
+	var prof := []
+	for i in nk:
+		sums.append(0.0)
+		wins.append(0)
+		runs.append(0)
+		prof.append([0.0, 0.0, 0.0, 0.0])
 	var s0 := 0
 	var lv := -1          # --level=N : un pilote type « bon joueur » contre 3 CPU de ce niveau
 	var ref := [0, 0.0]   # victoires et avance moyenne de ce pilote
@@ -354,7 +375,7 @@ func _simulate(n: int) -> void:
 		race.silent = true
 		race.set_process(false)
 		world.add_child(race)
-		var kinds := [0, 1, 2, 3]
+		var kinds := range(nk)   # 4 traîneaux différents, tirés au sort
 		seed(q)
 		kinds.shuffle()
 		var e := []
@@ -391,16 +412,17 @@ func _simulate(n: int) -> void:
 					m[r][3] += 1.0 / 60.0
 				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
-				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 1800:
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < track.length - 40:
 					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
 		var line := "course %d : " % q
 		for r in race.racers:
 			for i in 4:
-				prof[r.kind][i] += m[r][i] / n
-			sums[r.kind] += r.finish_time if r.finished else 40.0
+				prof[r.kind][i] += m[r][i]
+			runs[r.kind] += 1
+			sums[r.kind] += r.finish_time if r.finished else 60.0
 			if r.place == 1:
 				wins[r.kind] += 1
-			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
+			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL", "SNOWR", "TROTT", "TUBE", "BOB", "LUGE"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
 		if lv >= 0:
 			var hero := race.racers[q % 4]
 			var best := 99.0
@@ -414,7 +436,7 @@ func _simulate(n: int) -> void:
 		print(line, "bousculades %d" % race.bumps)
 		race.free()
 		race = null
-	for i in 4:
-		print("%-18s pointe %3.0f km/h | départ 0-50 m %.2f s | virages %.2f s | plongeons %.2f s" % [SledModels.NAMES[i], prof[i][0], prof[i][1], prof[i][2], prof[i][3]])
-	print("moyennes : ", sums.map(func(x): return snappedf(x / n, 0.01)), "  victoires : ", wins)
+	for i in nk:
+		var c := maxf(1.0, runs[i])
+		print("%-18s pointe %3.0f km/h | départ 0-50 m %.2f s | virages %.2f s | plongeons %.2f s | courses %d | total %.2f | victoires %d" % [SledModels.NAMES[i], prof[i][0] / c, prof[i][1] / c, prof[i][2] / c, prof[i][3] / c, runs[i], sums[i], wins[i]])
 	get_tree().quit()

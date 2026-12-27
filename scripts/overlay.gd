@@ -136,6 +136,9 @@ func _select(u: float) -> void:
 			for sd in [-1.0, 1.0]:
 				var a := Vector2(cx + sd * (cw * 0.44 + b), r.position.y + 235 * u)
 				draw_colored_polygon([a + Vector2(sd * 12, 0) * u, a + Vector2(-sd * 10, -20) * u, a + Vector2(-sd * 10, 20) * u], col)
+		var nk := SledModels.NAMES.size()
+		for z in nk:   # position dans la liste
+			draw_circle(Vector2(cx + (z - (nk - 1) * 0.5) * 17 * u, r.position.y + 360 * u), (6.0 if z == sl.kind else 4.0) * u, col if z == sl.kind else Color("a3b8c9"))
 		_txt(Vector2(cx, r.position.y + 402 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
 		_txt(Vector2(cx, r.position.y + 428 * u), SledModels.TAGLINES[sl.kind], 22 * u, col.darkened(0.2), 1, 0.0, true)
 		_txt(Vector2(cx, r.position.y + 453 * u), "+  " + SledModels.PLUS[sl.kind], 19 * u, Color("2f8f4e"), 1, 0.0, true)

@@ -1,9 +1,24 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique, chute Montmorency, tunnel de glace. Environ 30 à 40 s par descente.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé, 9 bolides. Démo jouable : piste **Vieux-Québec & Le Carnaval** : au coucher du soleil, des murs de la haute-ville à la Place Royale. Environ 45 s par descente.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
-![Plongeon vers le Château](docs/captures/plongeon-chateau.jpg)
+![Glissade de la Terrasse et Château](docs/captures/plongeon-chateau.jpg)
+
+## La piste
+![Tour de piste](docs/captures/piste.jpg)
+
+| Section | Rythme |
+| :-- | :-- |
+| Haute-ville : murs, porte Saint-Louis, virage de la Citadelle, raccourci des remparts | Très rapide |
+| **Glissade de la Terrasse** : quatre couloirs fermés, chacun reste dans le sien, aucun contact. Celui de gauche cache de la glace bleue | Très rapide |
+| Promenade Dufferin, au pied du Château : le faux plat | Lent |
+| Petit-Champlain : trois virages serrés entre les boutiques | Lent, technique |
+| Funiculaire, tire-bouchon | Plongeon puis technique |
+| Chute Montmorency, colimaçon, hôtel de glace | Très rapide puis on lève le pied |
+| Place Royale | Sprint |
+
+Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et glace y font la différence.
 
 ## Contrôles
 | Action | Manette | Clavier 1 | Clavier 2 |
@@ -21,6 +36,11 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 **Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre avec `A`, et on retombe sur la même paroi.
 **Drift** : la vitesse se conserve et la trajectoire longe le bord intérieur ; relâcher donne une forte poussée.
 
+## Départs
+Pendant les 2 premières secondes, chacun lance son bolide à sa façon : poussée de skateboard, sprint et plongeon, à deux derrière le bobsleigh, à la rame... C'est purement visuel : on dirige dès le GO.
+
+![Les neuf départs](docs/captures/departs.jpg)
+
 ## Difficulté
 Haut / Bas à l'écran de sélection : **Facile**, **Moyen** (par défaut) ou **Difficile**, pour tous les CPU. Elle règle leur vitesse, leur agressivité et leurs figures.
 
@@ -28,7 +48,7 @@ Haut / Bas à l'écran de sélection : **Facile**, **Moyen** (par défaut) ou **
 Tenir le bouton en plein vol, relâcher pour se replacer. Plus on tient, plus ça rapporte ; toucher la neige trop tôt = vraie chute.
 Une figure réussie donne un élan **et** des points de style. Le classement de style est distinct de la course : le meilleur reçoit le **Prix du style**.
 
-![Les quatre figures](docs/captures/figures.jpg)
+![Les neuf figures](docs/captures/figures.jpg)
 
 | Traîneau | Figure |
 | :-- | :-- |
@@ -36,6 +56,11 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Soucoupe | Périlleux arrière, dos arqué |
 | Traîne Sauvage | Method tweak, debout façon snowboard |
 | Skeleton | Kickflip à plat ventre |
+| Snowracer | Trophée : toujours assis, le traîneau brandi au-dessus de la tête |
+| Trottinette | Tailwhip : le plateau tourne autour du guidon |
+| Tube | Vrille à plat, 360° et plus tant que `Y` est tenu |
+| Bobsleigh | Barrel roll à deux |
+| Luge olympique | Can can : la luge tenue par le bout des patins, les deux jambes lancées d'un côté puis de l'autre tant que `Y` est tenu |
 
 ## Quel traîneau choisir
 | Traîneau | Imbattable | Souffre |
@@ -44,6 +69,15 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Soucoupe | Départ et relances, hauteur de saut | Se fait éjecter au contact |
 | Traîne Sauvage | Poudreuse, défonce les bonshommes de neige | Départ, virages serrés |
 | Skeleton | Plongeons, vitesse de pointe, glace bleue | Poudreuse, virages |
+| Snowracer | Bon partout, se remet vite des chocs | N'excelle nulle part |
+| Trottinette | Hauteur de saut, maniabilité | Poudreuse |
+| Tube | Repart aussitôt après un choc, poudreuse | Adhérence |
+| Bobsleigh | Plongeons, très dur à bousculer | Départ, virages serrés |
+| Luge olympique | Glace bleue, belles lignes | Contacts, poudreuse |
+
+Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres à chaque pilote.
+
+![Les pilotes et leurs traîneaux](docs/captures/persos.jpg)
 
 ## Où régler quoi
 | Quoi | Fichier |
@@ -52,11 +86,13 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Tracé, plongeons, parois (`BANK_H`), glace, bonus cachés, obstacles | `scripts/track.gd` → constantes du haut |
 | Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |
 | Tremplins (position, hauteur, courbure) | `scripts/track.gd` → `KICKERS`, `KICK_POW` |
-| Figures (durée des tours, poses) | `scripts/sled_models.gd` → `TURN`, `scripts/rider_rig.gd` → `POSE` |
+| Figures (durée des tours, mouvement, poses) | `scripts/sled_models.gd` → `TURN`, `trick()` ; `scripts/rider_rig.gd` → `POSE` |
+| Animations de départ | `scripts/rider_rig.gd` → `start_pose()` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
 | Adversaires CPU, niveaux de difficulté | `scripts/ai_driver.gd` → `TUNING` |
 | Petits sauts sans A, aide en virage | `scripts/racer.gd` → `HOP_T`, `HOP_UP`, `TURN_ASSIST` |
-| Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |
+| Modèles des traîneaux | `scripts/sled_models.gd` |
+| Pilotes : casques, manteaux, gants, bottes, couleurs | `scripts/rider_parts.gd` |
 | Décor | `scripts/decor.gd` |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Sons et musique (synthétisés) | `tools/gen_audio.py` |
@@ -66,7 +102,9 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
 tools/check.sh                                                 # tout vérifier d'un coup (~20 s)
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
-tools/balance.sh 8                                             # équilibre des traîneaux sur 32 courses
+godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
+tools/balance.sh 32                                            # équilibre des 9 bolides sur 128 courses
+tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
