@@ -100,7 +100,17 @@ func _select(u: float) -> void:
 	for i in 9:   # crêtes stylisées
 		var x := size.x * (i / 8.0)
 		draw_colored_polygon([Vector2(x - 260 * u, size.y), Vector2(x, size.y - (230 + 90 * sin(i * 2.4)) * u), Vector2(x + 260 * u, size.y)], Color("b7d5ea") if i % 2 == 0 else Color("c1dcee"))
-	_txt(Vector2(size.x * 0.5, 92 * u), "CHOISIS TON TRAÎNEAU", 72 * u, Color.WHITE, 1, 20 * u)
+	_txt(Vector2(size.x * 0.5, 64 * u), "CHOISIS TON TRAÎNEAU", 58 * u, Color.WHITE, 1, 17 * u)
+	# difficulté des adversaires (haut / bas)
+	if main.slots.size() < 4:
+		var c0 := size.x * 0.5
+		_txt(Vector2(c0 - 330 * u, 112 * u), "ADVERSAIRES CPU", 25 * u, NAVY, 1, 0.0, true)
+		for i in 3:
+			var b := Rect2(c0 + (-200 + i * 172) * u, 84 * u, 160 * u, 40 * u)
+			var sel: bool = i == main.level
+			Hud.rbox(self, b, [Color("35b04a"), Color("ff9a1f"), Color("e5322d")][i] if sel else Color(1, 1, 1, 0.6), 9 * u, 0.12)
+			_txt(b.get_center() + Vector2(0, 10) * u, AiDriver.LEVELS[i], 27 * u, Color.WHITE if sel else Color("7f97ad"), 1, 6 * u if sel else 0.0)
+		_txt(Vector2(c0 + 405 * u, 112 * u), "Haut / Bas", 23 * u, Color("5d7690"), 1, 0.0, true)
 	var cw := 366 * u
 	var gap := 20 * u
 	var x0 := (size.x - cw * 4 - gap * 3) * 0.5
@@ -115,7 +125,7 @@ func _select(u: float) -> void:
 		if not on:
 			_txt(Vector2(cx, r.position.y + 290 * u), "REJOINDRE", 44 * u, Color("5d7690"))
 			_txt(Vector2(cx, r.position.y + 335 * u), "A  •  Espace  •  Entrée", 25 * u, Color("5d7690"), 1, 0.0, true)
-			_txt(Vector2(cx, r.position.y + 372 * u), "sinon : adversaire CPU", 21 * u, Color("7f97ad"), 1, 0.0, true)
+			_txt(Vector2(cx, r.position.y + 372 * u), "sinon : CPU " + AiDriver.LEVELS[main.level].to_lower(), 21 * u, Color("7f97ad"), 1, 0.0, true)
 			continue
 		var sl: Dictionary = main.slots[i]
 		_txt(Vector2(r.end.x - 18 * u, r.position.y + 48 * u), sl.input.label(), 21 * u, Color("5d7690"), 2, 0.0, true)
@@ -141,8 +151,8 @@ func _select(u: float) -> void:
 		else:
 			_txt(Vector2(cx, r.end.y - 26 * u), "A / Espace / Entrée : prêt", 22 * u, NAVY, 1, 0.0, true)
 	draw_rect(Rect2(0, size.y - 98 * u, size.x, 98 * u), Color(NAVY, 0.9))
-	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : saut plus haut    Y : figure    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
-	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut plus haut, W : figure, E : bonus      FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut plus haut, Maj D : figure, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : grand saut    Y : figure    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : grand saut, W : figure, E : bonus      FLÈCHES   Gauche/Droite, Bas : drift, Haut : grand saut, Maj D : figure, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
 
 func _results(u: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.62))

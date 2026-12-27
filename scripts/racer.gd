@@ -16,6 +16,10 @@ const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre,
 const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
 const PIPE_MAX := 18.0        # vitesse verticale maximale d'un quarter-pipe, m/s
 const RADIUS := 0.95
+const HOP_T := 0.45           # sans le bouton A et hors tremplin : petit saut, durée en s
+const HOP_UP := 4.0           # et élan vertical par rapport à la pente, m/s
+const TURN_ASSIST := 1.3      # maniabilité : braquage dans le sens du virage
+const DRIFT_KEEP := 0.5       # part du glissement qui redevient de l'élan en drift
 
 ## Chaque traîneau domine nettement dans un domaine et souffre dans un autre.
 ## vmax m/s, acc accélération, turn virage rad/s, grip adhérence, drift vitesse de
@@ -25,10 +29,10 @@ const RADIUS := 0.95
 ## top : vitesse maximale m/s, élans compris
 ## scrub : vitesse perdue dans les virages relevés (négatif = il y gagne)
 const STATS := [
-	{vmax = 35.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
+	{vmax = 36.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
 	{vmax = 36.4, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
-	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.12, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
-	{vmax = 37.1, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
+	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.09, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
+	{vmax = 35.9, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
 ]
 
 var track: Track
@@ -68,6 +72,7 @@ var place := 1
 var finished := false
 var finish_time := 0.0
 var skill := 1.0
+var pace := 1.0          # rythme général selon la difficulté des CPU
 var locked := true
 var bump_cd := 0.0
 var crashed := false
@@ -104,6 +109,11 @@ var _trick_pts := 0       # points en attente de la réception
 var _fall_t := 0.0
 var _tilt: Node3D
 var _rig: RiderRig
+var _hug_dir := 0
+var _hug_t := 0.0
+var bump_t := 0.0         # déséquilibré après une bousculade
+var _bump_yaw := 0.0      # sens dans lequel le traîneau part en travers
+var catch_up := 0.12      # coup de main aux retardataires
 var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
@@ -190,6 +200,13 @@ func add_boost(t: float, power: float) -> void:
 	boost_power = maxf(boost_power, power)
 	vel += fwd() * power * 0.35
 
+## Bousculé par un autre traîneau : projeté de côté, en travers, moins dirigeable.
+func shove(push: Vector3, force: float) -> void:
+	vel += push
+	bump_t = maxf(bump_t, 0.35 + 0.55 * force)
+	_bump_yaw = -signf(push.dot(track.right(s))) * (0.35 + 0.45 * force)
+	shake = maxf(shake, 0.3 + 0.7 * force)
+
 func hit(sev: float) -> bool:
 	## Percuté par un objet ou un obstacle. Retourne false si le bouclier absorbe.
 	if shield_t > 0.0:
@@ -211,7 +228,7 @@ func hit(sev: float) -> bool:
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
-	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf"]:
+	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf"]:
 		set(q, maxf(0.0, get(q) - dt))
 	shake = maxf(0.0, shake - dt * 2.5)
 	if boost_t <= 0.0:
@@ -221,6 +238,8 @@ func tick(dt: float, lead_s: float) -> void:
 	var steer := clampf(in_steer, -1, 1)
 	if stun_t > 0.0:
 		steer *= 0.25
+	elif bump_t > 0.0:
+		steer *= 0.45
 	steer_smooth = move_toward(steer_smooth, steer, dt * 12.0)
 	var v := speed()
 
@@ -248,6 +267,8 @@ func tick(dt: float, lead_s: float) -> void:
 		rate = -drift_dir * stats.turn * (0.62 + 0.50 * steer_smooth * drift_dir)
 	else:
 		rate = -steer_smooth * stats.turn
+	if rate * k > 0.0 and drift_dir == 0:   # on tourne avec la piste : le traîneau répond mieux
+		rate *= lerpf(1.0, TURN_ASSIST, minf(1.0, absf(k) / 0.012))
 	rate *= clampf(v / 14.0, 0.0, 1.0) * (1.0 if grounded else (0.4 if _pipe == 0.0 else 0.0))
 	var off := wrapf(heading - track.yaw_at(s), -PI, PI)
 	if absf(steer) < 0.1 and drift_dir == 0:
@@ -256,6 +277,13 @@ func tick(dt: float, lead_s: float) -> void:
 	_carve(k, v, steer, dt)
 	off = wrapf(heading - track.yaw_at(s), -PI, PI)
 	heading -= off - clampf(off, -1.0, 1.0)
+	if drift_dir != 0:
+		_hug_dir = drift_dir
+		_hug_t = 0.5
+	if grounded and _hug_t > 0.0 and (drift_dir != 0 or steer * _hug_dir < 0.6):   # y compris juste après le relâchement
+		_hug_edge()
+	elif _pipe == 0.0 and drift_dir == 0 and stun_t <= 0.0:
+		_save_edge(dt)
 
 	# --- vitesse
 	var f := fwd()
@@ -283,14 +311,15 @@ func tick(dt: float, lead_s: float) -> void:
 		if gr > 0.40 and not diving:
 			event.emit("dive", self, 1.0)
 		diving = gr > 0.40
-		vt *= 1.0 + clampf((lead_s - s) / 90.0, 0.0, 1.0) * 0.05
+		vt *= 1.0 + clampf((lead_s - s) / 90.0, 0.0, 1.0) * catch_up
 		if ice_t > 0.0:
 			vt += stats.ice
 		if boost_t > 0.0:
 			vt += boost_power
 		# seule la glace permet de dépasser sa vitesse maximale
 		var cap: float = stats.top + (stats.ice if ice_t > 0.0 else 0.0)
-		vt = minf(vt, cap)
+		cap *= pace
+		vt = minf(vt * pace, cap)
 		if vf > cap:
 			vf = maxf(cap, vf - 14.0 * dt)
 		if stun_t > 0.0:
@@ -303,14 +332,14 @@ func tick(dt: float, lead_s: float) -> void:
 			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
 		else:
 			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
-		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0)
+		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
 		var vs2 := vs * exp(-grip * dt)
-		vf += (absf(vs) - absf(vs2)) * 0.35   # une partie du glissement redevient de l'élan
+		vf += (absf(vs) - absf(vs2)) * (DRIFT_KEEP if drift_dir != 0 else 0.35)   # une partie du glissement redevient de l'élan
 		vs = vs2
 	else:   # en vol au-dessus d'un plongeon, la gravité continue de lancer le traîneau
 		var gr := track.grade_at(s)
 		if gr > 0.25 and stun_t <= 0.0:
-			vf += minf(26.0, 15.0 * stats.dive * stats.dive) * gr * dt * clampf((stats.vmax * skill + 24.0 * stats.dive - vf) / 6.0, 0.0, 1.0)
+			vf += minf(26.0, 15.0 * stats.dive * stats.dive) * gr * dt * clampf(((stats.vmax * skill + 24.0 * stats.dive) * pace - vf) / 6.0, 0.0, 1.0)
 	vel = f * vf + side * vs
 	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
 		var tr := track.right(s)
@@ -356,7 +385,7 @@ func tick(dt: float, lead_s: float) -> void:
 			heading = lerp_angle(heading, track.yaw_at(ns), 0.2)
 		elif vr > 0.0:
 			vel -= r * side_hit * vr * 1.25
-			vel *= 1.0 - minf(0.35, vr * 0.016)
+			vel *= 1.0 - minf(0.22, vr * 0.010)
 			heading = lerp_angle(heading, track.yaw_at(ns), minf(1.0, 0.25 + vr * 0.02))
 			if vr > 4.0 and _wall_cd <= 0.0:
 				_wall_cd = 0.4
@@ -420,13 +449,28 @@ func _along(at: float) -> Vector3:
 
 ## Départ d'un vol. La gravité reste constante jusqu'au sol ; elle n'est renforcée que
 ## si le relief donnerait un vol plus long qu'AIR_MAX.
+## Sur la lèvre d'un tremplin ?
+func on_kicker(ns: float, nd: float) -> bool:
+	for q in Track.KICKERS:
+		if ns > q[0] and ns < q[1] + 4.0 and nd > q[3] - 0.5 and nd < q[4] + 0.5:
+			return true
+	return false
+
 func _take_off(ns: float, nd: float, v: float) -> void:
 	grounded = false
 	air_time = 0.0
+	var big := on_kicker(ns, nd)
 	if _jump_buf > 0.0 and stun_t <= 0.0:
 		_jump_buf = 0.0
+		big = true
 		vy += POP * stats.jump
 		event.emit("jump", self, 1.0)
+	if not big:   # saut non voulu : on effleure la neige au lieu de s'envoler
+		_squash = -0.05
+		vy = minf(vy, -v * track.grade_at(ns)) + HOP_UP
+		_air_g = clampf(2.0 * (pos.y + vy * HOP_T - track.height(ns + v * HOP_T, nd)) / (HOP_T * HOP_T), 12.0, 120.0)
+		_air_t = HOP_T
+		return
 	if vy > 6.0:   # on part vers l'avant plutôt que vers le ciel
 		vy = 6.0 + (vy - 6.0) * 0.45
 	_squash = -0.12
@@ -536,9 +580,39 @@ func _carve(k: float, v: float, steer: float, dt: float) -> void:
 		turn_t = 0.0
 		line_t = 0.0
 
+## Braquer pour s'éloigner d'un mur suffit à l'éviter : la dérive vers l'extérieur
+## est freinée à mesure que la place manque. Sans braquer, le mur reste une menace.
+func _save_edge(dt: float) -> void:
+	var rt := track.right(s)
+	var out_v := vel.dot(rt)
+	var sd := signf(out_v)
+	if steer_smooth * sd > -0.35:
+		return
+	var edge := track.right_edge(s) if sd > 0.0 else track.half_width(s)
+	var limit := maxf(0.0, edge - RADIUS - d * sd) * 2.6
+	if out_v * sd > limit:
+		var v := vel.length()
+		vel = (vel - rt * sd * (out_v * sd - limit) * minf(1.0, dt * 12.0)).normalized() * v
+
+## En drift, on longe le bord intérieur au lieu de s'y écraser : la trajectoire se
+## redresse à mesure que la place manque, sans perdre de vitesse.
+func _hug_edge() -> void:
+	var edge := track.right_edge(s) if _hug_dir > 0 else track.half_width(s)
+	var room := maxf(0.0, edge - RADIUS - 0.3 - d * _hug_dir)
+	var side := track.right(s) * _hug_dir
+	var inward := vel.dot(side)
+	var limit := room * 2.2
+	if inward > limit:
+		var v := vel.length()
+		vel = (vel - side * (inward - limit)).normalized() * v
+	var off := wrapf(heading - track.yaw_at(s), -PI, PI) * -_hug_dir
+	var most := 0.28 + room * 0.12
+	if off > most:
+		heading += (off - most) * _hug_dir
+
 func _release_drift() -> void:
 	if charge > 0.28 and stun_t <= 0.0 and not finished:
-		add_boost(0.45 + charge * 1.0, 5.0 + 5.0 * charge)
+		add_boost(0.65 + charge * 1.25, 11.0 + 9.0 * charge)
 		event.emit("driftboost", self, charge)
 	charge = 0.0
 
@@ -576,6 +650,8 @@ func _apply_visual(dt: float) -> void:
 		return
 	var slip_vis := (0.75 if kind == 1 else 0.42) * drift_dir
 	var target_yaw := -slip_vis - steer_smooth * 0.10
+	if bump_t > 0.0:   # en travers, puis il se rattrape
+		target_yaw += _bump_yaw * minf(1.0, bump_t * 2.5) * (1.0 + 0.25 * sin(_t * 22.0))
 	if stun_t > 0.0:
 		_spin += dt * 13.0
 	else:

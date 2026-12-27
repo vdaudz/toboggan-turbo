@@ -32,7 +32,10 @@ var _wait_crash := false
 var _rng := RandomNumberGenerator.new()
 
 ## entries : [{kind, input (PlayerInput ou null), view (bool)}] — toujours 4
-func setup(t: Track, entries: Array, sd: int) -> void:
+const CONTACT := 2.7      # distance de contact entre deux traîneaux, m
+var bumps := 0            # bousculades de la course (réglage)
+
+func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 	track = t
 	_rng.seed = sd
 	var lanes := [-4.5, -1.5, 1.5, 4.5]
@@ -48,7 +51,7 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 		if human:
 			inputs[r] = e.input
 		else:
-			drivers[r] = AiDriver.new(r, self, sd * 7 + i * 13 + 1)
+			drivers[r] = AiDriver.new(r, self, sd * 7 + i * 13 + 1, level)
 	for q in Track.PICKUPS:
 		var n := Decor.pickup(q[0])
 		add_child(n)
@@ -228,18 +231,18 @@ func _collide() -> void:
 			if a.crashed or b.crashed or a.locked:
 				continue
 			var dx := b.pos - a.pos
-			if absf(dx.y) > 1.5:
+			if absf(dx.y) > 1.8:
 				continue
 			dx.y = 0.0
 			var dist := dx.length()
-			if dist > Racer.RADIUS * 2.0:
+			if dist > CONTACT:
 				continue
 			var n := dx / dist if dist > 0.01 else a.track.right(a.s)
 			var right := track.right(a.s)
 			var lat := signf(n.dot(right))
 			lat = lat if lat != 0.0 else 1.0
 			var rel := maxf(0.0, (a.vel - b.vel).dot(n))
-			var overlap := Racer.RADIUS * 2.0 - dist
+			var overlap := CONTACT - dist
 			var ma: float = a.stats.mass * (4.0 if a.shield_t > 0.0 else 1.0)
 			var mb: float = b.stats.mass * (4.0 if b.shield_t > 0.0 else 1.0)
 			var fa := mb / (ma + mb)
@@ -247,14 +250,15 @@ func _collide() -> void:
 			a.pos -= n * overlap * fa * 0.5
 			b.pos += n * overlap * fb * 0.5
 			if a.bump_cd <= 0.0 or b.bump_cd <= 0.0:
-				var push := 11.0 + rel * 1.1
-				a.vel -= right * lat * push * fa + n * rel * 0.3 * fa
-				b.vel += right * lat * push * fb + n * rel * 0.3 * fb
-				a.bump_cd = 0.45
-				b.bump_cd = 0.45
-				a.shake = maxf(a.shake, fa * 0.9)
-				b.shake = maxf(b.shake, fb * 0.9)
-				Fx.burst(self, (a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 8, 14, 0.9)
+				# le plus lourd et celui qui percute encaissent moins
+				var force := clampf(0.45 + rel / 12.0, 0.0, 1.0)
+				var push := 15.0 + rel * 1.8
+				a.shove(-right * lat * push * fa - n * rel * 0.3 * fa, minf(1.0, force * fa * 2.0))
+				b.shove(right * lat * push * fb + n * rel * 0.3 * fb, minf(1.0, force * fb * 2.0))
+				a.bump_cd = 0.6
+				b.bump_cd = 0.6
+				bumps += 1
+				Fx.burst(self, (a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 14, 16, 1.2)
 				for r in [a, b]:
 					_popup(r, "BOUSCULADE !", Color("ffd23c"), 0.8)
 				if a.is_human or b.is_human:

@@ -124,7 +124,7 @@ func no_bounce(t: Track) -> void:
 
 ## Vols : sans bouton, la vitesse décide ; le bouton A n'ajoute qu'un peu ; les parois lancent aussi.
 func flights(t: Track) -> void:
-	for z in [["crête du plongeon 2", 236.0, 6.0], ["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 845.0, 0.0], ["chute Montmorency", 1244.0, 0.0]]:
+	for z in [["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 845.0, 0.0], ["chute Montmorency", 1244.0, 0.0]]:
 		var res := []
 		for c in [[30.0, false], [42.0, false], [56.0, false], [56.0, true]]:
 			var r := Racer.new()
@@ -149,6 +149,27 @@ func flights(t: Track) -> void:
 			res.append([air, top])
 			r.free()
 		check(res[2][0] > 0.75 and res[2][0] < 1.9 and res[0][1] < res[2][1] * 0.75 and res[3][1] > res[2][1] + 0.3, "vol %s : 108 km/h %.1f s/%.1f m, 151 km/h %.1f s/%.1f m, 202 km/h %.1f s/%.1f m, avec A %.1f s/%.1f m" % [z[0], res[0][0], res[0][1], res[1][0], res[1][1], res[2][0], res[2][1], res[3][0], res[3][1]])
+	# crête hors tremplin : petit saut sans A, vrai saut avec A
+	var hop := []
+	for a in [false, true]:
+		var r := Racer.new()
+		main.world.add_child(r)
+		r.setup(t, 0, 0, false, "")
+		r.locked = false
+		r.place_at(236.0, 6.0)
+		r.vel = r.fwd() * 50.0
+		var air := 0.0
+		var top := 0.0
+		while r.s < 330.0 and r._t < 6.0:
+			if a:
+				r.press_jump()
+			r.tick(1.0 / 90.0, 0.0)
+			if not r.grounded:
+				air = maxf(air, r.air_time)
+				top = maxf(top, r.pos.y - t.height(r.s, r.d))
+		hop.append([air, top])
+		r.free()
+	check(hop[0][0] < 0.6 and hop[0][1] < 1.2 and hop[1][0] > 0.8 and hop[1][1] > hop[0][1] * 2.5, "saut de crête hors tremplin : sans A %.1f s/%.1f m, avec A %.1f s/%.1f m" % [hop[0][0], hop[0][1], hop[1][0], hop[1][1]])
 	for z in [[352.0, 465.0, 1.0], [150.0, 245.0, -1.0], [985.0, 1095.0, -1.0], [1420.0, 1550.0, 1.0]]:
 		var ok := 0
 		var txt := ""
@@ -164,6 +185,7 @@ func flights(t: Track) -> void:
 			var pipe := false
 			while r.s < z[1] + 60.0 and r._t < 12.0:
 				r.in_steer = z[2] if not pipe else 0.0
+				r.press_jump()
 				r.tick(1.0 / 90.0, 0.0)
 				if r._pipe != 0.0:
 					pipe = true
@@ -174,6 +196,70 @@ func flights(t: Track) -> void:
 			txt += " %.1f s/%.1f m" % [air, top]
 			r.free()
 		check(ok == 4, "quarter-pipe à %d m :%s" % [z[0], txt])
+
+## Drift : même stick à fond, pas de mur intérieur ni de gros ralentissement ; vraie poussée au relâchement.
+func drifts(t: Track) -> void:
+	for kind in 4:
+		var worst := 999.0
+		var gain := 999.0
+		var walls := [0]
+		for z in [360.0, 1000.0, 1430.0]:
+			for stick in [0.0, 0.5, 1.0]:
+				var r := Racer.new()
+				main.world.add_child(r)
+				r.setup(t, 0, kind, false, "")
+				r.locked = false
+				var dir := -signf(t.curv_at(z + 30.0))
+				r.place_at(z, -dir * 4.0)
+				r.vel = r.fwd() * 42.0
+				r.event.connect(func(k, _r, _x): walls[0] += 1 if k == "wall" else 0)
+				while r._t < 1.0:
+					r.in_drift_axis = dir
+					r.in_steer = dir * stick
+					r.tick(1.0 / 90.0, 0.0)
+				var v := r.speed() * 3.6
+				worst = minf(worst, v)
+				r.in_drift_axis = 0.0
+				var top := 0.0
+				while r._t < 2.0:
+					r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
+					r.tick(1.0 / 90.0, 0.0)
+					top = maxf(top, r.speed() * 3.6)
+				gain = minf(gain, top - v)
+				r.free()
+		check(walls[0] == 0 and worst > 138.0 and gain > 25.0, "drift %s : entrée 151 km/h, au pire %.0f pendant, au moins +%.0f après le boost, %d mur" % [SledModels.NAMES[kind], worst, gain, walls[0]])
+
+## Bousculade : le léger est projeté, dévié pendant un moment, puis il repart.
+func shoves(t: Track) -> void:
+	var rc := Race.new()
+	rc.silent = true
+	rc.set_process(false)
+	main.world.add_child(rc)
+	var e := []
+	for k in [2, 1]:
+		e.append({kind = k, input = null})
+	rc.setup(t, e, 4)
+	var heavy: Racer = rc.racers[0]
+	var light: Racer = rc.racers[1]
+	for r in rc.racers:
+		r.locked = false
+	heavy.place_at(500.0, -2.0)
+	light.place_at(500.0, 0.6)
+	light.vel = light.fwd() * 40.0
+	heavy.vel = heavy.fwd() * 40.0 + t.right(500.0) * 7.0
+	var hit := 0.0
+	var far := 0.0
+	var tm := 0.0
+	while tm < 1.5:
+		rc._collide()
+		for r in rc.racers:
+			r.tick(1.0 / 90.0, 0.0)
+		if light.bump_t > 0.0:
+			hit += 1.0 / 90.0
+		far = maxf(far, light.d - 0.6)
+		tm += 1.0 / 90.0
+	check(rc.bumps > 0 and hit > 0.5 and far > 3.0 and light.speed() > 25.0 and absf(heavy.d + 2.0) < 6.0, "bousculade Traîne contre Soucoupe : projetée de %.1f m, déséquilibrée %.1f s, repart à %.0f km/h" % [far, hit, light.speed() * 3.6])
+	rc.free()
 
 ## Figures : réussie si on relâche à temps, chute si on s'entête, et rien au ras du sol.
 func tricks(t: Track) -> void:
@@ -261,11 +347,19 @@ func _ready() -> void:
 	strengths(main.track)
 	flights(main.track)
 	tricks(main.track)
+	drifts(main.track)
+	shoves(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)
 	check(main.state == main.SELECT and main.slots.size() == 1, "J1 (clavier) rejoint")
 	await tapb(JOY_BUTTON_A)
 	check(main.slots.size() == 2, "J2 (manette) rejoint")
+	check(main.level == 1, "difficulté par défaut : moyen")
+	await tap(KEY_W)
+	check(main.level == 2, "difficulté : difficile")
+	await tapb(JOY_BUTTON_DPAD_DOWN)
+	await tapb(JOY_BUTTON_DPAD_DOWN)
+	check(main.level == 0, "difficulté : facile (manette)")
 	await tap(KEY_D)
 	check(main.slots[0].kind == 1, "choix de la Soucoupe")
 	await tap(KEY_SPACE)
@@ -286,7 +380,7 @@ func _ready() -> void:
 	r1.place_at(22.0, -4.0)
 	r2.place_at(30.0, 4.0)
 	for i in [2, 3]:
-		main.race.racers[i].place_at(13.0 + i, -6.0)
+		main.race.racers[i].place_at(100.0 + i * 4.0, -6.0)   # loin : ils viendraient bousculer
 	# directions
 	var y0 := r1.d
 	key(KEY_D, true)

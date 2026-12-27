@@ -16,14 +16,30 @@ var trickster := 0.45   # chances de tenter une figure à chaque grand saut
 var _tr := 0           # figure : 0 = au sol, 1 = on tente, 2 = non, 3 = trop gourmand (chute)
 var _lip := 0          # quarter-pipe : 0 = virage pas encore décidé, 1 = on tente, 2 = non
 
-func _init(racer: Racer, rc: Race, sd: int) -> void:
+var aggro := 0.0       # part du temps passée à chercher le contact
+var _hunt_t := 0.0     # fin de l'attaque en cours (> 0) ou pause (< 0)
+const LEVELS := ["FACILE", "MOYEN", "DIFFICILE"]
+## [vitesse min, max, agressivité, figures, quarter-pipes, bonus cachés, rattrapage, rythme]
+const TUNING := [
+	[0.90, 0.95, 0.35, 0.25, 0.08, 0.10, 0.06, 0.86],
+	[0.93, 0.97, 0.65, 0.35, 0.14, 0.22, 0.10, 0.93],
+	[0.955, 0.995, 0.85, 0.45, 0.20, 0.35, 0.12, 1.0],
+]
+
+func _init(racer: Racer, rc: Race, sd: int, level := 2) -> void:
 	r = racer
 	race = rc
 	_rng.seed = sd
 	lane = _rng.randf_range(-2.0, 2.0)
 	shortcut = _rng.randf() < 0.4
-	hunter = _rng.randf() < 0.35
-	r.skill = _rng.randf_range(0.955, 0.995)
+	var q: Array = TUNING[level]
+	hunter = _rng.randf() < q[5]
+	r.skill = _rng.randf_range(q[0], q[1])
+	r.catch_up = q[6]
+	r.pace = q[7]
+	aggro = q[2]
+	trickster = q[3]
+	showoff = q[4]
 
 func think(dt: float) -> void:
 	var t := r.track
@@ -51,6 +67,17 @@ func think(dt: float) -> void:
 				if b.up > 2.5:
 					r.press_jump()
 				break
+	# bousculade : venir coller un rival à sa hauteur, par vagues
+	_hunt_t -= dt * signf(_hunt_t)
+	if absf(_hunt_t) <= dt:
+		_hunt_t = _rng.randf_range(0.8, 1.8) if _rng.randf() < aggro else -_rng.randf_range(0.6, 1.4)
+	if _hunt_t > 0.0 and not hunting and r.stun_t <= 0.0 and r.bump_t <= 0.0:
+		var best := 9.0
+		for o in race.racers:
+			var gap := absf(o.s - r.s)
+			if o != r and not o.finished and absf(o.d - r.d) < 6.0 and gap + (0.0 if o.is_human else 2.0) < best:
+				best = gap + (0.0 if o.is_human else 2.0)
+				target = o.d
 	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
 	if cut:
 		target = (target if hunting and cut_now else w + 2.7) if r.s > Track.RAMP_A - 34.0 else w - 2.0
@@ -77,6 +104,7 @@ func think(dt: float) -> void:
 	elif _lip == 0:
 		_lip = 1 if _rng.randf() < showoff and not hunting and not cut else 2
 	if _lip == 1:
+		r.press_jump()   # sans A, la paroi ne donne qu'un petit saut
 		if r._pipe != 0.0:
 			_lip = 2
 		elif r.grounded and r.stun_t <= 0.0:

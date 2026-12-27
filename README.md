@@ -1,6 +1,6 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique, chute Montmorency, tunnel de glace. Environ 35 s par descente.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique, chute Montmorency, tunnel de glace. Environ 30 à 40 s par descente.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
 ![Plongeon vers le Château](docs/captures/plongeon-chateau.jpg)
@@ -10,15 +10,19 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | :-- | :-- | :-- | :-- |
 | Diriger | Stick gauche / croix | A / D | ← / → |
 | Drift (relâcher = boost) | Stick droit **ou** RT | Maj gauche + direction | ↓ + direction |
-| Saut plus haut (juste avant la lèvre) | A | Espace | ↑ |
+| Grand saut (juste avant la lèvre) | A | Espace | ↑ |
 | Figure (tenir en l'air, relâcher avant la neige) | Y | W | Maj droite |
 | Bonus | X ou RB | E | Entrée |
 | Pause | Start | Échap | – |
 
 `F11` plein écran, `M` musique.
 
-**Les sauts sont automatiques** : la vitesse et le relief décident. Arriver vite sur une crête ou un tremplin suffit.
-**Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre fait décoller, et on retombe sur la même paroi.
+**Les tremplins lancent tout seuls** : la vitesse décide. Partout ailleurs (crêtes, parois), sans `A` on ne fait qu'un petit saut ; `A` juste avant la lèvre donne le vrai vol.
+**Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre avec `A`, et on retombe sur la même paroi.
+**Drift** : la vitesse se conserve et la trajectoire longe le bord intérieur ; relâcher donne une forte poussée.
+
+## Difficulté
+Haut / Bas à l'écran de sélection : **Facile**, **Moyen** (par défaut) ou **Difficile**, pour tous les CPU. Elle règle leur vitesse, leur agressivité et leurs figures.
 
 ## Figures aériennes
 Tenir le bouton en plein vol, relâcher pour se replacer. Plus on tient, plus ça rapporte ; toucher la neige trop tôt = vraie chute.
@@ -50,7 +54,8 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Tremplins (position, hauteur, courbure) | `scripts/track.gd` → `KICKERS`, `KICK_POW` |
 | Figures (durée des tours, poses) | `scripts/sled_models.gd` → `TURN`, `scripts/rider_rig.gd` → `POSE` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
-| Adversaires CPU | `scripts/ai_driver.gd` |
+| Adversaires CPU, niveaux de difficulté | `scripts/ai_driver.gd` → `TUNING` |
+| Petits sauts sans A, aide en virage | `scripts/racer.gd` → `HOP_T`, `HOP_UP`, `TURN_ASSIST` |
 | Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |
 | Décor | `scripts/decor.gd` |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
@@ -60,6 +65,7 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 ```sh
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
 tools/check.sh                                                 # tout vérifier d'un coup (~20 s)
+godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 tools/balance.sh 8                                             # équilibre des traîneaux sur 32 courses
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe

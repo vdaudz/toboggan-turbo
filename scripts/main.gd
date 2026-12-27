@@ -15,6 +15,7 @@ var totals := [0, 0, 0, 0]
 var style_totals := [0, 0, 0, 0]
 var round_no := 0
 var cpu_kinds := [0, 1, 2, 3]
+var level := 1            # difficulté des CPU : 0 facile, 1 moyen, 2 difficile
 var last_results: Array = []
 var style_results: Array = []
 var grid: Control
@@ -172,6 +173,9 @@ func _select() -> void:
 				Sfx.play("pickup")
 			continue
 		var sl: Dictionary = slots[i]
+		if slots.size() < 4 and (p.just("up") or p.just("down")):
+			level = clampi(level + (1 if p.just("up") else -1), 0, 2)
+			Sfx.play("ui")
 		if not sl.ready:
 			if p.just("left") or p.just("right"):
 				sl.kind = posmod(sl.kind + (1 if p.just("right") else -1), 4)
@@ -231,7 +235,7 @@ func _new_race(entries: Array, demo: bool) -> void:
 	race.silent = demo
 	race.attract = demo
 	world.add_child(race)
-	race.setup(track, entries, randi() if _shots.is_empty() else 5)
+	race.setup(track, entries, randi() if _shots.is_empty() else 5, 2 if demo or _auto > 0 else level)
 
 func _clear_race() -> void:
 	for c in grid.get_children():
@@ -334,9 +338,13 @@ func _simulate(n: int) -> void:
 	var wins := [0, 0, 0, 0]
 	var prof := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
 	var s0 := 0
+	var lv := -1          # --level=N : un pilote type « bon joueur » contre 3 CPU de ce niveau
+	var ref := [0, 0.0]   # victoires et avance moyenne de ce pilote
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed0="):
 			s0 = int(a.get_slice("=", 1))
+		elif a.begins_with("--level="):
+			lv = int(a.get_slice("=", 1))
 	for q0 in n:
 		var q := q0 + s0
 		race = Race.new()
@@ -349,7 +357,12 @@ func _simulate(n: int) -> void:
 		var e := []
 		for i in 4:
 			e.append({kind = kinds[i], input = null})
-		race.setup(track, e, q * 31 + 3)
+		race.setup(track, e, q * 31 + 3, maxi(lv, 0) if lv >= 0 else 2)
+		if lv >= 0:
+			var hero := race.racers[q % 4]
+			race.drivers[hero] = AiDriver.new(hero, race, q * 17 + 5, 2)
+			race.drivers[hero].aggro = 0.0
+			hero.is_human = true
 		var log := {}
 		for r in race.racers:
 			log[r] = {}
@@ -385,7 +398,17 @@ func _simulate(n: int) -> void:
 			if r.place == 1:
 				wins[r.kind] += 1
 			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
-		print(line)
+		if lv >= 0:
+			var hero := race.racers[q % 4]
+			var best := 99.0
+			for r in race.racers:
+				if r != hero and r.finished:
+					best = minf(best, r.finish_time)
+			ref[0] += 1 if hero.place == 1 else 0
+			ref[1] += (best - hero.finish_time) / n
+			if q == s0 + n - 1:
+				print("JOUEUR TYPE contre %s : %d/%d victoires, avance %.2f s" % [AiDriver.LEVELS[lv], ref[0], n, ref[1]])
+		print(line, "bousculades %d" % race.bumps)
 		race.free()
 		race = null
 	for i in 4:
