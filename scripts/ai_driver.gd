@@ -11,6 +11,8 @@ var hunter := false    # tente d'attraper les bonus cachés
 var _rng := RandomNumberGenerator.new()
 var _use_t := 0.0
 var _jumped := -1.0
+var showoff := 0.2     # chances de tenter un quarter-pipe à chaque virage
+var _lip := 0          # quarter-pipe : 0 = virage pas encore décidé, 1 = on tente, 2 = non
 
 func _init(racer: Racer, rc: Race, sd: int) -> void:
 	r = racer
@@ -44,7 +46,7 @@ func think(dt: float) -> void:
 			if b.s > r.s + 4.0 and b.s < r.s + 85.0 and (b.d < w or cut_now):
 				target = b.d + (clampf((b.d - r.d) * 1.5, -2.0, 2.0) if cut_now else 0.0)
 				hunting = true
-				if b.up > 2.5 and b.s - r.s < v * 0.62:
+				if b.up > 2.5:
 					r.press_jump()
 				break
 	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
@@ -67,6 +69,16 @@ func think(dt: float) -> void:
 	var err := wrapf(want - atan2(-r.vel.x, -r.vel.z), -PI, PI)
 	r.in_steer = clampf(-(err * 2.8), -1, 1)
 	r.in_drift_axis = 0.0
+	# de temps en temps, on va chercher la lèvre de la paroi pour s'envoler
+	if absf(t.bank_at(r.s)) < 0.5:
+		_lip = 0
+	elif _lip == 0:
+		_lip = 1 if _rng.randf() < showoff and not hunting and not cut else 2
+	if _lip == 1:
+		if r._pipe != 0.0:
+			_lip = 2
+		elif r.grounded and r.stun_t <= 0.0:
+			r.in_steer = signf(t.bank_at(r.s))
 	var kk := t.curv_at(r.s + 8.0)
 	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4 - (r.stats.drift - 0.7) * 2.0):
 		if r.drift_dir != 0 or (_rng.randf() < dt * 3.0 and absf(r.d) < w - 2.5):

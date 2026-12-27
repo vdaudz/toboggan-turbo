@@ -110,7 +110,7 @@ static func _sky(root: Node3D) -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
 	env.fog_light_color = Color("c4def0")
-	env.fog_density = 0.0009
+	env.fog_density = 0.0007
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -131,7 +131,7 @@ static func _river(root: Node3D, t: Track) -> void:
 	var y := t.cy[t.length - 1] - 26.0
 	var mid := Vector3(t.bounds.get_center().x, y, t.bounds.get_center().y)
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(7000, 7000)
+	pm.size = Vector2(9000, 9000)
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
 	var m := StandardMaterial3D.new()
@@ -148,13 +148,14 @@ static func _river(root: Node3D, t: Track) -> void:
 		var r := rng.randf_range(620, 1500)
 		var p := mid + Vector3(cos(a) * r, 0.3, sin(a) * r)
 		k.cyl(p, p + Vector3.UP * 0.8, rng.randf_range(6, 26), 5.0, rng.randi_range(5, 7), SNOW)
-	for i in 46:    # Laurentides / rive sud
-		var a := TAU * i / 46.0 + rng.randf() * 0.1
-		var r := rng.randf_range(1500, 1800)
-		var h := rng.randf_range(300, 620)
-		var p := mid + Vector3(cos(a) * r, -10, sin(a) * r)
-		k.cyl(p, p + Vector3.UP * h * 0.6, rng.randf_range(230, 320), 130, 7, Color("a9bfd2"))
-		k.cyl(p + Vector3.UP * h * 0.6, p + Vector3.UP * h, 130, 14, 7, SNOW)
+	# Laurentides : longues collines arrondies, loin à l'horizon
+	for ring in [[2300.0, 34, 90.0, 190.0, Color("b9cddd")], [2900.0, 30, 170.0, 300.0, Color("c9d9e6")]]:
+		for i in ring[1]:
+			var a: float = TAU * (i + rng.randf() * 0.5) / ring[1]
+			var h := rng.randf_range(ring[2], ring[3])
+			var p: Vector3 = mid + Vector3(cos(a), 0, sin(a)) * (ring[0] + rng.randf_range(-120, 120))
+			var wide := rng.randf_range(330, 520)
+			k.ball(p, Vector3(wide, h, wide), ring[4], 8, 16)
 	root.add_child(k.node(false, false))
 
 static func _chateau_spot(t: Track) -> Transform3D:
@@ -576,7 +577,7 @@ static func _signs(root: Node3D, t: Track) -> void:
 	_label(root, k.xf * Transform3D(Basis(), Vector3(0, 4.6, 0.28)), "REMPARTS", 0.95, Color.WHITE)
 	# chevrons de virage
 	var c := MeshKit.new(0.0)
-	for z in [[156, 240, -1.0], [356, 462, 1.0], [700, 748, 1.0], [755, 802, -1.0], [990, 1092, 1.0], [1426, 1546, -1.0]]:
+	for z in [[156, 240, -1.0], [356, 462, 1.0], [700, 748, 1.0], [755, 802, -1.0], [990, 1092, -1.0], [1426, 1546, 1.0]]:
 		var q: int = z[0]
 		while q < z[1]:
 			var side: float = z[2]

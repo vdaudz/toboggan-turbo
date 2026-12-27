@@ -25,16 +25,16 @@ const SECTIONS := [
 	[30, 0, -0.14, 8.0],    #  850 crête, sortie du village
 	[70, 0, 0.66, 8.0],     #  880 PLONGEON 4
 	[35, 0, -0.10, 8.0],    #  950 creux + remontée
-	[110, 150, 0.21, 8.0],  #  985 grande épingle, paroi à droite
+	[110, -150, 0.21, 8.0], #  985 grande épingle, paroi à gauche
 	[25, 0, -0.10, 8.0],    # 1095
-	[60, -105, 0.21, 7.5],  # 1120 tire-bouchon
-	[60, 110, 0.21, 7.5],   # 1180
+	[60, 105, 0.21, 7.5],   # 1120 tire-bouchon
+	[60, -110, 0.21, 7.5],  # 1180
 	[40, 0, -0.14, 8.0],    # 1240 crête + tremplin
 	[95, 0, 0.70, 9.0],     # 1280 CHUTE MONTMORENCY : le méga plongeon
 	[45, 0, -0.08, 8.5],    # 1375 creux
-	[130, -160, 0.21, 8.0], # 1420 colimaçon, paroi à gauche
+	[130, 160, 0.21, 8.0],  # 1420 colimaçon, paroi à droite
 	[60, 0, 0.12, 8.0],     # 1550 tunnel de glace
-	[60, 100, 0.21, 7.5],   # 1610 dernier virage
+	[60, -100, 0.21, 7.5],  # 1610 dernier virage
 	[60, 0, 0.50, 7.5],     # 1670 PLONGEON final
 	[50, 0, 0.06, 7.5],     # 1730 arrivée
 	[85, 0, 0.02, 9.0],     # 1780 zone de freinage
@@ -52,29 +52,29 @@ const RAMP_H := 4.2
 const RAMP_W := 5.4
 
 ## Tremplins : [s0, s1, hauteur, d0, d1]
-const KICKERS := [[629.0, 638.0, 1.1, -4.0, 4.0], [1268.0, 1277.0, 1.2, -4.5, 4.5]]
+const KICKERS := [[646.0, 655.0, 1.2, -4.0, 4.0], [1286.0, 1295.0, 1.5, -4.5, 4.5]]   # dans la pente : on sort dans l'axe du vol
 ## Glace bleue, rare et puissante : [s0, s1, d au début, d à la fin, demi-largeur]
 ## Toujours hors de la trajectoire facile : il faut aller la chercher.
 const ICE := [
 	[112.0, 134.0, 4.6, 4.6, 1.5],     # creux du 1er plongeon, à droite
 	[214.0, 240.0, -6.2, -6.2, 1.4],   # haut de la 1re paroi
 	[566.0, 602.0, 10.8, 10.8, 1.5],   # sur les remparts
-	[1040.0, 1072.0, 5.9, 5.9, 1.7],   # haut de la grande épingle
-	[1384.0, 1410.0, -4.0, -4.0, 1.5], # creux de la chute Montmorency
-	[1732.0, 1764.0, 3.4, 3.4, 1.5],   # dernier droit : le sprint se joue ici
+	[1040.0, 1072.0, -5.9, -5.9, 1.7],   # haut de la grande épingle
+	[1384.0, 1410.0, 4.0, 4.0, 1.5], # creux de la chute Montmorency
+	[1732.0, 1764.0, -3.4, -3.4, 1.5],   # dernier droit : le sprint se joue ici
 ]
 ## Un seul exemplaire de chaque bonus par descente, volontairement difficile à
 ## atteindre : [bonus, s, d, hauteur au-dessus de la piste]
 const PICKUPS := [
-	["ball", 280.0, -4.8, 4.6],    # en l'air à la crête : il faut sauter, tout à gauche
-	["shield", 1485.0, -6.7, 1.0], # tout en haut de la paroi du colimaçon
+	["ball", 298.0, -4.8, 3.8],    # en plein vol après la crête : arriver vite, tout à gauche
+	["shield", 1485.0, 6.7, 1.0], # tout en haut de la paroi du colimaçon
 	["choco", 603.0, 10.7, 1.0],   # au bout des remparts, contre le parapet
-	["cone", 1006.0, -5.6, 0.9],   # poudreuse, entrée intérieure de la grande épingle (la glace est à l'opposé)
+	["cone", 1006.0, 5.6, 1.9],   # poudreuse, entrée intérieure de la grande épingle (la glace est à l'opposé)
 ]
 ## Bonshommes de neige à éviter (s, d)
 const SNOWMEN := [[142.0, -3.6], [142.0, 0.6], [334.0, 1.2], [482.0, -3.2], [520.0, 2.5], [566.0, 3.0], [592.0, -3.4], [776.0, 3.2], [838.0, 2.6],
-	[966.0, -3.0], [966.0, 3.2], [1108.0, -0.5], [1256.0, -5.6], [1402.0, 0.4], [1402.0, 4.6],
-	[1580.0, 1.8], [1738.0, -0.6], [1752.0, -5.0]]
+	[966.0, 3.0], [966.0, -3.2], [1108.0, 0.5], [1256.0, 5.6], [1402.0, -0.4], [1402.0, -4.6],
+	[1580.0, -1.8], [1738.0, 0.6], [1752.0, 5.0]]
 
 var length := 0
 var cx := PackedFloat32Array()
@@ -278,7 +278,7 @@ func terrain_y(x: float, z: float) -> float:
 		if q < best:
 			best = q
 			bi = i
-		var w := 1.0 / ((q + 60.0) * (q + 60.0))
+		var w := 1.0 / ((q + 900.0) * (q + 900.0))   # pentes larges et arrondies
 		sw += w
 		sy += w * cy[i]
 	for i in range(maxi(0, bi - 11), mini(length, bi + 12)):
@@ -288,9 +288,9 @@ func terrain_y(x: float, z: float) -> float:
 			bi = i
 	var by := cy[bi]
 	var dist := sqrt(best)
-	var hills := noise.get_noise_2d(x, z) * 16.0 * smoothstep(25.0, 90.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 1.6
+	var hills := noise.get_noise_2d(x, z) * 9.0 * smoothstep(40.0, 120.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 0.8
 	var far := sy / sw + hills - maxf(0.0, dist - 95.0) * 0.45
-	return lerpf(by - 5.0, far, smoothstep(17.0, 34.0, dist))
+	return lerpf(by - 5.0, far, smoothstep(17.0, 58.0, dist))
 
 # ---------------------------------------------------------------- rendu
 
@@ -503,5 +503,5 @@ func _terrain() -> void:
 			var e := pts[(j + 1) * (nx + 1) + i + 1]
 			for t in [[a, b, d], [b, e, d]]:
 				var nn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
-				k.tri(t[0], t[1], t[2], rock if absf(nn.y) < 0.74 else snow, (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
+				k.tri(t[0], t[1], t[2], snow if absf(nn.y) > 0.80 else snow.lerp(rock, clampf((0.80 - absf(nn.y)) * 1.6, 0.0, 0.55)), (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
 	add_child(k.node(false, false))

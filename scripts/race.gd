@@ -62,7 +62,7 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 
 func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	var cam := Camera3D.new()
-	cam.far = 2800.0
+	cam.far = 3800.0
 	cam.near = 0.15
 	vp.add_child(cam)
 	cam.current = true
@@ -379,6 +379,9 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_popup(r, "BELLE LIGNE !", Color("8be36b"), 0.9)
 			_sound_for(r, "ice")
 		"jump": _sound_for(r, "jump")
+		"pipe":
+			_popup(r, "QUARTER-PIPE !", Color("8be36b"), 0.9)
+			_sound_for(r, "jump")
 		"land":
 			_sound_for(r, "land")
 			Fx.burst(self, r.pos, int(8 + 14 * x), 0, 0.9 + x * 0.5)

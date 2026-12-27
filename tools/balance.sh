@@ -1,6 +1,7 @@
 #!/bin/sh
 # Équilibre seul : 4 processus en parallèle, moyenne sur 4 x N courses.
 cd "$(dirname "$0")/.." && D=$(mktemp -d)
+timeout 25 godot --headless --import 2>&1 | grep -A1 "SCRIPT ERROR" && exit 1
 for k in 0 1 2 3; do timeout 100 godot --headless -- --sim=${1:-8} --seed0=$((k*100)) > $D/s$k 2>&1 & done
 wait
 grep -h -A2 "SCRIPT" $D/s0 | head

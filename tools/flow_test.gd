@@ -122,11 +122,64 @@ func no_bounce(t: Track) -> void:
 			check(bounces == 0 and high < 0.3 and flights > 0 and time < 90.0, "sans rebond : traîneau %d voie %+.0f, %d vols, %d rebonds, écart max %.2f m, %.1f s" % [kind, lane, flights, bounces, high, time])
 			r.free()
 
+## Vols : sans bouton, la vitesse décide ; le bouton A n'ajoute qu'un peu ; les parois lancent aussi.
+func flights(t: Track) -> void:
+	for z in [["crête du plongeon 2", 240.0], ["tremplin du plongeon 3", 634.0], ["chute Montmorency", 1270.0]]:
+		var res := []
+		for c in [[30.0, false], [42.0, false], [56.0, false], [56.0, true]]:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, 0, false, "")
+			r.locked = false
+			r.place_at(z[1], 0.0)
+			r.vel = r.fwd() * c[0]
+			var air := 0.0
+			var top := 0.0
+			while r.s < z[1] + 150.0 and r._t < 12.0:
+				if c[1]:
+					r.press_jump()
+				if r.air_time == 0.0 and top == 0.0:   # vitesse imposée jusqu'à l'envol
+					r.vel = r.vel.normalized() * c[0]
+				r.tick(1.0 / 90.0, 0.0)
+				if not r.grounded:
+					air = maxf(air, r.air_time)
+					top = maxf(top, r.pos.y - t.height(r.s, r.d))
+				elif air > 0.3:
+					break
+			res.append([air, top])
+			r.free()
+		check(res[2][0] > 0.75 and res[2][0] < 1.9 and res[0][1] < res[2][1] * 0.75 and res[3][1] > res[2][1] + 0.3, "vol %s : 108 km/h %.1f s/%.1f m, 151 km/h %.1f s/%.1f m, 202 km/h %.1f s/%.1f m, avec A %.1f s/%.1f m" % [z[0], res[0][0], res[0][1], res[1][0], res[1][1], res[2][0], res[2][1], res[3][0], res[3][1]])
+	for z in [[352.0, 465.0, 1.0], [150.0, 245.0, -1.0], [985.0, 1095.0, -1.0], [1420.0, 1550.0, 1.0]]:
+		var ok := 0
+		var txt := ""
+		for kind in 4:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, kind, false, "")
+			r.locked = false
+			r.place_at(z[0] + 18.0, 0.0)
+			r.vel = r.fwd() * 48.0
+			var air := 0.0
+			var top := 0.0
+			var pipe := false
+			while r.s < z[1] + 60.0 and r._t < 12.0:
+				r.in_steer = z[2] if not pipe else 0.0
+				r.tick(1.0 / 90.0, 0.0)
+				if r._pipe != 0.0:
+					pipe = true
+				if pipe and not r.grounded and r._pipe != 0.0:
+					air = maxf(air, r.air_time)
+					top = maxf(top, r.pos.y - t.height(r.s, r.d))
+			ok += int(pipe and air > 0.4 and r.speed() > 25.0)
+			txt += " %.1f s/%.1f m" % [air, top]
+			r.free()
+		check(ok == 4, "quarter-pipe à %d m :%s" % [z[0], txt])
+
 ## Chaque traîneau doit dominer nettement son domaine, à conditions identiques.
 func strengths(t: Track) -> void:
 	# [nom, champion, s0, s1, voie, vitesse d'entrée m/s, écart exigé sur le 2e]
 	for z in [["virage du Château", 0, 352.0, 465.0, 5.0, 45.0, 6.0], ["départ", 1, 14.0, 55.0, 0.0, 0.0, 6.0],
-			["poudreuse", 2, 1552.0, 1608.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, 1281.0, 1374.0, 0.0, 45.0, 6.0]]:
+			["poudreuse", 2, 1552.0, 1608.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, 1281.0, 1374.0, 0.0, 45.0, 20.0]]:
 		var v := []
 		for kind in 4:
 			var r := Racer.new()
@@ -180,6 +233,7 @@ func _ready() -> void:
 	ice_boosts(main.track)
 	no_bounce(main.track)
 	strengths(main.track)
+	flights(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)
 	check(main.state == main.SELECT and main.slots.size() == 1, "J1 (clavier) rejoint")
@@ -220,8 +274,15 @@ func _ready() -> void:
 	# saut
 	while not (r1.grounded and r2.grounded):
 		await frames(1)
+	# A juste avant une crête : coup de pouce pris en compte à l'envol
+	for r in [r1, r2]:
+		r.place_at(246.0, -2.0 if r == r1 else 2.0)
+		r.vel = r.fwd() * 48.0
 	key(KEY_SPACE, true); btn(JOY_BUTTON_A, true)
-	await frames(4)
+	for i in 60:
+		await frames(1)
+		if i % 10 == 5:
+			key(KEY_SPACE, i % 20 < 10); btn(JOY_BUTTON_A, i % 20 < 10)
 	key(KEY_SPACE, false); btn(JOY_BUTTON_A, false)
 	check(seen.has([0, "jump"]), "saut clavier")
 	check(seen.has([1, "jump"]), "saut manette (A)")

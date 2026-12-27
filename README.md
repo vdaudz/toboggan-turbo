@@ -10,11 +10,14 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | :-- | :-- | :-- | :-- |
 | Diriger | Stick gauche / croix | A / D | ← / → |
 | Drift (relâcher = boost) | Stick droit **ou** RT | Maj gauche + direction | ↓ + direction |
-| Saut | A | Espace | ↑ |
+| Saut plus haut (juste avant la lèvre) | A | Espace | ↑ |
 | Bonus | X ou RB | E | Entrée |
 | Pause | Start | Échap | – |
 
 `F11` plein écran, `M` musique.
+
+**Les sauts sont automatiques** : la vitesse et le relief décident. Arriver vite sur une crête ou un tremplin suffit.
+**Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre fait décoller, et on retombe sur la même paroi.
 
 ## Quel traîneau choisir
 | Traîneau | Imbattable | Souffre |
@@ -29,6 +32,7 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | :-- | :-- |
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
 | Tracé, plongeons, parois (`BANK_H`), glace, bonus cachés, obstacles | `scripts/track.gd` → constantes du haut |
+| Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
 | Adversaires CPU | `scripts/ai_driver.gd` |
 | Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |

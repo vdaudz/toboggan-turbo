@@ -7,6 +7,14 @@ signal event(kind: String, racer: Racer, strength: float)
 
 const COLORS := [Color("e5322d"), Color("35b04a"), Color("2f7fe0"), Color("ff9a1f")]
 const GRAVITY := 28.0
+## Sauts : gravité en vol, faible pour que ça flotte. Rien ne pousse le traîneau vers
+## le haut : il quitte la neige quand le relief se dérobe plus vite qu'il ne tombe.
+const AIR_G := 18.0
+const LIFT := 0.0046          # vitesse d'envol sur une crête = LIFT x v² (la vitesse décide)
+const AIR_MAX := 1.75         # durée maximale visée d'un vol, en s
+const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre, m/s
+const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
+const PIPE_MAX := 13.0        # vitesse verticale maximale d'un quarter-pipe, m/s
 const RADIUS := 0.95
 
 ## Chaque traîneau domine nettement dans un domaine et souffre dans un autre.
@@ -17,10 +25,10 @@ const RADIUS := 0.95
 ## top : vitesse maximale m/s, élans compris
 ## scrub : vitesse perdue dans les virages relevés (négatif = il y gagne)
 const STATS := [
-	{vmax = 35.6, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.6, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
+	{vmax = 36.8, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
 	{vmax = 37.3, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
-	{vmax = 35.8, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.25, jump = 0.8, rec = 0.8, line = 0.8, scrub = 11.0, top = 73.0, plow = true},
-	{vmax = 37.5, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.7, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
+	{vmax = 36.4, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.15, jump = 0.8, rec = 0.8, line = 0.8, scrub = 11.0, top = 73.0, plow = true},
+	{vmax = 36.8, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
 ]
 
 var track: Track
@@ -81,6 +89,8 @@ var _spin := 0.0
 var _slip := 0.0
 var _squash := 0.0
 var _jump_buf := 0.0
+var _air_g := AIR_G
+var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
 
@@ -136,6 +146,8 @@ func place_at(s0: float, d0: float) -> void:
 	heading = track.yaw_at(s)
 	_basis = _surface_basis()
 	_apply_visual(1.0)
+	_stick_t = 0.05   # posé sur la neige : pas de chute au premier instant
+	_pipe = 0.0
 
 func speed() -> float:
 	return Vector2(vel.x, vel.z).length()
@@ -144,7 +156,9 @@ func fwd() -> Vector3:
 	return Vector3(-sin(heading), 0, -cos(heading))
 
 func press_jump() -> void:
-	_jump_buf = 0.13
+	_jump_buf = 0.4
+	if grounded:
+		_squash = maxf(_squash, 0.16)   # le pilote se ramasse avant la lèvre
 
 func add_boost(t: float, power: float) -> void:
 	boost_t = maxf(boost_t, t)
@@ -207,7 +221,7 @@ func tick(dt: float, lead_s: float) -> void:
 		rate = -drift_dir * stats.turn * (0.62 + 0.50 * steer_smooth * drift_dir)
 	else:
 		rate = -steer_smooth * stats.turn
-	rate *= clampf(v / 14.0, 0.0, 1.0) * (1.0 if grounded else 0.4)
+	rate *= clampf(v / 14.0, 0.0, 1.0) * (1.0 if grounded else (0.4 if _pipe == 0.0 else 0.0))
 	var off := wrapf(heading - track.yaw_at(s), -PI, PI)
 	if absf(steer) < 0.1 and drift_dir == 0:
 		rate -= off * 1.6
@@ -266,19 +280,16 @@ func tick(dt: float, lead_s: float) -> void:
 		var vs2 := vs * exp(-grip * dt)
 		vf += (absf(vs) - absf(vs2)) * 0.35   # une partie du glissement redevient de l'élan
 		vs = vs2
-		if _jump_buf > 0.0 and stun_t <= 0.0 and not finished:
-			_jump_buf = 0.0
-			vy = maxf(vy, -v * track.grade_at(s)) + 8.6 * stats.jump
-			grounded = false
-			_stick_t = 0.0
-			_squash = -0.18
-			event.emit("jump", self, 1.0)
-			pos.y += 0.05
 	else:   # en vol au-dessus d'un plongeon, la gravité continue de lancer le traîneau
 		var gr := track.grade_at(s)
 		if gr > 0.25 and stun_t <= 0.0:
-			vf += 34.0 * gr * dt * clampf((stats.vmax * skill + 24.0 * stats.dive - vf) / 6.0, 0.0, 1.0)
+			vf += 15.0 * stats.dive * stats.dive * gr * dt * clampf((stats.vmax * skill + 24.0 * stats.dive - vf) / 6.0, 0.0, 1.0)
 	vel = f * vf + side * vs
+	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
+		var tr := track.right(s)
+		var out_v := vel.dot(tr)
+		vel += tr * (-0.9 * _pipe - out_v) * minf(1.0, dt * 10.0)
+		heading = lerp_angle(heading, atan2(-vel.x, -vel.z), minf(1.0, dt * 10.0))
 
 	# --- intégration + surface
 	var np := pos + vel * dt
@@ -302,7 +313,18 @@ func tick(dt: float, lead_s: float) -> void:
 	if side_hit != 0.0:
 		var r := track.right(ns)
 		var vr := vel.dot(r) * side_hit
-		if vr > 0.0:
+		var on_wall := grounded and side_hit * track.bank_at(ns) > 0.5
+		if on_wall and vr >= PIPE_MIN and side_hit * track.bank_at(ns + v * 0.9) > 0.5 and _stick_t <= 0.0 and stun_t <= 0.0 and not finished:
+			_pipe = side_hit
+			pos.y = maxf(pos.y, g)
+			vy = -v * track.grade_at(ns) + minf(PIPE_MAX, vr * track.bank_slope(ns, nd))
+			_take_off(ns, nd, v)
+			vel = _along(ns) * v * 0.98 + r * side_hit * 0.5
+			event.emit("pipe", self, 1.0)
+		elif on_wall and vr > 0.0:   # on glisse le long de la lèvre, sans choc
+			vel = _along(ns) * v * (1.0 - minf(0.10, vr * 0.004))
+			heading = lerp_angle(heading, track.yaw_at(ns), 0.2)
+		elif vr > 0.0:
 			vel -= r * side_hit * vr * 1.25
 			vel *= 1.0 - minf(0.35, vr * 0.016)
 			heading = lerp_angle(heading, track.yaw_at(ns), minf(1.0, 0.25 + vr * 0.02))
@@ -314,24 +336,23 @@ func tick(dt: float, lead_s: float) -> void:
 	np.y = pos.y
 	if grounded:
 		var ball := pos.y + vy * dt - 0.5 * GRAVITY * dt * dt
-		var crest: bool = v * v * -track.vcurv_at(ns) > GRAVITY * 1.25 and not finished and _air_cd <= 0.0
+		var crest := _crest_lift(ns, nd, v)
 		var stuck := _stick_t > 0.0
 		if not stuck and (ball > g + 0.05 or crest):
-			grounded = false
-			air_time = 0.0
 			if crest:
-				_air_cd = 1.6
-				vy = maxf(vy, -v * track.grade_at(ns) + 1.5)
-				event.emit("air", self, 1.0)
+				_air_cd = 1.0   # il garde sa vitesse verticale réelle : aucune poussée
+			_take_off(ns, nd, v)
+			event.emit("air", self, 1.0)
 		else:
 			vy = clampf((g - pos.y) / dt, -60.0, 26.0)
 			np.y = g
 	if not grounded:
-		# appui qui augmente avec la hauteur : des vols spectaculaires mais courts
-		vy -= (GRAVITY + 100.0 * clampf((pos.y - g - 1.2) / 2.0, 0.0, 1.0)) * dt
+		vy -= _air_g * dt   # parabole pure
 		np.y = pos.y + vy * dt
 		air_time += dt
-		if np.y <= g:
+		if np.y <= g and air_time < 0.05:
+			np.y = g + 0.002   # tout juste envolé : on ne se repose pas au même instant
+		elif np.y <= g:
 			np.y = g
 			grounded = true
 			if air_time > 0.3:
@@ -341,10 +362,48 @@ func tick(dt: float, lead_s: float) -> void:
 			# réception sans rebond : on épouse aussitôt la pente au lieu de repartir à plat
 			vy = clampf((g - track.height(s, d)) / dt, -60.0, 26.0)
 			_stick_t = 0.7
+			_pipe = 0.0
 			air_time = 0.0
 	pos = np
 	s = ns
 	d = nd
+
+## Une crête nous lâche-t-elle ici ? Le traîneau épouse d'abord l'arrondi, puis
+## s'envole dès que la pente restante correspond à ce que sa vitesse peut franchir.
+func _crest_lift(ns: float, nd: float, v: float) -> bool:
+	if finished or _air_cd > 0.0 or v * v * -track.vcurv_at(ns) < AIR_G * 1.3:
+		return false
+	for q in Track.KICKERS:   # un tremplin arrive : c'est lui qui lancera
+		if ns > q[0] - 35.0 and ns < q[1] and nd > q[3] and nd < q[4]:
+			return false
+	var here := track.grade_at(ns)
+	var ahead := here
+	for i in range(3, 34, 3):
+		ahead = maxf(ahead, track.grade_at(ns + i))
+	var w := v * (ahead - here)
+	return w > 3.0 and w <= LIFT * v * v
+
+func _along(at: float) -> Vector3:
+	var y := track.yaw_at(at)
+	return Vector3(-sin(y), 0, -cos(y))
+
+## Départ d'un vol. La gravité reste constante jusqu'au sol ; elle n'est renforcée que
+## si le relief donnerait un vol plus long qu'AIR_MAX.
+func _take_off(ns: float, nd: float, v: float) -> void:
+	grounded = false
+	air_time = 0.0
+	if _jump_buf > 0.0 and stun_t <= 0.0:
+		_jump_buf = 0.0
+		vy += POP * stats.jump
+		event.emit("jump", self, 1.0)
+	_squash = -0.12
+	_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
+	var t := 0.1
+	while t < 4.0 and pos.y + vy * t - 0.5 * _air_g * t * t > track.height(ns + v * t, nd):
+		t += 0.05
+	if t > 1.3:
+		t = 1.3 + (AIR_MAX - 1.3) * (1.0 - exp(-(t - 1.3) / 0.6))
+		_air_g = clampf(2.0 * (pos.y + vy * t - track.height(ns + v * t, nd)) / (t * t), _air_g, 70.0)
 
 ## Virage relevé : plus la paroi est raide sous le traîneau, plus elle le fait
 ## tourner. Sans rien toucher, on grimpe jusqu'au point d'équilibre et on y reste.

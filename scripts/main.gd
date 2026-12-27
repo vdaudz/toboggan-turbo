@@ -213,6 +213,8 @@ func start_race() -> void:
 	if n == 3:
 		v.append(race.racers[3])
 	_views(v, true)
+	if "--pipe" in OS.get_cmdline_user_args():   # test visuel des quarter-pipes
+		race.drivers[race.racers[0]].showoff = 1.0
 	if "--cut" in OS.get_cmdline_user_args():   # test visuel du raccourci
 		for r in race.drivers:
 			race.drivers[r].shortcut = true
