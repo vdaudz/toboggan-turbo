@@ -33,12 +33,16 @@ func think(dt: float) -> void:
 		target = t.balance_d(ts, v) + lane * 0.4
 	elif absf(k) > 0.004:
 		target = clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
+	# la glace est rare : l'IA la vise si elle n'est pas trop loin latéralement
+	for q in Track.ICE:
+		if r.s < q[1] and q[0] - r.s < 60.0 and absf(q[2] - r.d) < 5.5 and q[2] < w and absf(lane) > 0.7:
+			target = q[2]
 	var hunting := false
 	var cut_now := t.on_shortcut(r.s, r.d)
 	if r.item == "" and hunter:
 		for b in race.pickups:
-			if b.s > r.s + 4.0 and b.s < r.s + 55.0 and (b.d < w or cut_now):
-				target = b.d
+			if b.s > r.s + 4.0 and b.s < r.s + 85.0 and (b.d < w or cut_now):
+				target = b.d + (clampf((b.d - r.d) * 1.5, -2.0, 2.0) if cut_now else 0.0)
 				hunting = true
 				if b.up > 2.5 and b.s - r.s < v * 0.62:
 					r.press_jump()
@@ -64,7 +68,7 @@ func think(dt: float) -> void:
 	r.in_steer = clampf(-(err * 2.8), -1, 1)
 	r.in_drift_axis = 0.0
 	var kk := t.curv_at(r.s + 8.0)
-	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4):
+	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4 - (r.stats.drift - 0.7) * 2.0):
 		if r.drift_dir != 0 or (_rng.randf() < dt * 3.0 and absf(r.d) < w - 2.5):
 			var dd := -signf(kk)
 			if signf(r.in_steer) == dd or absf(r.in_steer) < 0.75:

@@ -84,6 +84,8 @@ static func build_world(root: Node3D, t: Track) -> void:
 	root.add_child(_chateau(ch))
 	root.add_child(_structures(t))
 	root.add_child(_houses(t))
+	_montmorency(root, t)
+	_tunnel(root, t)
 	_lights(root, t)
 	_forest(root, t, ch.origin)
 	_crowd(root, t)
@@ -108,7 +110,7 @@ static func _sky(root: Node3D) -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
 	env.fog_light_color = Color("c4def0")
-	env.fog_density = 0.0011
+	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -127,9 +129,9 @@ static func _sky(root: Node3D) -> void:
 
 static func _river(root: Node3D, t: Track) -> void:
 	var y := t.cy[t.length - 1] - 26.0
-	var mid := Vector3(t.cx[300], y, t.cz[300])
+	var mid := Vector3(t.bounds.get_center().x, y, t.bounds.get_center().y)
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(5000, 5000)
+	pm.size = Vector2(7000, 7000)
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
 	var m := StandardMaterial3D.new()
@@ -143,16 +145,16 @@ static func _river(root: Node3D, t: Track) -> void:
 	var k := MeshKit.new(0.02)
 	for i in 260:   # glaces à la dérive
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(380, 1100)
+		var r := rng.randf_range(620, 1500)
 		var p := mid + Vector3(cos(a) * r, 0.3, sin(a) * r)
 		k.cyl(p, p + Vector3.UP * 0.8, rng.randf_range(6, 26), 5.0, rng.randi_range(5, 7), SNOW)
 	for i in 46:    # Laurentides / rive sud
 		var a := TAU * i / 46.0 + rng.randf() * 0.1
-		var r := rng.randf_range(1150, 1350)
-		var h := rng.randf_range(120, 330)
+		var r := rng.randf_range(1500, 1800)
+		var h := rng.randf_range(300, 620)
 		var p := mid + Vector3(cos(a) * r, -10, sin(a) * r)
-		k.cyl(p, p + Vector3.UP * h * 0.6, rng.randf_range(150, 230), 90, 7, Color("a9bfd2"))
-		k.cyl(p + Vector3.UP * h * 0.6, p + Vector3.UP * h, 90, 12, 7, SNOW)
+		k.cyl(p, p + Vector3.UP * h * 0.6, rng.randf_range(230, 320), 130, 7, Color("a9bfd2"))
+		k.cyl(p + Vector3.UP * h * 0.6, p + Vector3.UP * h, 130, 14, 7, SNOW)
 	root.add_child(k.node(false, false))
 
 static func _chateau_spot(t: Track) -> Transform3D:
@@ -246,11 +248,11 @@ static func _structures(t: Track) -> Node3D:
 		for x in [-10.6, 10.6]:
 			k.cyl(Vector3(x, -12, 0), Vector3(x * 0.98, 0.2, 0), 0.35, 0.3, 5, wood.darkened(0.25))
 	# --- Porte fortifiée au-dessus de la piste
-	k.xf = _frame(t, 565.0)
+	k.xf = _frame(t, 565.0).translated(Vector3.UP * 4.5)
 	var w := t.half_width(565.0)
 	var rx := w + Track.RAMP_W + 3.4
 	for q in [[-w - 3.4, 4.6], [rx, 4.0]]:
-		k.box(Vector3(q[0], 0.5, 0), Vector3(q[1], 25, 7.5), STONE, Vector2(0.96, 0.96))
+		k.box(Vector3(q[0], -3.0, 0), Vector3(q[1], 32, 7.5), STONE, Vector2(0.96, 0.96))
 		k.box(Vector3(q[0], 13.3, 0), Vector3(q[1] + 0.9, 0.7, 8.4), STONE.lightened(0.15))
 		k.box(Vector3(q[0], 17.2, 0), Vector3(q[1] + 0.7, 7.2, 8.2), COPPER, Vector2(0.05, 0.12))
 		k.box(Vector3(q[0], 5.5, 3.72), Vector3(0.8, 2.2, 0.3), Color("ffd98a"))
@@ -286,6 +288,66 @@ static func _structures(t: Track) -> Node3D:
 	root.add_child(k.node())
 	return root
 
+## Chute Montmorency gelée : orgues de glace de chaque côté du méga plongeon.
+static func _montmorency(root: Node3D, t: Track) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var k := MeshKit.new(0.05)
+	var cols := [Color("7cc8ea"), Color("a5def3"), Color("5fb2de"), Color("cfeffa")]
+	for i in 150:
+		var s := rng.randf_range(Track.FALL_A + 4.0, Track.FALL_A + 104.0)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var off := t.half_width(s) + rng.randf_range(6.0, 34.0)
+		var p := t.center(s) + t.right(s) * side * off
+		var r := rng.randf_range(1.2, 3.4)
+		var h := rng.randf_range(5.0, 13.0) + (off - 14.0) * 0.55
+		var c: Color = cols[rng.randi() % 4]
+		k.cyl(p + Vector3(0, -14, 0), p + Vector3(0, h * 0.55, 0), r * 1.25, r, 6, c)
+		k.cyl(p + Vector3(0, h * 0.55, 0), p + Vector3(rng.randf_range(-0.6, 0.6), h, 0), r, r * 0.12, 6, c.lightened(0.25))
+	# portique d'entrée
+	k.xf = _frame(t, Track.FALL_A - 14.0)
+	var w := t.half_width(Track.FALL_A - 14.0) + 1.6
+	for x in [-w, w]:
+		k.box(Vector3(x, 1.0, 0), Vector3(1.1, 16, 1.1), SledModels.WOOD.darkened(0.15))
+	k.box(Vector3(0, 8.2, 0), Vector3(w * 2.0 + 1.6, 2.2, 0.7), Color("2468c9"))
+	k.box(Vector3(0, 9.45, 0), Vector3(w * 2.0 + 2.0, 0.4, 1.0), SNOW)
+	_label(root, k.xf * Transform3D(Basis(), Vector3(0, 8.2, 0.38)), "CHUTE MONTMORENCY", 1.55, Color.WHITE)
+	root.add_child(k.node())
+
+## Tunnel de glace, éclairé par des anneaux lumineux.
+static func _tunnel(root: Node3D, t: Track) -> void:
+	var k := MeshKit.new(0.06)
+	var g := MeshKit.new(0.0)
+	var n := 12
+	var P := func(s: float, i: int, grow: float) -> Vector3:
+		var a := PI * i / n
+		var w := t.half_width(s) + 1.0 + grow
+		return t.center(s) + t.right(s) * (-cos(a) * w) + Vector3.UP * (sin(a) * (9.0 + grow) - 1.0)
+	var s := Track.TUNNEL_A
+	while s < Track.TUNNEL_B - 0.1:
+		var mid := t.center(s + 2.0)
+		for i in n:
+			var c := Color("6fc0e6").lerp(Color("b9e8f7"), float((i * 5 + int(s)) % 7) / 6.0)
+			var a: Vector3 = P.call(s, i, 0.0)
+			var b: Vector3 = P.call(s, i + 1, 0.0)
+			var d: Vector3 = P.call(s + 4.0, i + 1, 0.0)
+			var e: Vector3 = P.call(s + 4.0, i, 0.0)
+			k.quad(a, b, d, e, c, (a + d) * 0.5 + ((a + d) * 0.5 - mid) * 2.0)
+			k.quad(P.call(s, i, 1.6), P.call(s, i + 1, 1.6), P.call(s + 4.0, i + 1, 1.6), P.call(s + 4.0, i, 1.6), SNOW, mid)
+			if s == Track.TUNNEL_A or s + 4.0 >= Track.TUNNEL_B:
+				var q := s if s == Track.TUNNEL_A else s + 4.0
+				var back := t.forward(s) * (6.0 if s == Track.TUNNEL_A else -6.0)
+				k.quad(P.call(q, i, 0.0), P.call(q, i + 1, 0.0), P.call(q, i + 1, 1.6), P.call(q, i, 1.6), Color("d8f1fa"), t.center(q) + Vector3.UP * 4.0 + back)
+		s += 4.0
+	var cols := [Color("8fe4ff"), Color("ffd23c"), Color("ff8fd0"), Color("8be36b")]
+	for q in 7:
+		var ring := []
+		for i in n + 1:
+			ring.append(P.call(Track.TUNNEL_A + 4.0 + q * 8.0, i, -0.25))
+		g.tube(ring, 0.13, cols[q % 4], 5)
+	root.add_child(k.node())
+	root.add_child(g.node(true, false))
+
 static func _houses(t: Track) -> Node3D:
 	var k := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
@@ -294,7 +356,7 @@ static func _houses(t: Track) -> Node3D:
 	var roofs := [Color("c23b30"), Color("3f7f6c"), Color("2f5f94"), Color("7a4a34"), Color("d1572f")]
 	for side in [-1.0, 1.0]:
 		var s := 700.0
-		while s < 905.0:
+		while s < 838.0:
 			var w := rng.randf_range(7.5, 10.5)
 			var h := rng.randf_range(6.5, 10.0)
 			var dep := 8.0
@@ -344,7 +406,7 @@ static func _lights(root: Node3D, t: Track) -> void:
 			var q := PI * i / 24.0
 			g.ball(Vector3(-cos(q) * (w - 0.35), sin(q) * 7.85 - 0.5, 0.0), Vector3.ONE * 0.24, cols[(i + a) % 5], 3, 6)
 	# guirlandes entre les maisons
-	for a in 12:
+	for a in 8:
 		var s := 704.0 + a * 17.0
 		var w := t.half_width(s) + 4.8
 		k.xf = _frame(t, s)
@@ -352,17 +414,26 @@ static func _lights(root: Node3D, t: Track) -> void:
 		var path := []
 		for i in 13:
 			var x := i / 6.0 - 1.0
-			path.append(Vector3(x * w, 9.0 + 2.6 * x * x, 0))
+			path.append(Vector3(x * w, 12.0 + 3.0 * x * x, 0))
 			if i > 0 and i < 12:
-				g.ball(Vector3(x * w, 8.75 + 2.6 * x * x, 0), Vector3.ONE * 0.2, cols[(i + a) % 5], 3, 6)
+				g.ball(Vector3(x * w, 11.75 + 3.0 * x * x, 0), Vector3.ONE * 0.2, cols[(i + a) % 5], 3, 6)
 		k.tube(path, 0.035, Color("20242b"), 3)
 	root.add_child(g.node(true, false))
 	root.add_child(k.node())
 
-static func _fir_mesh(sn: bool) -> ArrayMesh:
+static func _fir_mesh(sn: bool, simple := false) -> ArrayMesh:
 	var k := MeshKit.new(0.05)
 	var gr := Color("2f6b52")
 	k.cyl(Vector3(0, -1.5, 0), Vector3(0, 1.4, 0), 0.32, 0.26, 5, Color("5a3b22"))
+	if simple:
+		k = MeshKit.new(0.05)
+		for i in 2:
+			var y := 1.0 + i * 3.1
+			var r := 2.0 - i * 0.92
+			k.cyl(Vector3(0, y, 0), Vector3(0, y + 3.9, 0), r, 0.12, 5, gr.lightened(0.05).lerp(SNOW, 0.12 if sn else 0.0))
+			if sn:
+				k.cyl(Vector3(0, y + 1.3, 0), Vector3(0, y + 3.95, 0), r * 0.80, 0.10, 5, SNOW)
+		return k.build()
 	for i in 4:
 		var y := 1.0 + i * 1.55
 		var r := 2.15 - i * 0.46
@@ -391,18 +462,18 @@ static func _forest(root: Node3D, t: Track, ch: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var groups := {}
-	for i in 1500:
+	for i in 2900:
 		var s := rng.randf_range(0, t.length - 1)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var far := rng.randf_range(20.0, 120.0) if rng.randf() < 0.6 else rng.randf_range(17.0, 34.0)
-		if s > 690 and s < 918:
+		if s > 690 and s < 862:
 			far += 14.0
 		if side > 0 and s > Track.RAMP_A - 30 and s < Track.RAMP_B + 40:
 			far += 6.0
 		var p := t.center(s) + t.right(s) * side * far
 		if Vector2(p.x - ch.x, p.z - ch.z).length() < 122.0:
 			continue
-		var ok := true
+		var ok := not (s > Track.FALL_A and s < Track.FALL_A + 110.0 and far < 46.0)
 		for j in range(0, t.length, 8):
 			if Vector2(p.x - t.cx[j], p.z - t.cz[j]).length() < 16.5:
 				ok = false
@@ -416,10 +487,10 @@ static func _forest(root: Node3D, t: Track, ch: Vector3) -> void:
 			groups[key] = []
 		groups[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.25), sc)), p))
 	var rocks := []
-	for i in 150:
+	for i in 260:
 		var s := rng.randf_range(0, t.length - 1)
 		var p := t.center(s) + t.right(s) * (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(19.0, 60.0)
-		var ok := s < 680.0
+		var ok := (s < 680.0 or s > 880.0)
 		for j in range(0, t.length, 8):
 			if Vector2(p.x - t.cx[j], p.z - t.cz[j]).length() < 18.5:
 				ok = false
@@ -432,8 +503,15 @@ static func _forest(root: Node3D, t: Track, ch: Vector3) -> void:
 	_multi(root, rk.build(), rocks)
 	var a := _fir_mesh(true)
 	var b := _fir_mesh(false)
+	# loin de la caméra : sapins simplifiés et sans ombre (4 vues à dessiner en écran partagé)
+	var a2 := _fir_mesh(true, true)
+	var b2 := _fir_mesh(false, true)
 	for key in groups:
-		_multi(root, a if key.ends_with("1") else b, groups[key])
+		var sn: bool = key.ends_with("1")
+		_multi(root, a if sn else b, groups[key]).visibility_range_end = 165.0
+		var lo := _multi(root, a2 if sn else b2, groups[key])
+		lo.visibility_range_begin = 165.0
+		lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _crowd(root: Node3D, t: Track) -> void:
 	# corps teinté par instance (blanc -> couleur), tuque à pompon
@@ -450,9 +528,9 @@ static func _crowd(root: Node3D, t: Track) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var pal := [Color("e5322d"), Color("2f7fe0"), Color("ffc93c"), Color("35b04a"), Color("ff7a1f"), Color("9a5fd0"), Color("26a5a5"), Color("f27aa8")]
-	var xfs := []
-	var cols := []
-	for z in [[14, 58, 40], [120, 235, 60], [250, 345, 70], [355, 460, 40], [612, 690, 40], [700, 850, 80], [880, 1025, 130]]:
+	for z in [[14, 58, 40], [120, 235, 60], [250, 345, 70], [355, 460, 40], [612, 690, 40], [700, 850, 80], [985, 1090, 34], [1288, 1370, 46], [1425, 1545, 34], [1690, 1845, 130]]:
+		var xfs := []   # une foule par zone : invisible et immobile quand elle est loin
+		var cols := []
 		for i in z[2]:
 			var s := rng.randf_range(z[0], z[1])
 			var side := 1.0 if rng.randf() < 0.5 else -1.0
@@ -463,11 +541,14 @@ static func _crowd(root: Node3D, t: Track) -> void:
 			var sc := rng.randf_range(0.95, 1.35)
 			xfs.append(Transform3D(Basis(Vector3.UP, t.yaw_at(s) - side * PI / 2 + PI).scaled(Vector3.ONE * sc), p))
 			cols.append(pal[rng.randi() % pal.size()])
-	var crowd := Crowd.new()
-	root.add_child(crowd)
-	crowd.a = _multi(crowd, body, xfs, cols)
-	crowd.b = _multi(crowd, face, xfs)
-	crowd.base = xfs
+		var crowd := Crowd.new()
+		root.add_child(crowd)
+		crowd.a = _multi(crowd, body, xfs, cols)
+		crowd.b = _multi(crowd, face, xfs)
+		crowd.a.visibility_range_end = 330.0
+		crowd.b.visibility_range_end = 220.0
+		crowd.b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crowd.base = xfs
 
 static func _label(root: Node3D, xf: Transform3D, text: String, size: float, col: Color) -> void:
 	var l := Label3D.new()
@@ -484,7 +565,7 @@ static func _label(root: Node3D, xf: Transform3D, text: String, size: float, col
 static func _signs(root: Node3D, t: Track) -> void:
 	_label(root, _frame(t, 20.0) * Transform3D(Basis(), Vector3(0, 6.2, 0.43)), "VIEUX-QUÉBEC", 1.9, Color.WHITE)
 	_label(root, _frame(t, Track.FINISH_S) * Transform3D(Basis(), Vector3(0, 8.5, 1.18)), "ARRIVÉE", 2.1, Color("1d2a3d"))
-	_label(root, _frame(t, 565.0) * Transform3D(Basis(), Vector3(0, 10.9, 2.85)), "PORTE SAINT-LOUIS", 1.3, Color("2b2f36"))
+	_label(root, _frame(t, 565.0) * Transform3D(Basis(), Vector3(0, 15.4, 2.85)), "PORTE SAINT-LOUIS", 1.3, Color("2b2f36"))
 	# panneau du raccourci
 	var k := MeshKit.new()
 	var s := Track.RAMP_A - 6.0
@@ -495,7 +576,7 @@ static func _signs(root: Node3D, t: Track) -> void:
 	_label(root, k.xf * Transform3D(Basis(), Vector3(0, 4.6, 0.28)), "REMPARTS", 0.95, Color.WHITE)
 	# chevrons de virage
 	var c := MeshKit.new(0.0)
-	for z in [[156, 240, -1.0], [356, 462, 1.0], [700, 748, 1.0], [755, 802, -1.0]]:
+	for z in [[156, 240, -1.0], [356, 462, 1.0], [700, 748, 1.0], [755, 802, -1.0], [990, 1092, 1.0], [1426, 1546, -1.0]]:
 		var q: int = z[0]
 		while q < z[1]:
 			var side: float = z[2]

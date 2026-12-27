@@ -5,8 +5,10 @@ extends RefCounted
 
 const NAMES := ["LE TROIS-SKIS", "LA SOUCOUPE", "LA TRAÎNE SAUVAGE", "LE SKELETON"]
 const TAGLINES := ["Précision & drift", "Agile & toupies", "Lourd & bulldozer", "Vitesse pure"]
-## Barres affichées à l'écran de sélection : vitesse, maniabilité, poids, drift (sur 5).
-const BARS := [[3, 5, 3, 5], [3, 4, 1, 4], [4, 2, 5, 2], [5, 3, 3, 3]]
+const PLUS := ["Drift éclair, élan de virage doublé", "Démarre en flèche, saute haut", "Défonce tout, ignore la poudreuse", "Fusée sur glace et en plongeon"]
+const MINUS := ["Vitesse de pointe modeste", "Poids plume : se fait éjecter", "Lente à relancer, tourne peu", "Pénible dans la poudreuse"]
+## Barres de l'écran de sélection (sur 5) : vitesse, accélération, maniabilité, poids, drift.
+const BARS := [[2, 3, 5, 3, 5], [3, 5, 4, 1, 3], [3, 1, 1, 5, 1], [5, 2, 2, 2, 2]]
 
 const STEEL := Color("9aa4ad")
 const DARK := Color("2b2f36")

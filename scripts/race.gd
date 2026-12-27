@@ -62,7 +62,7 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 
 func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	var cam := Camera3D.new()
-	cam.far = 1600.0
+	cam.far = 2800.0
 	cam.near = 0.15
 	vp.add_child(cam)
 	cam.current = true
@@ -194,7 +194,12 @@ func _finish(r: Racer) -> void:
 	if huds.has(r):
 		huds[r].popup("VICTOIRE !" if _finished == 1 else "ARRIVÉE !", Color("ffd23c"), 3.0, true)
 	if _finished == 1:
-		if not attract:
+		# le ralenti touche tous les écrans : jamais si un autre joueur est encore en course
+		var others := false
+		for o in racers:
+			if o != r and o.is_human and not o.finished:
+				others = true
+		if not attract and not others and (r.is_human or inputs.is_empty()):
 			_slow_real = 1.6
 		_sound("win")
 
@@ -305,7 +310,13 @@ func _items(dt: float) -> void:
 				m.up = false
 				m.node.visible = false
 				Fx.burst(self, m.node.position + Vector3.UP, 24, 4, 1.3)
-				r.hit(0.55)
+				if r.stats.plow and r.shield_t <= 0.0:
+					r.vel *= 0.94
+					r.shake = 0.35
+					_popup(r, "BULLDOZER !", Color("ffb45c"), 0.9)
+					_sound_for(r, "bump")
+				else:
+					r.hit(0.55)
 				break
 	for c in cones.duplicate():
 		c.age += dt
@@ -359,7 +370,7 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_sound_for(r, "boost")
 			Fx.burst(self, r.pos, 10, 0, 1.0)
 		"ice":
-			_popup(r, "GLACE BLEUE !", Color("7fdcff"), 0.6)
+			_popup(r, "GLACE BLEUE !!", Color("7fdcff"), 1.0)
 			_sound_for(r, "ice")
 		"dive":
 			_popup(r, "MÉGA PLONGEON !", Color("ffffff"), 0.9)
@@ -425,7 +436,7 @@ func _cameras(dt: float) -> void:
 		var slope := track.height(minf(r.s + 6.0, track.length - 2.0), r.d) - track.height(r.s, r.d)
 		slope = clampf(slope / 6.0, -0.62, 0.15)
 		var focus := Vector3(r.pos.x, c.y, r.pos.z)
-		var up_w := Vector3.UP.lerp(r.surface_up(), 0.55).normalized() if r.grounded else Vector3.UP
+		var up_w := Vector3.UP.lerp(r.surface_up(), 0.72).normalized() if r.grounded else Vector3.UP
 		c.up = c.up.lerp(up_w, 1.0 - exp(-7.0 * dt)).normalized()
 		var p: Vector3 = focus - f * (5.1 + v * 0.018) + c.up * (2.45 - slope * 2.6)
 		if r.crashed:

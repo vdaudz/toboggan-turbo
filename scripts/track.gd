@@ -10,51 +10,71 @@ const SECTIONS := [
 	[60, 0, 0.30, 8.0],     #    0 Terrasse : départ
 	[55, 0, 0.62, 7.5],     #   60 PLONGEON 1
 	[35, 0, -0.10, 7.5],    #  115 creux + remontée
-	[95, -115, 0.16, 8.0],  #  150 Virage 1, paroi à gauche
+	[95, -145, 0.17, 8.0],  #  150 Virage 1, paroi à gauche
 	[25, 0, -0.16, 8.0],    #  245 crête
 	[50, 0, 0.60, 8.0],     #  270 PLONGEON 2 sous les arches
 	[30, 0, -0.12, 8.0],    #  320 creux + remontée
-	[115, 150, 0.19, 8.0],  #  350 Virage du Château, paroi à droite
+	[115, 180, 0.21, 8.0],  #  350 Virage du Château, paroi à droite
 	[30, 0, 0.14, 8.0],     #  465
-	[115, -70, 0.17, 8.0],  #  495 Remparts (raccourci à droite)
+	[115, -85, 0.18, 8.0],  #  495 Remparts (raccourci à droite)
 	[30, 0, -0.14, 8.0],    #  610 crête + tremplin
 	[55, 0, 0.60, 7.5],     #  640 PLONGEON 3
-	[55, 75, 0.18, 7.0],    #  695 Petit-Champlain : trois virages enchaînés
-	[55, -75, 0.18, 7.0],   #  750
-	[45, 45, 0.18, 7.0],    #  805
-	[60, 0, 0.50, 7.5],     #  850 PLONGEON final
-	[50, 0, 0.06, 7.5],     #  910 arrivée
-	[85, 0, 0.02, 9.0],     #  960 zone de freinage
+	[55, 100, 0.20, 7.0],    #  695 Petit-Champlain : trois virages enchaînés
+	[55, -105, 0.20, 7.0],   #  750
+	[45, 65, 0.20, 7.0],    #  805
+	[30, 0, -0.14, 8.0],    #  850 crête, sortie du village
+	[70, 0, 0.66, 8.0],     #  880 PLONGEON 4
+	[35, 0, -0.10, 8.0],    #  950 creux + remontée
+	[110, 150, 0.21, 8.0],  #  985 grande épingle, paroi à droite
+	[25, 0, -0.10, 8.0],    # 1095
+	[60, -105, 0.21, 7.5],  # 1120 tire-bouchon
+	[60, 110, 0.21, 7.5],   # 1180
+	[40, 0, -0.14, 8.0],    # 1240 crête + tremplin
+	[95, 0, 0.70, 9.0],     # 1280 CHUTE MONTMORENCY : le méga plongeon
+	[45, 0, -0.08, 8.5],    # 1375 creux
+	[130, -160, 0.21, 8.0], # 1420 colimaçon, paroi à gauche
+	[60, 0, 0.12, 8.0],     # 1550 tunnel de glace
+	[60, 100, 0.21, 7.5],   # 1610 dernier virage
+	[60, 0, 0.50, 7.5],     # 1670 PLONGEON final
+	[50, 0, 0.06, 7.5],     # 1730 arrivée
+	[85, 0, 0.02, 9.0],     # 1780 zone de freinage
 ]
 const START_S := 12.0
-const FINISH_S := 950.0
+const FINISH_S := 1770.0
+const FALL_A := 1280.0     # chute Montmorency
+const TUNNEL_A := 1552.0
+const TUNNEL_B := 1608.0
 const RAMP_A := 495.0      # entrée du raccourci
 const RAMP_B := 610.0      # fin du rempart (chute)
-const BANK_H := 7.5        # hauteur des parois de virage (style luge olympique)
+const BANK_H := 11.0        # hauteur des parois de virage (style luge olympique)
 const BANK_K := 0.021      # courbure donnant une paroi complète
 const RAMP_H := 4.2
 const RAMP_W := 5.4
 
 ## Tremplins : [s0, s1, hauteur, d0, d1]
-const KICKERS := [[629.0, 638.0, 1.1, -4.0, 4.0]]
-## Glace bleue : [s0, s1, d au début, d à la fin, demi-largeur]
+const KICKERS := [[629.0, 638.0, 1.1, -4.0, 4.0], [1268.0, 1277.0, 1.2, -4.5, 4.5]]
+## Glace bleue, rare et puissante : [s0, s1, d au début, d à la fin, demi-largeur]
+## Toujours hors de la trajectoire facile : il faut aller la chercher.
 const ICE := [
-	[66.0, 112.0, 0.0, 0.0, 2.2], [165.0, 232.0, -4.4, -4.4, 1.5],
-	[276.0, 318.0, -3.0, 3.0, 1.9], [372.0, 450.0, 4.4, 4.4, 1.6],
-	[530.0, 604.0, 10.8, 10.8, 1.5], [545.0, 580.0, -3.5, -3.0, 1.7],
-	[650.0, 692.0, 0.0, 0.0, 1.9], [710.0, 742.0, 3.6, 3.6, 1.4],
-	[764.0, 798.0, -3.6, -3.6, 1.4], [856.0, 935.0, 0.0, 0.0, 2.2],
+	[112.0, 134.0, 4.6, 4.6, 1.5],     # creux du 1er plongeon, à droite
+	[214.0, 240.0, -6.2, -6.2, 1.4],   # haut de la 1re paroi
+	[566.0, 602.0, 10.8, 10.8, 1.5],   # sur les remparts
+	[1040.0, 1072.0, 5.9, 5.9, 1.7],   # haut de la grande épingle
+	[1384.0, 1410.0, -4.0, -4.0, 1.5], # creux de la chute Montmorency
+	[1732.0, 1764.0, 3.4, 3.4, 1.5],   # dernier droit : le sprint se joue ici
 ]
 ## Un seul exemplaire de chaque bonus par descente, volontairement difficile à
 ## atteindre : [bonus, s, d, hauteur au-dessus de la piste]
 const PICKUPS := [
 	["ball", 280.0, -4.8, 4.6],    # en l'air à la crête : il faut sauter, tout à gauche
-	["shield", 418.0, 6.7, 1.0],   # tout en haut de la paroi du virage du Château
-	["choco", 603.0, 12.4, 1.0],   # au bout des remparts, contre le parapet
-	["cone", 776.0, 5.9, 0.9],     # dans la poudreuse, à l'intérieur du virage
+	["shield", 1485.0, -6.7, 1.0], # tout en haut de la paroi du colimaçon
+	["choco", 603.0, 10.7, 1.0],   # au bout des remparts, contre le parapet
+	["cone", 1006.0, -5.6, 0.9],   # poudreuse, entrée intérieure de la grande épingle (la glace est à l'opposé)
 ]
 ## Bonshommes de neige à éviter (s, d)
-const SNOWMEN := [[136.0, -3.0], [136.0, 3.4], [334.0, 1.2], [482.0, -3.2], [520.0, 2.5], [566.0, 3.0], [592.0, -3.4], [776.0, 3.2], [842.0, 2.6], [922.0, 4.4], [932.0, -4.4]]
+const SNOWMEN := [[142.0, -3.6], [142.0, 0.6], [334.0, 1.2], [482.0, -3.2], [520.0, 2.5], [566.0, 3.0], [592.0, -3.4], [776.0, 3.2], [838.0, 2.6],
+	[966.0, -3.0], [966.0, 3.2], [1108.0, -0.5], [1256.0, -5.6], [1402.0, 0.4], [1402.0, 4.6],
+	[1580.0, 1.8], [1738.0, -0.6], [1752.0, -5.0]]
 
 var length := 0
 var cx := PackedFloat32Array()
@@ -67,6 +87,7 @@ var grade := PackedFloat32Array()  # pente (+ = descend)
 var bank := PackedFloat32Array()   # paroi : -1 (à gauche) .. +1 (à droite)
 var ex := PackedFloat32Array()   # largeur supplémentaire à droite (raccourci)
 var el := PackedFloat32Array()   # élévation du raccourci
+var bounds := Rect2()
 var noise := FastNoiseLite.new()
 
 func _init() -> void:
@@ -148,7 +169,7 @@ func balance_d(s: float, v: float) -> float:
 		return 0.0
 	var need := minf(v * v * absf(curv_at(s)) / 28.0, 3.0)
 	var x := pow(need / (BANK_H * absf(b) * 2.6 / (1.35 * w)), 1.0 / 1.6)
-	return signf(b) * clampf(x * 1.35 - 0.35, -0.2, 0.74) * w
+	return signf(b) * clampf(x * 1.35 - 0.35, -0.2, 0.84) * w
 
 func half_width(s: float) -> float: return _at(hw, s)
 func right_edge(s: float) -> float: return _at(hw, s) + _at(ex, s)
@@ -214,7 +235,10 @@ func normal(s: float, d: float) -> Vector3:
 	nn = nn.normalized()
 	return nn if nn.y > 0.28 else Vector3.UP
 
+var ice_on := true   # coupé par les tests pour comparer avec et sans glace
 func ice(s: float, d: float) -> float:
+	if not ice_on:
+		return 0.0
 	var m := 0.0
 	for q in ICE:
 		if s > q[0] - 1.0 and s < q[1] + 1.0:
@@ -244,19 +268,25 @@ func is_wood(s: float, d: float) -> bool:
 ## Hauteur du terrain environnant (hors piste).
 func terrain_y(x: float, z: float) -> float:
 	var best := 1e12
-	var by := 0.0
+	var bi := 0
 	var sw := 0.0
 	var sy := 0.0
-	for i in range(0, length, 6):
+	for i in range(0, length, 12):
 		var dx := x - cx[i]
 		var dz := z - cz[i]
 		var q := dx * dx + dz * dz
 		if q < best:
 			best = q
-			by = cy[i]
+			bi = i
 		var w := 1.0 / ((q + 60.0) * (q + 60.0))
 		sw += w
 		sy += w * cy[i]
+	for i in range(maxi(0, bi - 11), mini(length, bi + 12)):
+		var q := (x - cx[i]) * (x - cx[i]) + (z - cz[i]) * (z - cz[i])
+		if q < best:
+			best = q
+			bi = i
+	var by := cy[bi]
 	var dist := sqrt(best)
 	var hills := noise.get_noise_2d(x, z) * 16.0 * smoothstep(25.0, 90.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 1.6
 	var far := sy / sw + hills - maxf(0.0, dist - 95.0) * 0.45
@@ -450,9 +480,10 @@ func _terrain() -> void:
 	for i in length:
 		lo = lo.min(Vector2(cx[i], cz[i]))
 		hi = hi.max(Vector2(cx[i], cz[i]))
+	bounds = Rect2(lo, hi - lo)
 	lo -= Vector2(230, 230)
 	hi += Vector2(230, 230)
-	var g := 9.0
+	var g := 10.0
 	var nx := int((hi.x - lo.x) / g)
 	var nz := int((hi.y - lo.y) / g)
 	var pts := PackedVector3Array()

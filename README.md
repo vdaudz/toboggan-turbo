@@ -1,6 +1,6 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique, chute Montmorency, tunnel de glace. Environ 35 s par descente.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
 ![Plongeon vers le Château](docs/captures/plongeon-chateau.jpg)
@@ -15,6 +15,14 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | Pause | Start | Échap | – |
 
 `F11` plein écran, `M` musique.
+
+## Quel traîneau choisir
+| Traîneau | Imbattable | Souffre |
+| :-- | :-- | :-- |
+| Trois-Skis | Virages, drift, élan de « belle ligne » | Vitesse de pointe, plongeons |
+| Soucoupe | Départ et relances, hauteur de saut | Se fait éjecter au contact |
+| Traîne Sauvage | Poudreuse, défonce les bonshommes de neige | Départ, virages serrés |
+| Skeleton | Plongeons, vitesse de pointe, glace bleue | Poudreuse, virages |
 
 ## Où régler quoi
 | Quoi | Fichier |
@@ -31,7 +39,8 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 ## Vérifications
 ```sh
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
-tools/sim.sh 16                                                # équilibre : temps moyens et victoires sur 16 courses
+tools/check.sh                                                 # tout vérifier d'un coup (~20 s)
+tools/balance.sh 8                                             # équilibre des traîneaux sur 32 courses
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```

@@ -104,7 +104,12 @@ func _process(dt: float) -> void:
 		SELECT: _select()
 		RACE: _race()
 		RESULTS: _on_results()
+	# captures : on ne dessine que les images proches d'une capture (exige --fixed-fps ; à retirer si on ajoute des GPUParticles)
+	if not _shots.is_empty():
+		RenderingServer.render_loop_enabled = _shots[0] - _clock < 0.4
 	if not _shots.is_empty() and _clock >= _shots[0]:
+		if race:
+			print("RENDU s=%.0f triangles=%d appels=%d" % [race.racers[0].s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var t: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/shot_%05.1f.png" % [_shot_dir, t])
@@ -315,7 +320,13 @@ func _simulate(n: int) -> void:
 	Sfx.music(false)
 	var sums := [0.0, 0.0, 0.0, 0.0]
 	var wins := [0, 0, 0, 0]
-	for q in n:
+	var prof := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+	var s0 := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed0="):
+			s0 = int(a.get_slice("=", 1))
+	for q0 in n:
+		var q := q0 + s0
 		race = Race.new()
 		race.silent = true
 		race.set_process(false)
@@ -335,17 +346,29 @@ func _simulate(n: int) -> void:
 				race.drivers[r].shortcut = true
 		if "--passive" in OS.get_cmdline_user_args():
 			race.drivers[race.racers[0]].passive = true
+		var m := {}
+		for r in race.racers:
+			m[r] = [0.0, 0.0, 0.0, 0.0]
 		var guard := 0
 		while race.state != "over" and guard < 60 * 60:
 			race.step(1.0 / 60.0)
 			guard += 1
 			for r in race.racers:
+				m[r][0] = maxf(m[r][0], r.speed() * 3.6)
+				if m[r][1] == 0.0 and r.s > 50.0:
+					m[r][1] = race.time
+				if absf(track.bank_at(r.s)) > 0.6 and not r.finished:
+					m[r][2] += 1.0 / 60.0
+				elif track.grade_at(r.s) > 0.4 and not r.finished:
+					m[r][3] += 1.0 / 60.0
 				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
-				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 950:
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 1800:
 					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
 		var line := "course %d : " % q
 		for r in race.racers:
+			for i in 4:
+				prof[r.kind][i] += m[r][i] / n
 			sums[r.kind] += r.finish_time if r.finished else 40.0
 			if r.place == 1:
 				wins[r.kind] += 1
@@ -353,5 +376,7 @@ func _simulate(n: int) -> void:
 		print(line)
 		race.free()
 		race = null
+	for i in 4:
+		print("%-18s pointe %3.0f km/h | départ 0-50 m %.2f s | virages %.2f s | plongeons %.2f s" % [SledModels.NAMES[i], prof[i][0], prof[i][1], prof[i][2], prof[i][3]])
 	print("moyennes : ", sums.map(func(x): return snappedf(x / n, 0.01)), "  victoires : ", wins)
 	get_tree().quit()

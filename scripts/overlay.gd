@@ -126,13 +126,15 @@ func _select(u: float) -> void:
 			for sd in [-1.0, 1.0]:
 				var a := Vector2(cx + sd * (cw * 0.44 + b), r.position.y + 235 * u)
 				draw_colored_polygon([a + Vector2(sd * 12, 0) * u, a + Vector2(-sd * 10, -20) * u, a + Vector2(-sd * 10, 20) * u], col)
-		_txt(Vector2(cx, r.position.y + 418 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
-		_txt(Vector2(cx, r.position.y + 447 * u), SledModels.TAGLINES[sl.kind], 23 * u, col.darkened(0.2), 1, 0.0, true)
-		for q in 4:
-			var y := r.position.y + (482 + q * 27) * u
-			_txt(Vector2(r.position.x + 32 * u, y), ["Vitesse", "Maniabilité", "Poids", "Drift"][q], 21 * u, NAVY, 0, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 402 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
+		_txt(Vector2(cx, r.position.y + 428 * u), SledModels.TAGLINES[sl.kind], 22 * u, col.darkened(0.2), 1, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 453 * u), "+  " + SledModels.PLUS[sl.kind], 19 * u, Color("2f8f4e"), 1, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 475 * u), "–  " + SledModels.MINUS[sl.kind], 19 * u, Color("c4433a"), 1, 0.0, true)
+		for q in 5:
+			var y := r.position.y + (499 + q * 19) * u
+			_txt(Vector2(r.position.x + 32 * u, y), ["Vitesse", "Accélération", "Maniabilité", "Poids", "Drift"][q], 18 * u, NAVY, 0, 0.0, true)
 			for z in 5:
-				Hud.rbox(self, Rect2(r.position.x + (152 + z * 38) * u, y - 14 * u, 33 * u, 13 * u), col if z < SledModels.BARS[sl.kind][q] else Color("dbe6ef"), 3 * u, 0.2)
+				Hud.rbox(self, Rect2(r.position.x + (152 + z * 38) * u, y - 12 * u, 33 * u, 11 * u), col if z < SledModels.BARS[sl.kind][q] else Color("dbe6ef"), 3 * u, 0.2)
 		if sl.ready:
 			Hud.rbox(self, Rect2(r.position.x + 20 * u, r.end.y - 58 * u, cw - 40 * u, 46 * u), col, 10 * u)
 			_txt(Vector2(cx, r.end.y - 23 * u), "PRÊT !", 34 * u)
