@@ -124,15 +124,15 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 ```sh
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
 tools/check.sh                                                 # tout vérifier sur les 5 pistes (~45 s), sort avec 1 si ça échoue
-tools/compare.sh origin/main quebec                            # prouver qu'une piste n'a pas changé : mêmes seeds, mêmes temps
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
+tools/telemetrie.sh                                            # avant / après par rapport à main, Vieux-Québec (~2 min)
 tools/balance.sh 32 whistler                                   # équilibre des 9 bolides sur 128 courses (3e argument : niveau des CPU)
 tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés (-- --piste=whistler : tests de cette piste)
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
 
-La CI lance `tools/check.sh` sur chaque PR. Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
+La CI lance `tools/check.sh` et `tools/telemetrie.sh` sur chaque PR. Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
 
 Police : Barlow (licence OFL, `assets/fonts/OFL.txt`).

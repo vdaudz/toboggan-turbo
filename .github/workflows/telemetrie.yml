@@ -1,0 +1,79 @@
+name: Télémétrie
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+permissions:
+  contents: read
+concurrency:
+  group: telemetrie-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  GODOT: 4.7.2-stable
+  GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+jobs:
+  telemetrie:   # ne pas filtrer selon l'étiquette : un job sauté compterait comme réussi
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2   # HEAD est la fusion avec main, HEAD^1 est main
+      - name: Godot en cache
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}-linux-x86_64
+      - name: Télécharger Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum -c
+          mkdir -p ~/godot && unzip -q godot.zip -d ~/godot && rm godot.zip
+          mv ~/godot/Godot_v${GODOT}_linux.x86_64 ~/godot/godot
+      - run: echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Comparer à main
+        shell: bash
+        env:
+          TELEMETRIE_LOGS: ${{ runner.temp }}/journaux
+          VOULU: ${{ contains(github.event.pull_request.labels.*.name, 'equilibre-voulu') && '--voulu' || '' }}
+        run: |
+          set +e
+          mkdir -p "$TELEMETRIE_LOGS"
+          tools/telemetrie.sh 'HEAD^1' $VOULU > "$TELEMETRIE_LOGS/tableau.md"
+          code=$?
+          [ -s "$TELEMETRIE_LOGS/tableau.md" ] || echo '## Télémétrie : ❌ la comparaison n’a pas pu tourner, voir le journal' > "$TELEMETRIE_LOGS/tableau.md"
+          cat "$TELEMETRIE_LOGS/tableau.md" >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: telemetrie
+          path: ${{ runner.temp }}/journaux
+          retention-days: 14
+  commentaire:   # à part : le code de la PR ne tourne jamais avec le droit d'écrire
+    needs: telemetrie
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: telemetrie
+      - name: Publier ou mettre à jour le tableau
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API: repos/${{ github.repository }}/issues
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          { echo '<!-- telemetrie -->'; cat tableau.md; echo; echo "_Commit ${SHA:0:7}_"; } > corps.md
+          id=$(gh api --paginate "$API/$PR/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- telemetrie -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "$API/comments/$id" -F body=@corps.md --silent
+          else
+            gh api "$API/$PR/comments" -F body=@corps.md --silent
+          fi

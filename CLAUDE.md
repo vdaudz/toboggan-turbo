@@ -13,3 +13,5 @@ Jeu Godot 4.7 en GDScript. Textes, commentaires et PR en français. `README.md` 
 * Ne jamais assouplir ni retirer un test pour faire passer la CI. Si le comportement voulu a changé, le dire dans la PR.
 * Une simulation est reproductible à seed égale : `godot --headless -- --sim=2 --seed0=7`.
 * `check.sh` ne fait que 16 courses : trop peu pour juger l'équilibre. Pour ça, `tools/balance.sh 32` (128 courses).
+* `tools/telemetrie.sh` compare les courses à `main` et bloque la PR si le jeu dérive. Ne jamais poser l'étiquette `equilibre-voulu` ni élargir un seuil sans l'accord de l'utilisateur. Seuils et bruit mesuré : `docs/specs/telemetrie.md`.
+* Les outils Python ont leurs tests unitaires dans `tools/test_*.py`.

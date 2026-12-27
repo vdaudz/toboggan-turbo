@@ -41,7 +41,7 @@
 | 13 | L'avalanche menace sans être injuste : elle emporte de 2 à 25 % des CPU, à chaque niveau de difficulté | simulation |
 
 ## Ne doit pas changer
-* **Le Vieux-Québec** : à seed égale, courses et trajectoires identiques à `main`, au centième (`tools/compare.sh`)
+* **Le Vieux-Québec** : à seed égale, courses et trajectoires identiques à `main`, à la ligne près (`tools/telemetrie.sh`, 128 courses)
 * Conduite, figures, bonus, départs et points des 9 traîneaux
 * Le coût d'affichage : pas plus de 1,5 fois le Vieux-Québec, en une et en quatre vues
 
