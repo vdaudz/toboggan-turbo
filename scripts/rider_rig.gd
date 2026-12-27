@@ -15,9 +15,10 @@ const HEAD := [Vector3(0, 0.27, -0.05), Vector3(0, 0.27, -0.03), Vector3(0, 0.29
 ## Pose de la figure : hip, neck, tête (décalage), rotation de la tête, bras+jambe droits, bras+jambe gauches, bottes (droite, gauche).
 const POSE := [
 	# Superman seat grab Indian air : allongé derrière, une main au guidon, l'autre au siège, jambes en ciseaux
-	[Vector3(0, 1.30, 1.16), Vector3(0, 1.24, 0.50), Vector3(0, 0.18, -0.23), 0.32,
-		[Vector3(0.22, 1.20, 0.50), Vector3(0.40, 1.10, 0.04), Vector3(0.38, 0.95, -0.42), Vector3(0.12, 1.31, 1.22), Vector3(0.18, 1.42, 1.74), Vector3(0.50, 1.54, 2.26)],
-		[Vector3(-0.22, 1.18, 0.52), Vector3(-0.40, 0.88, 0.60), Vector3(-0.20, 0.55, 0.68), Vector3(-0.12, 1.31, 1.22), Vector3(-0.18, 1.42, 1.74), Vector3(-0.50, 1.54, 2.26)], -2.75, -2.75],
+	# (tête près du guidon, bras droit comme un pilier sur le siège ; les jambes viennent de posed())
+	[Vector3(0, 1.36, 1.04), Vector3(0, 1.18, 0.30), Vector3(0, 0.17, -0.24), 0.30,
+		[Vector3(0.23, 1.15, 0.32), Vector3(0.44, 1.10, -0.06), Vector3(0.38, 0.95, -0.42), Vector3(0.12, 1.37, 1.10), Vector3(0.14, 1.60, 1.68), Vector3(0.16, 1.85, 2.26)],
+		[Vector3(-0.23, 1.13, 0.36), Vector3(-0.26, 0.84, 0.47), Vector3(-0.18, 0.55, 0.57), Vector3(-0.12, 1.37, 1.10), Vector3(-0.14, 1.60, 1.68), Vector3(-0.16, 1.85, 2.26)], -2.9, -2.9],
 	# Périlleux arrière dos arqué : poitrine ouverte, tête en arrière, jambes tendues
 	[Vector3(0, 0.46, 0.04), Vector3(0, 0.80, 0.56), Vector3(0, 0.12, 0.25), 0.95,
 		[Vector3(0.23, 0.78, 0.44), Vector3(0.60, 0.72, 0.28), Vector3(0.82, 0.48, 0.02), Vector3(0.12, 0.46, -0.08), Vector3(0.15, 0.66, -0.52), Vector3(0.13, 0.66, -0.98)],
@@ -108,16 +109,24 @@ func seated() -> Array:
 ## Pose de la figure ; `t` = temps depuis le début (ciseaux de jambes, petits gestes).
 func posed(t: float) -> Array:
 	var p: Array = POSE[kind].duplicate(true)
-	if kind == 0:   # jambes croisées, décroisées, une fois par-dessus, une fois par-dessous
-		var f := t * TAU * SCISSOR
-		f -= 0.32 * sin(2.0 * f)   # s'attarde jambes ouvertes et jambes croisées, passe vite entre les deux
+	if kind == 0:   # grand V vertical : une jambe au ciel, l'autre à l'horizontale, puis l'inverse
+		var f := t * TAU * SCISSOR + 0.4
+		f += 0.32 * sin(2.0 * f)   # tient le V ouvert, puis échange vite
 		for side in 2:
 			var a := f + PI * side
-			p[4 + side][4] = Vector3(0.25 * cos(a), 1.42 + 0.10 * sin(a), 1.74)
-			p[4 + side][5] = Vector3(0.62 * cos(a), 1.54 + 0.20 * sin(a), 2.24)
+			var rise := 0.42 + 0.56 * sin(a)          # élévation de la jambe : -8° à 56°
+			var yaw := 0.30 * cos(a + 0.55)           # chevilles croisées quand le V est ouvert, écartées au passage
+			var hip: Vector3 = p[4 + side][3]
+			var knee := hip + _leg(rise - 0.05, yaw) * 0.62
+			p[4 + side][4] = knee
+			p[4 + side][5] = knee + _leg(rise + 0.10 + 0.10 * sin(a), yaw * 1.3) * 0.62
+			p[6 + side] = -(PI + rise - 0.40)         # pied pointé dans l'axe de la jambe
 	elif kind == 2:   # le bras libre accompagne le tweak
 		p[4][2] += Vector3(0.05 * sin(t * 5.0), 0.0, 0.07 * sin(t * 4.0))
 	return p
+
+static func _leg(rise: float, yaw: float) -> Vector3:
+	return Vector3(sin(yaw) * cos(rise), sin(rise), cos(yaw) * cos(rise))
 
 func apply(w: float, t := 0.0) -> void:
 	rotation = Vector3(0, STANCE[kind] * w, 0)
@@ -170,7 +179,8 @@ func _show() -> void:
 	var neck: Vector3 = cur[1]
 	var b: Array = BASE[kind]
 	# le torse suit la colonne ET la ligne des épaules (il peut donc vriller)
-	var turn := _frame(neck - hip, cur[4][0] - cur[5][0]) * _frame(b[1] - b[0], Vector3.RIGHT).transposed()
+	var long := clampf((neck - hip).length() / (b[1] - b[0]).length(), 1.0, 1.25) if kind == 0 else 1.0   # corps étiré
+	var turn := _frame(neck - hip, cur[4][0] - cur[5][0]) * Basis.from_scale(Vector3(1, long, 1)) * _frame(b[1] - b[0], Vector3.RIGHT).transposed()
 	_torso.transform = Transform3D(turn, hip) * Transform3D(Basis(), -b[0])
 	_head.position = neck + cur[2]
 	_head.basis = Basis(head_aim) * Basis.from_euler(Vector3(cur[3], head_turn.x, head_turn.y))
