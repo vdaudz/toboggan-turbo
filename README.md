@@ -3,6 +3,8 @@
 Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
+![Plongeon vers le Château](docs/captures/plongeon-chateau.jpg)
+
 ## Contrôles
 | Action | Manette | Clavier 1 | Clavier 2 |
 | :-- | :-- | :-- | :-- |
