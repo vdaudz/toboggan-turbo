@@ -1,0 +1,15 @@
+# Toboggan Turbo : règles de travail
+
+Jeu Godot 4.7 en GDScript. Textes, commentaires et PR en français. `README.md` dit où régler quoi ; `docs/requis-fonctionnels.md` dit ce que le jeu doit faire.
+
+## Pour chaque changement
+1. **Spec** : pour une feature ou un changement de gameplay, copier `docs/specs/_modele.md` et le faire valider avant de coder. Pas de spec pour un petit correctif.
+2. **Bug** : écrire d'abord un test qui échoue, puis corriger.
+3. **Vérifier** : `tools/check.sh` doit sortir avec 0 avant chaque push.
+4. **PR** : une branche et une PR par sujet, modèle rempli, preuve visuelle si l'écran change. Jamais de push direct sur `main`.
+
+## Tests
+* Ils vivent dans `tools/flow_test.gd` : une fonction par sujet, appelée dans `_ready()`, avec `check(condition, "ce qui est vérifié")`.
+* Ne jamais assouplir ni retirer un test pour faire passer la CI. Si le comportement voulu a changé, le dire dans la PR.
+* Une simulation est reproductible à seed égale : `godot --headless -- --sim=2 --seed0=7`.
+* `check.sh` ne fait que 16 courses : trop peu pour juger l'équilibre. Pour ça, `tools/balance.sh 32` (128 courses).
