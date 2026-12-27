@@ -1,0 +1,39 @@
+shader_type spatial;
+render_mode diffuse_burley;
+// COLOR.r = poudreuse, COLOR.g = bois, COLOR.a = glace bleue ; UV = (d, s) en mètres.
+varying vec4 mask;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float crack(vec2 p) {
+	float n = noise(p) + 0.5 * noise(p * 2.3 + 7.0);
+	return 1.0 - smoothstep(0.0, 0.035, abs(n - 0.75));
+}
+void vertex() { mask = COLOR; }
+void fragment() {
+	vec2 p = UV;
+	float grooves = noise(vec2(p.x * 5.0, p.y * 0.12)) * 0.6 + noise(vec2(p.x * 13.0, p.y * 0.25)) * 0.4;
+	float big = noise(p * 0.22);
+	vec3 snow = mix(vec3(0.70, 0.82, 0.93), vec3(0.93, 0.965, 0.99), smoothstep(0.2, 0.7, grooves * 0.7 + big * 0.5));
+	vec3 powder = vec3(0.96, 0.975, 1.0) - 0.05 * noise(p * 2.5);
+	vec3 col = mix(snow, powder, clamp(mask.r, 0.0, 1.0));
+	float ice = smoothstep(0.42, 0.55, mask.a + (noise(p * vec2(1.1, 0.5)) - 0.5) * 0.35);
+	vec3 icec = mix(vec3(0.09, 0.50, 0.80), vec3(0.32, 0.76, 0.93), noise(p * vec2(0.6, 0.25)));
+	icec = mix(icec, vec3(0.85, 0.97, 1.0), crack(p * vec2(0.55, 0.35)) * 0.7);
+	col = mix(col, icec, ice);
+	float rough = mix(0.85, 0.16, ice);
+	float wood = step(0.5, mask.g);
+	float plank = floor(p.y * 2.5);
+	vec3 wc = mix(vec3(0.62, 0.42, 0.24), vec3(0.78, 0.55, 0.32), hash(vec2(plank, 3.0)));
+	wc *= 0.68 + 0.32 * smoothstep(0.0, 0.12, fract(p.y * 2.5));
+	wc = mix(wc, vec3(0.9, 0.95, 1.0), smoothstep(0.62, 0.72, noise(p * 0.9)) * 0.75);
+	col = mix(col, wc, wood);
+	ALBEDO = pow(col, vec3(2.0)) * 0.86;
+	ROUGHNESS = mix(rough, 0.8, wood);
+	SPECULAR = mix(0.25, 0.7, ice * (1.0 - wood));
+	EMISSION = icec * ice * (1.0 - wood) * 0.10;
+}

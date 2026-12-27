@@ -1,0 +1,355 @@
+extends Node
+## Flux du jeu : titre -> choix des traîneaux -> descente -> pointage -> revanche.
+
+const POINTS := [10, 6, 4, 2]
+
+enum { TITLE, SELECT, RACE, RESULTS }
+
+var state := TITLE
+var world: Node3D
+var track: Track
+var race: Race
+var devices := {}          # dev -> PlayerInput
+var slots := []            # joueurs inscrits : {input, kind, ready}
+var totals := [0, 0, 0, 0]
+var round_no := 0
+var cpu_kinds := [0, 1, 2, 3]
+var last_results: Array = []
+var grid: Control
+var overlay: Overlay
+var _auto := 0
+var _shots := []
+var _shot_dir := ""
+var _clock := 0.0
+var _busy := false
+
+func _ready() -> void:
+	Hud.fonts()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	world = Node3D.new()
+	add_child(world)
+	track = Track.new()
+	world.add_child(track)
+	track.build_meshes()
+	Decor.build_world(world, track)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	grid = Control.new()
+	grid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(grid)
+	overlay = Overlay.new()
+	overlay.main = self
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(overlay)
+	get_viewport().disable_3d = true
+	get_viewport().size_changed.connect(_fit)
+	for d in [PlayerInput.KB1, PlayerInput.KB2]:
+		devices[d] = PlayerInput.new(d)
+	var page := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--auto="):
+			_auto = int(a.get_slice("=", 1))
+		elif a.begins_with("--shots="):   # dossier:t1,t2,...
+			var v := a.trim_prefix("--shots=")
+			_shot_dir = v.get_slice(":", 0)
+			for x in v.get_slice(":", 1).split(","):
+				_shots.append(float(x))
+		elif a.begins_with("--sim="):
+			_simulate(int(a.get_slice("=", 1)))
+			return
+		elif a.begins_with("--page="):
+			page = a.get_slice("=", 1)
+	if _auto > 0:
+		start_race()
+	elif page == "select" or page == "results":
+		_goto_title()
+		for i in 3:
+			slots.append({input = PlayerInput.new([-1, -2, 0][i]), kind = i, ready = i == 1})
+		_goto_select()
+		if page == "results":
+			start_race()
+			race.time = 21.3
+			for i in 4:
+				race.racers[i].place = i + 1
+				race.racers[i].finish_time = 20.4 + i * 0.61
+			_on_over(race.racers.duplicate())
+	else:
+		_goto_title()
+
+func _input(e: InputEvent) -> void:
+	InputLocations.feed(e)
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_F11:
+			var m := DisplayServer.window_get_mode()
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if m == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		elif e.physical_keycode == KEY_M:
+			Sfx.music_on = not Sfx.music_on
+			Sfx.music(true)
+
+func _process(dt: float) -> void:
+	_clock += dt
+	# captures : avance la course sans rendu jusqu'à ~0,7 s avant chaque image
+	while state == RACE and race and not _shots.is_empty() and _shots[0] - _clock > 0.7 and race.state != "over":
+		race.step(1.0 / 30.0)
+		_clock += 1.0 / 30.0
+	for j in Input.get_connected_joypads():
+		if not devices.has(j):
+			devices[j] = PlayerInput.new(j)
+	for d in devices:
+		devices[d].update()
+	if _busy:
+		return
+	match state:
+		TITLE: _title()
+		SELECT: _select()
+		RACE: _race()
+		RESULTS: _on_results()
+	if not _shots.is_empty() and _clock >= _shots[0]:
+		var t: float = _shots.pop_front()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/shot_%05.1f.png" % [_shot_dir, t])
+		if _shots.is_empty():
+			get_tree().quit()
+
+func _any(a: String) -> PlayerInput:
+	for d in devices:
+		if devices[d].just(a):
+			return devices[d]
+	return null
+
+# ------------------------------------------------------------ états
+
+func _goto_title() -> void:
+	state = TITLE
+	slots.clear()
+	totals = [0, 0, 0, 0]
+	round_no = 0
+	_demo_race()
+	Sfx.quiet()
+	Sfx.music(true)
+
+func _demo_race() -> void:
+	_new_race([{kind = 0, input = null}, {kind = 1, input = null}, {kind = 2, input = null}, {kind = 3, input = null}], true)
+	race.over.connect(func(_r): _demo_race.call_deferred())
+	_views([race.racers[randi() % 4]], false)
+
+func _title() -> void:
+	var p := _any("ok")
+	if p:
+		Sfx.play("ui")
+		slots.append({input = p, kind = 0, ready = false})
+		_goto_select()
+	elif devices[PlayerInput.KB1].just("pause"):
+		get_tree().quit()
+
+func _goto_select() -> void:
+	state = SELECT
+	_clear_race()
+	overlay.build_previews()
+	Sfx.music(true)
+
+func _slot_of(p: PlayerInput) -> int:
+	for i in slots.size():
+		if slots[i].input == p:
+			return i
+	return -1
+
+func _select() -> void:
+	for d in devices:
+		var p: PlayerInput = devices[d]
+		var i := _slot_of(p)
+		if i < 0:
+			if p.just("ok") and slots.size() < 4:
+				slots.append({input = p, kind = slots.size() % 4, ready = false})
+				Sfx.play("pickup")
+			continue
+		var sl: Dictionary = slots[i]
+		if not sl.ready:
+			if p.just("left") or p.just("right"):
+				sl.kind = posmod(sl.kind + (1 if p.just("right") else -1), 4)
+				Sfx.play("ui")
+			if p.just("ok"):
+				sl.ready = true
+				Sfx.play("pickup")
+			elif p.just("back"):
+				slots.remove_at(i)
+				Sfx.play("drop")
+				if slots.is_empty():
+					_goto_title()
+				return
+		elif p.just("back"):
+			sl.ready = false
+			Sfx.play("drop")
+	for sl in slots:
+		if not sl.ready:
+			return
+	if not slots.is_empty():
+		totals = [0, 0, 0, 0]
+		round_no = 0
+		cpu_kinds.shuffle()
+		start_race()
+
+func start_race() -> void:
+	state = RACE
+	round_no += 1
+	overlay.drop_previews()
+	var e := []
+	for i in 4:
+		if i < slots.size():
+			e.append({kind = slots[i].kind, input = slots[i].input})
+		else:
+			e.append({kind = cpu_kinds[i], input = null})
+	_new_race(e, false)
+	race.over.connect(_on_over)
+	var v := []
+	var n := slots.size() if _auto == 0 else _auto
+	for i in n:
+		v.append(race.racers[i])
+	if n == 3:
+		v.append(race.racers[3])
+	_views(v, true)
+	if "--cut" in OS.get_cmdline_user_args():   # test visuel du raccourci
+		for r in race.drivers:
+			race.drivers[r].shortcut = true
+	Sfx.music(true)
+
+func _new_race(entries: Array, demo: bool) -> void:
+	_clear_race()
+	race = Race.new()
+	race.silent = demo
+	race.attract = demo
+	world.add_child(race)
+	race.setup(track, entries, randi() if _shots.is_empty() else 5)
+
+func _clear_race() -> void:
+	for c in grid.get_children():
+		grid.remove_child(c)
+		c.queue_free()
+	if race:
+		race.set_process(false)
+		race.queue_free()
+		race = null
+	Sfx.quiet()
+
+func _views(rs: Array, with_hud: bool) -> void:
+	for r in rs:
+		var box := SubViewportContainer.new()
+		box.stretch = true
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_child(box)
+		var vp := SubViewport.new()
+		vp.world_3d = get_viewport().world_3d
+		vp.msaa_3d = Viewport.MSAA_4X if rs.size() < 3 else Viewport.MSAA_2X
+		vp.audio_listener_enable_3d = false
+		box.add_child(vp)
+		var hud: Hud = null
+		if with_hud:
+			hud = Hud.new()
+			hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+			box.add_child(hud)
+		race.add_view(r, vp, hud)
+	_fit()
+
+func _fit() -> void:
+	var sz := get_viewport().get_visible_rect().size
+	var n := grid.get_child_count()
+	for i in n:
+		var c := grid.get_child(i) as SubViewportContainer
+		var r := Rect2(Vector2.ZERO, sz)
+		if n == 2:
+			r = Rect2(sz.x * 0.5 * i, 0, sz.x * 0.5, sz.y)
+		elif n > 2:
+			r = Rect2(sz.x * 0.5 * (i % 2), sz.y * 0.5 * (i / 2), sz.x * 0.5, sz.y * 0.5)
+		if n > 1:
+			r = r.grow(-1.5)
+		c.position = r.position
+		c.size = r.size
+		for q in c.get_children():
+			if q is Hud:
+				q.set_deferred("size", r.size)
+
+func _race() -> void:
+	var p: PlayerInput = null
+	for d in devices:
+		if devices[d].just("pause"):
+			p = devices[d]
+	if p:
+		race.paused = not race.paused
+		Sfx.quiet()
+		Sfx.play("ui")
+	if race.paused:
+		if _any("back"):
+			_goto_title()
+		return
+	race.poll_buttons()
+
+func _on_over(res: Array) -> void:
+	last_results = []
+	for r in res:
+		totals[r.index] += POINTS[r.place - 1]
+		last_results.append({name = "J%d" % (r.index + 1) if r.is_human else "CPU %d" % (r.index + 1), color = r.color, kind = r.kind,
+			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index]})
+	Sfx.quiet()
+	overlay.t0 = 0.0
+	state = RESULTS
+
+func _on_results() -> void:
+	if overlay.t0 < 0.6:
+		return
+	if _any("ok"):
+		Sfx.play("ui")
+		start_race()
+	elif _any("back"):
+		Sfx.play("ui")
+		for sl in slots:
+			sl.ready = false
+		if slots.is_empty():
+			_goto_title()
+		else:
+			_goto_select()
+
+# ------------------------------------------------------------ réglage : N courses sans rendu
+
+func _simulate(n: int) -> void:
+	_busy = true
+	Sfx.music(false)
+	var sums := [0.0, 0.0, 0.0, 0.0]
+	var wins := [0, 0, 0, 0]
+	for q in n:
+		race = Race.new()
+		race.silent = true
+		race.set_process(false)
+		world.add_child(race)
+		var kinds := [0, 1, 2, 3]
+		seed(q)
+		kinds.shuffle()
+		var e := []
+		for i in 4:
+			e.append({kind = kinds[i], input = null})
+		race.setup(track, e, q * 31 + 3)
+		var log := {}
+		for r in race.racers:
+			log[r] = {}
+			r.event.connect(func(k, rr, _x): log[rr][k] = log[rr].get(k, 0) + 1)
+			if "--cut" in OS.get_cmdline_user_args():
+				race.drivers[r].shortcut = true
+		var guard := 0
+		while race.state != "over" and guard < 60 * 60:
+			race.step(1.0 / 60.0)
+			guard += 1
+			for r in race.racers:
+				if r.s > 440.0 and track.on_shortcut(r.s, r.d):
+					log[r]["REMPART"] = 1
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 300 and r.s < 480:
+					print("s %.0f d %.1f w %.1f edge %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
+		var line := "course %d : " % q
+		for r in race.racers:
+			sums[r.kind] += r.finish_time if r.finished else 40.0
+			if r.place == 1:
+				wins[r.kind] += 1
+			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
+		print(line)
+		race.free()
+		race = null
+	print("moyennes : ", sums.map(func(x): return snappedf(x / n, 0.01)), "  victoires : ", wins)
+	get_tree().quit()

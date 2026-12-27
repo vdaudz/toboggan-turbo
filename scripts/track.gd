@@ -1,0 +1,420 @@
+class_name Track
+extends Node3D
+## Piste « Vieux-Québec & Le Carnaval ».
+## Tout est décrit en coordonnées de piste : s = distance parcourue, d = écart
+## latéral (+ = droite). La surface est une fonction analytique height(s, d) :
+## elle sert à la fois à la physique et au rendu, donc aucune collision à éditer.
+
+## [longueur m, virage en degrés (+ = gauche), pente, demi-largeur]
+const SECTIONS := [
+	[75, 0, 0.27, 8.0],     # Terrasse : départ
+	[85, -75, 0.17, 8.5],   # Grande berme à droite
+	[75, 0, 0.16, 8.0],     # Arches lumineuses + tremplin
+	[95, 100, 0.15, 8.5],   # Virage du Château
+	[20, 0, 0.14, 8.0],
+	[115, -70, 0.15, 8.0],  # Remparts (raccourci à droite)
+	[55, 0, 0.18, 8.0],     # Tremplin en bois
+	[45, 40, 0.17, 6.8],    # Petit-Champlain : chicane
+	[45, -45, 0.17, 6.8],
+	[75, 0, 0.19, 7.5],     # Ligne droite finale
+	[75, 0, 0.03, 9.0],     # Zone de freinage
+]
+const START_S := 12.0
+const FINISH_S := 680.0
+const RAMP_A := 350.0      # entrée du raccourci
+const RAMP_B := 470.0      # fin du rempart (chute)
+const RAMP_H := 4.2
+const RAMP_W := 5.4
+
+## Tremplins : [s0, s1, hauteur, d0, d1]
+const KICKERS := [[203.0, 213.0, 1.7, -4.2, 4.2], [502.0, 512.0, 1.9, -5.5, 5.5]]
+## Glace bleue : [s0, s1, d au début, d à la fin, demi-largeur]
+const ICE := [
+	[92.0, 140.0, 0.0, 4.6, 2.1], [168.0, 198.0, -4.8, -4.8, 1.6],
+	[250.0, 318.0, -1.0, -5.0, 2.2], [385.0, 415.0, -3.5, -2.0, 1.9],
+	[388.0, 466.0, 10.8, 10.8, 1.5], [530.0, 562.0, 0.5, -3.6, 1.7],
+	[572.0, 604.0, 0.0, 3.6, 1.7], [628.0, 672.0, 0.0, 0.0, 2.4],
+]
+## Rangées de boîtes bonus (s, liste de d)
+const BOX_ROWS := [[150.0, [-4.5, -1.5, 1.5, 4.5]], [335.0, [-5.0, -1.8, 1.8, 5.0]], [430.0, [-4.0, 0.0, 10.8]], [548.0, [-3.6, 0.0, 3.6]]]
+## Bonshommes de neige à éviter (s, d)
+const SNOWMEN := [[118.0, -2.5], [182.0, 1.5], [285.0, 3.0], [372.0, 2.5], [402.0, 3.8], [446.0, -3.2], [585.0, -2.6], [640.0, 4.2], [655.0, -4.4]]
+
+var length := 0
+var cx := PackedFloat32Array()
+var cy := PackedFloat32Array()
+var cz := PackedFloat32Array()
+var yaw := PackedFloat32Array()
+var curv := PackedFloat32Array()
+var hw := PackedFloat32Array()
+var ex := PackedFloat32Array()   # largeur supplémentaire à droite (raccourci)
+var el := PackedFloat32Array()   # élévation du raccourci
+var noise := FastNoiseLite.new()
+
+func _init() -> void:
+	noise.seed = 1608
+	noise.frequency = 0.018
+	_layout()
+
+func _layout() -> void:
+	var k0 := PackedFloat32Array()
+	var sl0 := PackedFloat32Array()
+	var w0 := PackedFloat32Array()
+	for sec in SECTIONS:
+		for i in int(sec[0]):
+			k0.append(deg_to_rad(sec[1]) / sec[0])
+			sl0.append(sec[2])
+			w0.append(sec[3])
+	length = k0.size()
+	curv = _blur(k0, 13)
+	var sl := _blur(sl0, 11)
+	hw = _blur(w0, 11)
+	var p := Vector3.ZERO
+	var a := 0.0
+	for i in length:
+		cx.append(p.x); cy.append(p.y); cz.append(p.z)
+		yaw.append(a)
+		p += Vector3(-sin(a), -sl[i], -cos(a))
+		a += curv[i]
+		var s := float(i)
+		var e := smoothstep(RAMP_A - 46, RAMP_A - 20, s) * (1.0 - smoothstep(RAMP_B + 14, RAMP_B + 42, s))
+		ex.append(e * RAMP_W)
+		el.append(smoothstep(RAMP_A + 4, RAMP_A + 38, s) * RAMP_H if s <= RAMP_B else 0.0)
+
+func _blur(src: PackedFloat32Array, r: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in src.size():
+		var t := 0.0
+		for j in range(-r, r + 1):
+			t += src[clampi(i + j, 0, src.size() - 1)]
+		out.append(t / (2 * r + 1))
+	return out
+
+func _at(arr: PackedFloat32Array, s: float) -> float:
+	s = clampf(s, 0.0, length - 1.001)
+	var i := int(s)
+	return lerpf(arr[i], arr[i + 1], s - i)
+
+func yaw_at(s: float) -> float: return _at(yaw, s)
+func curv_at(s: float) -> float: return _at(curv, s)
+func half_width(s: float) -> float: return _at(hw, s)
+func right_edge(s: float) -> float: return _at(hw, s) + _at(ex, s)
+func forward(s: float) -> Vector3:
+	var a := yaw_at(s)
+	return Vector3(-sin(a), 0, -cos(a))
+func right(s: float) -> Vector3:
+	var a := yaw_at(s)
+	return Vector3(cos(a), 0, -sin(a))
+func center(s: float) -> Vector3:
+	return Vector3(_at(cx, s), _at(cy, s), _at(cz, s))
+
+## Position monde sur la surface.
+func point(s: float, d: float, up := 0.0) -> Vector3:
+	var p := center(s) + right(s) * d
+	p.y = height(s, d) + up
+	return p
+
+## Position monde -> (s, d), à partir d'une estimation de s.
+func locate(p: Vector3, hint: float) -> Vector2:
+	var s := hint
+	var lat := 0.0
+	for i in 3:
+		var rel := p - center(s)
+		lat = rel.dot(right(s))
+		s = clampf(s + rel.dot(forward(s)) / maxf(0.35, 1.0 + curv_at(s) * lat), 0.0, length - 1.01)
+	return Vector2(s, (p - center(s)).dot(right(s)))
+
+func on_shortcut(s: float, d: float) -> bool:
+	return s > RAMP_A and s <= RAMP_B and d > half_width(s) + 0.05
+
+func height(s: float, d: float) -> float:
+	var w := half_width(s)
+	var e := _at(ex, s)
+	var k := curv_at(s)
+	var y := _at(cy, s) + clampf(d, -w, w) * k * 4.0
+	var b := maxf(0.0, absf(d) - 0.55 * w)
+	var outside := clampf(signf(d) * k * 70.0, 0.0, 1.4)
+	var berm := minf(b * b * 0.06 * (1.0 + outside * 1.3), 3.0)
+	if d > 0.0:
+		berm *= 1.0 - minf(1.0, e / 2.0)
+	y += berm
+	if d > w + 0.02 and s <= RAMP_B:
+		y += _at(el, minf(s, RAMP_B - 0.001))
+	if s > 36.0 and s < 64.0:
+		y += 0.28 * (1.0 - cos((s - 36.0) / 28.0 * TAU * 2.0)) * 0.5
+	for q in KICKERS:
+		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
+			y += q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+	if s > length - 26.0:
+		var t := (s - (length - 26.0)) / 26.0
+		y += t * t * 5.0
+	return y
+
+func normal(s: float, d: float) -> Vector3:
+	var w := right_edge(s)
+	var a := point(s - 0.6, d)
+	var b := point(s + 0.6, d)
+	var l := point(s, maxf(d - 0.5, -half_width(s)))
+	var r := point(s, minf(d + 0.5, w))
+	var nn := (b - a).cross(l - r)
+	nn = nn if nn.y > 0 else -nn
+	nn = nn.normalized()
+	return nn if nn.y > 0.75 else Vector3.UP
+
+func ice(s: float, d: float) -> float:
+	var m := 0.0
+	for q in ICE:
+		if s > q[0] - 1.0 and s < q[1] + 1.0:
+			var t: float = clampf((s - q[0]) / (q[1] - q[0]), 0, 1)
+			var c: float = lerpf(q[2], q[3], smoothstep(0.0, 1.0, t))
+			var taper: float = clampf(minf(s - q[0], q[1] - s) / 6.0, 0.0, 1.0)
+			m = maxf(m, clampf((q[4] * sqrt(taper) - absf(d - c)) / 1.0 + 0.5, 0.0, 1.0))
+	return m
+
+func powder(s: float, d: float) -> float:
+	var w := half_width(s)
+	var r := w + _at(ex, s)
+	if on_shortcut(s, d):
+		return 0.0
+	var m := smoothstep(w - 2.6, w - 1.8, -d) if d < 0 else (smoothstep(r - 2.6, r - 1.8, d) if r < w + 2.0 else 0.0)
+	return maxf(m, smoothstep(length - 34.0, length - 24.0, s))
+
+func is_wood(s: float, d: float) -> bool:
+	for q in KICKERS:
+		if s > q[0] - 0.1 and s < q[1] + 0.1 and d > q[3] - 0.1 and d < q[4] + 0.1:
+			return true
+	return s < 30.0 or (s > RAMP_A and s < RAMP_A + 38.0 and d > half_width(s) + 0.02)
+
+# ---------------------------------------------------------------- terrain
+
+## Hauteur du terrain environnant (hors piste).
+func terrain_y(x: float, z: float) -> float:
+	var best := 1e12
+	var by := 0.0
+	var sw := 0.0
+	var sy := 0.0
+	for i in range(0, length, 6):
+		var dx := x - cx[i]
+		var dz := z - cz[i]
+		var q := dx * dx + dz * dz
+		if q < best:
+			best = q
+			by = cy[i]
+		var w := 1.0 / ((q + 60.0) * (q + 60.0))
+		sw += w
+		sy += w * cy[i]
+	var dist := sqrt(best)
+	var hills := noise.get_noise_2d(x, z) * 16.0 * smoothstep(25.0, 90.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 1.6
+	var far := sy / sw + hills - maxf(0.0, dist - 95.0) * 0.45
+	return lerpf(by - 3.2, far, smoothstep(17.0, 34.0, dist))
+
+# ---------------------------------------------------------------- rendu
+
+func build_meshes() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/track.gdshader")
+	for i in range(0, length - 1, 95):
+		var hi := mini(i + 95, length - 1)
+		add_child(_strip(i, hi, mat, false))
+		if hi > RAMP_A - 47 and i < RAMP_B + 43:
+			add_child(_strip(maxi(i, int(RAMP_A) - 47), mini(hi, int(RAMP_B) + 43), mat, true))
+	for q in KICKERS:
+		add_child(_kicker(q, mat))
+	_walls()
+	_terrain()
+
+func _strip(i0: int, i1: int, mat: Material, extra: bool) -> MeshInstance3D:
+	var cols := 9 if extra else 33
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(i0, i1 + 1):
+		var s := float(i)
+		var w := half_width(s)
+		var c := center(s)
+		var r := right(s)
+		for j in cols:
+			var t := float(j) / (cols - 1)
+			var d := lerpf(w + 0.03, w + maxf(ex[i], 0.04), t) if extra else lerpf(-w, w, t)
+			var p := c + r * d
+			p.y = _flat_height(s, d)
+			st.set_uv(Vector2(d, s))
+			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, 0.0, ice(s, d)))
+			st.add_vertex(p)
+	for i in i1 - i0:
+		if extra and i + i0 == int(RAMP_B):
+			continue
+		for j in cols - 1:
+			var a := i * cols + j
+			for q in [a, a + cols, a + 1, a + 1, a + cols, a + cols + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	return mi
+
+func _on_kicker(s: float, d: float) -> bool:
+	for q in KICKERS:
+		if s > q[0] - 0.1 and s < q[1] + 0.1 and d > q[3] - 0.1 and d < q[4] + 0.1:
+			return true
+	return false
+
+func _kick_h(s: float, d: float) -> float:
+	for q in KICKERS:
+		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
+			return q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+	return 0.0
+
+func _flat_height(s: float, d: float) -> float:
+	return height(s, d) - _kick_h(s, d)
+
+func _kicker(q: Array, mat: Material) -> Node3D:
+	var root := Node3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 10
+	var cols := 8
+	var kit := MeshKit.new()
+	for i in rows + 1:
+		var s := lerpf(q[0], q[1] - 0.01, float(i) / rows)
+		for j in cols + 1:
+			var d := lerpf(q[3] + 0.01, q[4] - 0.01, float(j) / cols)
+			st.set_uv(Vector2(d, s))
+			st.set_color(Color(0, 1, 0, 0))
+			st.add_vertex(point(s, d, 0.05))
+	for i in rows:
+		for j in cols:
+			var a := i * (cols + 1) + j
+			for v in [a, a + cols + 1, a + 1, a + 1, a + cols + 1, a + cols + 2]:
+				st.add_index(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	root.add_child(mi)
+	var wood := SledModels.WOOD
+	for d in [q[3], (q[3] + q[4]) * 0.5, q[4]]:
+		for t in [0.45, 0.72, 0.98]:
+			var s := lerpf(q[0], q[1], t)
+			var dd: float = clampf(d, q[3] + 0.05, q[4] - 0.05)
+			var top := point(s - 0.02, dd)
+			var bot := top
+			bot.y = _flat_height(s, dd) - 0.3
+			kit.cyl(bot, top, 0.12, 0.12, 5, wood.darkened(0.25))
+	# bordures orangées bien visibles
+	for d in [q[3] + 0.08, q[4] - 0.08]:
+		var path := []
+		for i in 6:
+			path.append(point(lerpf(q[0] + 0.05, q[1] - 0.02, i / 5.0), d, 0.10))
+		kit.tube(path, 0.09, Color("f07a24"))
+	kit.tube([point(q[1] - 0.02, q[3] + 0.05, 0.06), point(q[1] - 0.02, q[4] - 0.05, 0.06)], 0.09, Color("f2b52a"))
+	root.add_child(kit.node())
+	return root
+
+func _walls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var k := MeshKit.new(0.035)
+	var deep := Color("4aaedb")
+	var mid := Color("8fd6ee")
+	var snow := Color("f2f8fd")
+	var stone := Color("8d939c")
+	var step := 3
+	for side in [-1.0, 1.0]:
+		var top_prev := 1.3
+		for i in range(0, length - 1 - step, step):
+			var s0 := float(i)
+			var s1 := float(i + step)
+			var top := 1.25 + rng.randf() * 0.35
+			var P := func(s: float, off: float, up: float) -> Vector3:
+				var w := half_width(s) if side < 0 else right_edge(s)
+				var p: Vector3 = center(s) + right(s) * float(side) * (w + off)
+				p.y = height(s, side * w) + up
+				return p
+			var ref: Vector3 = P.call((s0 + s1) * 0.5, 0.9, -2.0)
+			var rampart: bool = side > 0 and s0 >= RAMP_A - 2 and s1 <= RAMP_B + 1
+			if rampart:
+				# parapet de pierre crénelé
+				k.quad(P.call(s0, 0.0, -0.2), P.call(s1, 0.0, -0.2), P.call(s1, 0.0, 1.0), P.call(s0, 0.0, 1.0), stone, ref)
+				k.quad(P.call(s0, 0.0, 1.0), P.call(s1, 0.0, 1.0), P.call(s1, 0.9, 1.0), P.call(s0, 0.9, 1.0), snow, ref)
+				k.quad(P.call(s0, 0.9, 1.0), P.call(s1, 0.9, 1.0), P.call(s1, 1.3, -11.0), P.call(s0, 1.3, -11.0), stone.darkened(0.08), ref)
+				var m0: Vector3 = P.call(s0 + 0.2, 0.05, 1.0)
+				var m1: Vector3 = P.call(s0 + 1.8, 0.05, 1.0)
+				var o0: Vector3 = P.call(s0 + 0.2, 0.85, 1.0)
+				var o1: Vector3 = P.call(s0 + 1.8, 0.85, 1.0)
+				var u := Vector3(0, 0.75, 0)
+				var rr := (m0 + o1) * 0.5
+				k.quad(m0, m1, m1 + u, m0 + u, stone.lightened(0.08), rr)
+				k.quad(o0, o1, o1 + u, o0 + u, stone, rr)
+				k.quad(m0, o0, o0 + u, m0 + u, stone, rr)
+				k.quad(m1, o1, o1 + u, m1 + u, stone, rr)
+				k.quad(m0 + u, m1 + u, o1 + u, o0 + u, snow, rr)
+			else:
+				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, 0.62), P.call(s0, 0.12, 0.62), deep, ref)
+				k.quad(P.call(s0, 0.12, 0.62), P.call(s1, 0.12, 0.62), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
+				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + 0.28), P.call(s0, 0.9, top_prev + 0.28), snow, ref)
+				k.quad(P.call(s0, 0.9, top_prev + 0.28), P.call(s1, 0.9, top + 0.28), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
+				k.quad(P.call(s0, 3.2, top_prev - 0.3), P.call(s1, 3.2, top - 0.3), P.call(s1, 9.5, -5.0), P.call(s0, 9.5, -5.0), snow.darkened(0.03), ref)
+			top_prev = top
+	# parement de pierre entre la piste et le raccourci
+	for i in range(int(RAMP_A), int(RAMP_B)):
+		var a := float(i)
+		var b := a + 1.0
+		var pa := center(a) + right(a) * (half_width(a) + 0.03)
+		var pb := center(b) + right(b) * (half_width(b) + 0.03)
+		var ya := height(a, half_width(a))
+		var yb := height(b, half_width(b))
+		var ta := height(a, half_width(a) + 0.1)
+		var tb := height(minf(b, RAMP_B - 0.01), half_width(b) + 0.1)
+		var ref := (pa + pb) * 0.5 + right(a) * 3.0
+		ref.y = ya
+		for row in 5:   # assises de pierre
+			var f0 := row / 5.0
+			var f1 := (row + 1) / 5.0
+			var col := stone.darkened(0.10).lerp(stone.lightened(0.12), rng.randf())
+			k.quad(Vector3(pa.x, lerpf(ya - 0.3, ta, f0), pa.z), Vector3(pb.x, lerpf(yb - 0.3, tb, f0), pb.z),
+				Vector3(pb.x, lerpf(yb - 0.3, tb, f1), pb.z), Vector3(pa.x, lerpf(ya - 0.3, ta, f1), pa.z), col, ref)
+		if ta - ya > 0.8 and i % 2 == 0:
+			var m := Transform3D(Basis(Vector3.UP, yaw_at(a)), Vector3(pa.x, ta + 0.12, pa.z) + right(a) * 0.15)
+			k.xf = m
+			k.box(Vector3.ZERO, Vector3(0.35, 0.35, 1.3), Color("eef5fb"))
+			k.xf = Transform3D.IDENTITY
+	# bout du rempart
+	var e := RAMP_B - 0.02
+	var w := half_width(e)
+	var l := point(e, w + 0.1)
+	var r := point(e, w + RAMP_W)
+	k.quad(l, r, r - Vector3(0, RAMP_H + 1, 0), l - Vector3(0, RAMP_H + 1, 0), stone, l - forward(e) * 4)
+	k.tube([l, r], 0.12, Color("f2b52a"))
+	add_child(k.node())
+
+func _terrain() -> void:
+	var lo := Vector2(1e9, 1e9)
+	var hi := -lo
+	for i in length:
+		lo = lo.min(Vector2(cx[i], cz[i]))
+		hi = hi.max(Vector2(cx[i], cz[i]))
+	lo -= Vector2(230, 230)
+	hi += Vector2(230, 230)
+	var g := 9.0
+	var nx := int((hi.x - lo.x) / g)
+	var nz := int((hi.y - lo.y) / g)
+	var pts := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := lo.x + i * g + (sin(i * 12.9 + j * 78.2) * 2.0)
+			var z := lo.y + j * g + (sin(i * 39.3 + j * 11.1) * 2.0)
+			pts.append(Vector3(x, terrain_y(x, z), z))
+	var k := MeshKit.new(0.012)
+	var snow := Color("eaf3fa")
+	var rock := Color("7d8590")
+	for j in nz:
+		for i in nx:
+			var a := pts[j * (nx + 1) + i]
+			var b := pts[j * (nx + 1) + i + 1]
+			var d := pts[(j + 1) * (nx + 1) + i]
+			var e := pts[(j + 1) * (nx + 1) + i + 1]
+			for t in [[a, b, d], [b, e, d]]:
+				var nn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+				k.tri(t[0], t[1], t[2], rock if absf(nn.y) < 0.74 else snow, (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
+	add_child(k.node(false, false))

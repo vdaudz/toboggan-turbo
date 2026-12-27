@@ -1,0 +1,164 @@
+class_name Overlay
+extends Control
+## Écrans par-dessus la course : titre, choix des traîneaux, pause, pointage.
+
+const NAVY := Color("1d2a3d")
+const GOLD := Color("ffc93c")
+var main: Node
+var t0 := 0.0
+var _t := 0.0
+var _prev := []     # {vp, holder, kind, model}
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _process(dt: float) -> void:
+	_t += dt
+	t0 += dt
+	if not _prev.is_empty():
+		for i in 4:
+			var p: Dictionary = _prev[i]
+			var kind: int = main.slots[i].kind if i < main.slots.size() else -1
+			if kind != p.kind:
+				p.kind = kind
+				if p.model:
+					p.model.queue_free()
+					p.model = null
+				if kind >= 0:
+					p.model = SledModels.make(kind, Racer.COLORS[i])
+					p.holder.add_child(p.model)
+			p.holder.rotation.y = PI + 0.65 + sin(_t * 0.8 + i) * 0.7
+	queue_redraw()
+
+func build_previews() -> void:
+	drop_previews()
+	for i in 4:
+		var vp := SubViewport.new()
+		vp.own_world_3d = true
+		vp.transparent_bg = true
+		vp.size = Vector2i(560, 480)
+		vp.msaa_3d = Viewport.MSAA_4X
+		add_child(vp)
+		var env := WorldEnvironment.new()
+		env.environment = Environment.new()
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.environment.ambient_light_color = Color("b9d0ea")
+		env.environment.ambient_light_energy = 0.75
+		vp.add_child(env)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-45, 35, 0)
+		sun.light_energy = 0.95
+		vp.add_child(sun)
+		var h := Node3D.new()
+		vp.add_child(h)
+		var k := MeshKit.new()
+		k.cyl(Vector3(0, -0.25, 0), Vector3.ZERO, 1.75, 1.6, 20, Color("eef6fc"))
+		h.add_child(k.node())
+		var cam := Camera3D.new()
+		cam.fov = 34
+		vp.add_child(cam)
+		cam.position = Vector3(0, 2.3, 5.0)
+		cam.look_at_from_position(cam.position, Vector3(0, 0.62, 0))
+		_prev.append({vp = vp, holder = h, kind = -1, model = null})
+
+func drop_previews() -> void:
+	for p in _prev:
+		p.vp.queue_free()
+	_prev.clear()
+
+func _txt(pos: Vector2, s: String, sz: float, col := Color.WHITE, align := 1, outline := 0.0, bold := false) -> void:
+	Hud.text(self, Hud.FB if bold else Hud.F, pos, s, sz, col, align, outline)
+
+func _draw() -> void:
+	if main == null or size.y < 50.0:
+		return
+	var u := minf(size.y / 900.0, size.x / 1600.0)
+	match main.state:
+		main.TITLE: _title(u)
+		main.SELECT: _select(u)
+		main.RACE:
+			if main.race and main.race.paused:
+				draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.6))
+				_txt(size * 0.5, "PAUSE", 120 * u, Color.WHITE, 1, 26 * u)
+				_txt(size * 0.5 + Vector2(0, 70 * u), "Start / Échap : reprendre      B / Q : menu principal", 30 * u, Color.WHITE, 1, 8 * u, true)
+		main.RESULTS: _results(u)
+
+func _title(u: float) -> void:
+	var c := size * 0.5
+	draw_rect(Rect2(0, size.y - 170 * u, size.x, 170 * u), Color(NAVY, 0.72))
+	var y := size.y * 0.27 + sin(_t * 1.6) * 6 * u
+	draw_set_transform(Vector2(c.x, y), -0.05)
+	_txt(Vector2.ZERO, "TOBOGGAN", 170 * u, Color.WHITE, 1, 44 * u)
+	_txt(Vector2(50 * u, 140 * u), "TURBO", 190 * u, GOLD, 1, 48 * u)
+	draw_set_transform(Vector2.ZERO)
+	if fmod(_t, 1.1) < 0.8:
+		_txt(Vector2(c.x, size.y - 105 * u), "APPUIE SUR  A  •  ESPACE  •  ENTRÉE", 46 * u, Color.WHITE)
+	_txt(Vector2(c.x, size.y - 48 * u), "1 à 4 joueurs en écran partagé      M : musique      F11 : plein écran      Échap : quitter", 24 * u, Color("bcd3e8"), 1, 0.0, true)
+
+func _select(u: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("cfe5f4"))
+	for i in 9:   # crêtes stylisées
+		var x := size.x * (i / 8.0)
+		draw_colored_polygon([Vector2(x - 260 * u, size.y), Vector2(x, size.y - (230 + 90 * sin(i * 2.4)) * u), Vector2(x + 260 * u, size.y)], Color("b7d5ea") if i % 2 == 0 else Color("c1dcee"))
+	_txt(Vector2(size.x * 0.5, 92 * u), "CHOISIS TON TRAÎNEAU", 72 * u, Color.WHITE, 1, 20 * u)
+	var cw := 366 * u
+	var gap := 20 * u
+	var x0 := (size.x - cw * 4 - gap * 3) * 0.5
+	for i in 4:
+		var r := Rect2(x0 + i * (cw + gap), 135 * u, cw, 640 * u)
+		var on: bool = i < main.slots.size()
+		var col: Color = Racer.COLORS[i]
+		Hud.rbox(self, r, Color.WHITE if on else Color(1, 1, 1, 0.45), 22 * u, 0.0, 6 * u if on else 0.0, col)
+		Hud.rbox(self, Rect2(r.position + Vector2(18, 18) * u, Vector2(84, 46) * u), col if on else Color("9db4c8"), 8 * u, 0.2)
+		_txt(r.position + Vector2(60, 53) * u, "J%d" % (i + 1), 36 * u)
+		var cx := r.get_center().x
+		if not on:
+			_txt(Vector2(cx, r.position.y + 290 * u), "REJOINDRE", 44 * u, Color("5d7690"))
+			_txt(Vector2(cx, r.position.y + 335 * u), "A  •  Espace  •  Entrée", 25 * u, Color("5d7690"), 1, 0.0, true)
+			_txt(Vector2(cx, r.position.y + 372 * u), "sinon : adversaire CPU", 21 * u, Color("7f97ad"), 1, 0.0, true)
+			continue
+		var sl: Dictionary = main.slots[i]
+		_txt(Vector2(r.end.x - 18 * u, r.position.y + 48 * u), sl.input.label(), 21 * u, Color("5d7690"), 2, 0.0, true)
+		if i < _prev.size():
+			draw_texture_rect(_prev[i].vp.get_texture(), Rect2(r.position + Vector2(8, 70) * u, Vector2(cw - 16 * u, (cw - 16 * u) * 480.0 / 560.0)), false)
+		if not sl.ready:
+			var b := 5 * u * sin(_t * 6.0)
+			for sd in [-1.0, 1.0]:
+				var a := Vector2(cx + sd * (cw * 0.44 + b), r.position.y + 235 * u)
+				draw_colored_polygon([a + Vector2(sd * 12, 0) * u, a + Vector2(-sd * 10, -20) * u, a + Vector2(-sd * 10, 20) * u], col)
+		_txt(Vector2(cx, r.position.y + 418 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
+		_txt(Vector2(cx, r.position.y + 447 * u), SledModels.TAGLINES[sl.kind], 23 * u, col.darkened(0.2), 1, 0.0, true)
+		for q in 4:
+			var y := r.position.y + (482 + q * 27) * u
+			_txt(Vector2(r.position.x + 32 * u, y), ["Vitesse", "Maniabilité", "Poids", "Drift"][q], 21 * u, NAVY, 0, 0.0, true)
+			for z in 5:
+				Hud.rbox(self, Rect2(r.position.x + (152 + z * 38) * u, y - 14 * u, 33 * u, 13 * u), col if z < SledModels.BARS[sl.kind][q] else Color("dbe6ef"), 3 * u, 0.2)
+		if sl.ready:
+			Hud.rbox(self, Rect2(r.position.x + 20 * u, r.end.y - 58 * u, cw - 40 * u, 46 * u), col, 10 * u)
+			_txt(Vector2(cx, r.end.y - 23 * u), "PRÊT !", 34 * u)
+		else:
+			_txt(Vector2(cx, r.end.y - 26 * u), "A / Espace / Entrée : prêt", 22 * u, NAVY, 1, 0.0, true)
+	draw_rect(Rect2(0, size.y - 98 * u, size.x, 98 * u), Color(NAVY, 0.9))
+	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : saut    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut, E : bonus          FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
+
+func _results(u: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.62))
+	_txt(Vector2(size.x * 0.5, 120 * u), "RÉSULTATS", 96 * u, GOLD, 1, 26 * u)
+	_txt(Vector2(size.x * 0.5, 168 * u), "Vieux-Québec  •  Descente %d" % main.round_no, 30 * u, Color.WHITE, 1, 8 * u, true)
+	for i in main.last_results.size():
+		var q: Dictionary = main.last_results[i]
+		var k := clampf(t0 * 4.0 - i * 0.35, 0, 1)
+		var x := size.x * 0.5 - 480 * u + (1.0 - k) * (1.0 - k) * 900 * u
+		var r := Rect2(x, (212 + i * 118) * u, 960 * u, 102 * u)
+		Hud.rbox(self, r, Color(1, 1, 1, 0.96), 14 * u)
+		Hud.rbox(self, Rect2(r.position, Vector2(140 * u, r.size.y)), q.color, 14 * u)
+		_txt(r.position + Vector2(68, 72) * u, Race.ORD[i], 60 * u)
+		_txt(r.position + Vector2(172, 50) * u, q.name, 42 * u, NAVY, 0)
+		_txt(r.position + Vector2(172, 82) * u, SledModels.NAMES[q.kind], 24 * u, Color("5d7690"), 0, 0.0, true)
+		_txt(r.position + Vector2(560, 66) * u, Hud.fmt(q.time) if q.time > 0 else "—", 42 * u, NAVY)
+		_txt(r.position + Vector2(730, 66) * u, "+%d" % q.pts, 42 * u, Color("2f9e55"))
+		_txt(r.position + Vector2(925, 62) * u, "%d" % q.total, 52 * u, NAVY, 2)
+		_txt(r.position + Vector2(925, 86) * u, "cumul", 18 * u, Color("5d7690"), 2, 0.0, true)
+	_txt(Vector2(size.x * 0.5, 750 * u), "A / Espace / Entrée : REVANCHE", 44 * u, Color.WHITE, 1, 14 * u)
+	_txt(Vector2(size.x * 0.5, 800 * u), "B / Q / Retour : changer de traîneau", 28 * u, Color("cfe5f4"), 1, 8 * u, true)
