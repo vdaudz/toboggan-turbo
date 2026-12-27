@@ -141,8 +141,8 @@ func _select(u: float) -> void:
 		else:
 			_txt(Vector2(cx, r.end.y - 26 * u), "A / Espace / Entrée : prêt", 22 * u, NAVY, 1, 0.0, true)
 	draw_rect(Rect2(0, size.y - 98 * u, size.x, 98 * u), Color(NAVY, 0.9))
-	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : saut plus haut    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
-	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut plus haut, E : bonus          FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut plus haut, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : saut plus haut    Y : figure    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut plus haut, W : figure, E : bonus      FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut plus haut, Maj D : figure, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
 
 func _results(u: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.62))
@@ -158,9 +158,22 @@ func _results(u: float) -> void:
 		_txt(r.position + Vector2(68, 72) * u, Race.ORD[i], 60 * u)
 		_txt(r.position + Vector2(172, 50) * u, q.name, 42 * u, NAVY, 0)
 		_txt(r.position + Vector2(172, 82) * u, SledModels.NAMES[q.kind], 24 * u, Color("5d7690"), 0, 0.0, true)
-		_txt(r.position + Vector2(560, 66) * u, Hud.fmt(q.time) if q.time > 0 else "—", 42 * u, NAVY)
-		_txt(r.position + Vector2(730, 66) * u, "+%d" % q.pts, 42 * u, Color("2f9e55"))
+		_txt(r.position + Vector2(520, 66) * u, Hud.fmt(q.time) if q.time > 0 else "—", 42 * u, NAVY)
+		_txt(r.position + Vector2(790, 66) * u, "+%d" % q.pts, 42 * u, Color("2f9e55"))
+		_txt(r.position + Vector2(660, 62) * u, "%d" % q.style, 38 * u, Color("c98a00") if q.style > 0 else Color("a9b8c6"))
+		_txt(r.position + Vector2(660, 86) * u, "style", 18 * u, Color("5d7690"), 1, 0.0, true)
+		if q.prize:   # distinction du meilleur styliste
+			var bd := Rect2(r.position + Vector2(292, 20) * u, Vector2(158, 34) * u)
+			Hud.rbox(self, bd, GOLD, 8 * u, 0.2, 3 * u, NAVY)
+			_txt(bd.get_center() + Vector2(0, 8) * u, "PRIX DU STYLE", 22 * u, NAVY)
 		_txt(r.position + Vector2(925, 62) * u, "%d" % q.total, 52 * u, NAVY, 2)
 		_txt(r.position + Vector2(925, 86) * u, "cumul", 18 * u, Color("5d7690"), 2, 0.0, true)
-	_txt(Vector2(size.x * 0.5, 750 * u), "A / Espace / Entrée : REVANCHE", 44 * u, Color.WHITE, 1, 14 * u)
-	_txt(Vector2(size.x * 0.5, 800 * u), "B / Q / Retour : changer de traîneau", 28 * u, Color("cfe5f4"), 1, 8 * u, true)
+	# classement de style, distinct de la course
+	var sb := Rect2(size.x * 0.5 - 480 * u, 680 * u, 960 * u, 46 * u)
+	Hud.rbox(self, sb, GOLD, 12 * u)
+	_txt(sb.position + Vector2(20, 33) * u, "STYLE", 32 * u, NAVY, 0)
+	for i in main.style_results.size():
+		var q: Dictionary = main.style_results[i]
+		_txt(sb.position + Vector2(220 + i * 212, 32) * u, "%s  %s  %d" % [Race.ORD[i], q.name, q.style], 26 * u, NAVY if i == 0 else Color(NAVY, 0.75), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, 772 * u), "A / Espace / Entrée : REVANCHE", 44 * u, Color.WHITE, 1, 14 * u)
+	_txt(Vector2(size.x * 0.5, 816 * u), "B / Q / Retour : changer de traîneau", 28 * u, Color("cfe5f4"), 1, 8 * u, true)

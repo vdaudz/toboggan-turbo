@@ -133,6 +133,7 @@ func _sim(dt: float) -> void:
 			r.in_steer = p.steer
 			r.in_drift_axis = p.drift_axis
 			r.in_drift_hold = p.drift_hold
+			r.in_trick = p.held("trick")
 		r.tick(dt, lead)
 		if not r.finished and r.s >= Track.FINISH_S:
 			_finish(r)
@@ -382,6 +383,12 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 		"pipe":
 			_popup(r, "QUARTER-PIPE !", Color("8be36b"), 0.9)
 			_sound_for(r, "jump")
+		"trick":
+			_popup(r, "%s  +%d" % [SledModels.TRICKS[r.kind], int(x)], Color("ffd23c"), 1.3)
+			_sound_for(r, "boost")
+			Fx.burst(self, r.pos + Vector3.UP * 0.5, 16, 10, 1.1)
+		"trickstart": _sound_for(r, "jump")
+		"wipeout": _popup(r, "CHUTE !", Color("ff5a4a"), 1.2)
 		"land":
 			_sound_for(r, "land")
 			Fx.burst(self, r.pos, int(8 + 14 * x), 0, 0.9 + x * 0.5)

@@ -52,7 +52,15 @@ const RAMP_H := 4.2
 const RAMP_W := 5.4
 
 ## Tremplins : [s0, s1, hauteur, d0, d1]
-const KICKERS := [[646.0, 655.0, 1.2, -4.0, 4.0], [1286.0, 1295.0, 1.5, -4.5, 4.5]]   # dans la pente : on sort dans l'axe du vol
+## [s0, s1, hauteur de la lèvre, d0, d1] : posés au sommet, visibles de loin contre le ciel.
+const KICKERS := [
+	[254.0, 266.0, 2.0, -4.0, 4.0],    # plongeon 2, face au Château
+	[622.0, 634.0, 2.0, -4.0, 4.0],    # plongeon 3
+	[861.0, 874.0, 2.2, -4.0, 4.0],    # plongeon 4
+	[1260.0, 1274.0, 2.8, -4.5, 4.5],  # chute Montmorency : le plus gros
+	[1662.0, 1674.0, 2.0, -4.0, 4.0],  # plongeon final
+]
+const KICK_POW := 1.5   # courbure : la lèvre se redresse de plus en plus
 ## Glace bleue, rare et puissante : [s0, s1, d au début, d à la fin, demi-largeur]
 ## Toujours hors de la trajectoire facile : il faut aller la chercher.
 const ICE := [
@@ -72,9 +80,8 @@ const PICKUPS := [
 	["cone", 1006.0, 5.6, 1.9],   # poudreuse, entrée intérieure de la grande épingle (la glace est à l'opposé)
 ]
 ## Bonshommes de neige à éviter (s, d)
-const SNOWMEN := [[142.0, -3.6], [142.0, 0.6], [334.0, 1.2], [482.0, -3.2], [520.0, 2.5], [566.0, 3.0], [592.0, -3.4], [776.0, 3.2], [838.0, 2.6],
-	[966.0, 3.0], [966.0, -3.2], [1108.0, 0.5], [1256.0, 5.6], [1402.0, -0.4], [1402.0, -4.6],
-	[1580.0, -1.8], [1738.0, 0.6], [1752.0, 5.0]]
+## Très peu nombreux sur cette première piste, toujours près du bord.
+const SNOWMEN := [[482.0, -5.2], [966.0, 5.4], [1580.0, -5.2]]
 
 var length := 0
 var cx := PackedFloat32Array()
@@ -218,7 +225,7 @@ func height(s: float, d: float) -> float:
 		y += _at(el, minf(s, RAMP_B - 0.001))
 	for q in KICKERS:
 		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
-			y += q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+			y += q[2] * pow((s - q[0]) / (q[1] - q[0]), KICK_POW)
 	if s > length - 26.0:
 		var t := (s - (length - 26.0)) / 26.0
 		y += t * t * 5.0
@@ -346,7 +353,7 @@ func _on_kicker(s: float, d: float) -> bool:
 func _kick_h(s: float, d: float) -> float:
 	for q in KICKERS:
 		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
-			return q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+			return q[2] * pow((s - q[0]) / (q[1] - q[0]), KICK_POW)
 	return 0.0
 
 func _flat_height(s: float, d: float) -> float:
@@ -356,7 +363,7 @@ func _kicker(q: Array, mat: Material) -> Node3D:
 	var root := Node3D.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 10
+	var rows := 18
 	var cols := 8
 	var kit := MeshKit.new()
 	for i in rows + 1:
@@ -385,6 +392,25 @@ func _kicker(q: Array, mat: Material) -> Node3D:
 			var bot := top
 			bot.y = _flat_height(s, dd) - 0.3
 			kit.cyl(bot, top, 0.12, 0.12, 5, wood.darkened(0.25))
+	# flancs pleins : le tremplin se lit de loin comme une vraie rampe
+	for d in [q[3] + 0.03, q[4] - 0.03]:
+		for i in 12:
+			var sa := lerpf(q[0] + 0.02, q[1] - 0.02, i / 12.0)
+			var sb := lerpf(q[0] + 0.02, q[1] - 0.02, (i + 1) / 12.0)
+			var ta := point(sa, d, 0.04)
+			var tb := point(sb, d, 0.04)
+			var ga := ta
+			var gb := tb
+			ga.y = _flat_height(sa, d) - 0.4
+			gb.y = _flat_height(sb, d) - 0.4
+			kit.quad(ga, gb, tb, ta, Color("f07a24") if i % 2 == 0 else Color("f6f3ec"), (ga + tb) * 0.5 - right(sa) * signf(d))
+	# fanions aux coins de la lèvre
+	for d in [q[3] + 0.1, q[4] - 0.1]:
+		var f0 := point(q[1] - 0.1, d)
+		kit.cyl(f0, f0 + Vector3(0, 2.6, 0), 0.06, 0.05, 5, Color("f6f3ec"))
+		var fl := f0 + Vector3(0, 2.2, 0)
+		kit.tri(fl + Vector3(0, 0.38, 0), fl - Vector3(0, 0.38, 0), fl + right(q[1]) * signf(d) * 1.1, Color("e5322d"), fl - forward(q[1]))
+		kit.tri(fl + Vector3(0, 0.38, 0), fl - Vector3(0, 0.38, 0), fl + right(q[1]) * signf(d) * 1.1, Color("e5322d"), fl + forward(q[1]))
 	# bordures orangées bien visibles
 	for d in [q[3] + 0.08, q[4] - 0.08]:
 		var path := []
@@ -409,7 +435,13 @@ func _walls() -> void:
 		for i in range(0, length - 1 - step, step):
 			var s0 := float(i)
 			var s1 := float(i + step)
-			var top := lerpf(1.25, 0.95, clampf(bank_at(s0) * side, 0.0, 1.0)) + rng.randf() * 0.35
+			var open := smoothstep(0.15, 0.6, bank_at(s0) * side)   # paroi : lèvre de neige dégagée, comme un quarter-pipe
+			var open1 := smoothstep(0.15, 0.6, bank_at(s1) * side)
+			var top := lerpf(1.25 + rng.randf() * 0.35, 0.03, open1)
+			var m0h := lerpf(0.62, 0.0, open)
+			var m1h := lerpf(0.62, 0.0, open1)
+			var cap0 := lerpf(0.28, 0.02, open)
+			var cap1 := lerpf(0.28, 0.02, open1)
 			var P := func(s: float, off: float, up: float) -> Vector3:
 				var w := half_width(s) if side < 0 else right_edge(s)
 				var p: Vector3 = center(s) + right(s) * float(side) * (w + off)
@@ -436,10 +468,10 @@ func _walls() -> void:
 				k.quad(m1, o1, o1 + u, m1 + u, stone, rr)
 				k.quad(m0 + u, m1 + u, o1 + u, o0 + u, snow, rr)
 			else:
-				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, 0.62), P.call(s0, 0.12, 0.62), deep, ref)
-				k.quad(P.call(s0, 0.12, 0.62), P.call(s1, 0.12, 0.62), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
-				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + 0.28), P.call(s0, 0.9, top_prev + 0.28), snow, ref)
-				k.quad(P.call(s0, 0.9, top_prev + 0.28), P.call(s1, 0.9, top + 0.28), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
+				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, m1h), P.call(s0, 0.12, m0h), deep, ref)
+				k.quad(P.call(s0, 0.12, m0h), P.call(s1, 0.12, m1h), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
+				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + cap1), P.call(s0, 0.9, top_prev + cap0), snow, ref)
+				k.quad(P.call(s0, 0.9, top_prev + cap0), P.call(s1, 0.9, top + cap1), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
 				k.quad(P.call(s0, 3.2, top_prev - 0.3), P.call(s1, 3.2, top - 0.3), P.call(s1, 9.5, -5.0), P.call(s0, 9.5, -5.0), snow.darkened(0.03), ref)
 			top_prev = top
 	# parement de pierre entre la piste et le raccourci

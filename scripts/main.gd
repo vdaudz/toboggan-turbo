@@ -12,9 +12,11 @@ var race: Race
 var devices := {}          # dev -> PlayerInput
 var slots := []            # joueurs inscrits : {input, kind, ready}
 var totals := [0, 0, 0, 0]
+var style_totals := [0, 0, 0, 0]
 var round_no := 0
 var cpu_kinds := [0, 1, 2, 3]
 var last_results: Array = []
+var style_results: Array = []
 var grid: Control
 var overlay: Overlay
 var _auto := 0
@@ -72,6 +74,7 @@ func _ready() -> void:
 			for i in 4:
 				race.racers[i].place = i + 1
 				race.racers[i].finish_time = 20.4 + i * 0.61
+				race.racers[i].style = [180, 540, 0, 320][i]
 			_on_over(race.racers.duplicate())
 	else:
 		_goto_title()
@@ -127,7 +130,7 @@ func _any(a: String) -> PlayerInput:
 func _goto_title() -> void:
 	state = TITLE
 	slots.clear()
-	totals = [0, 0, 0, 0]
+	totals = [0, 0, 0, 0]; style_totals = [0, 0, 0, 0]
 	round_no = 0
 	_demo_race()
 	Sfx.quiet()
@@ -189,7 +192,7 @@ func _select() -> void:
 		if not sl.ready:
 			return
 	if not slots.is_empty():
-		totals = [0, 0, 0, 0]
+		totals = [0, 0, 0, 0]; style_totals = [0, 0, 0, 0]
 		round_no = 0
 		cpu_kinds.shuffle()
 		start_race()
@@ -215,6 +218,8 @@ func start_race() -> void:
 	_views(v, true)
 	if "--pipe" in OS.get_cmdline_user_args():   # test visuel des quarter-pipes
 		race.drivers[race.racers[0]].showoff = 1.0
+	if "--trick" in OS.get_cmdline_user_args():   # test visuel des figures
+		race.drivers[race.racers[0]].trickster = 1.0
 	if "--cut" in OS.get_cmdline_user_args():   # test visuel du raccourci
 		for r in race.drivers:
 			race.drivers[r].shortcut = true
@@ -294,8 +299,13 @@ func _on_over(res: Array) -> void:
 	last_results = []
 	for r in res:
 		totals[r.index] += POINTS[r.place - 1]
+		style_totals[r.index] += r.style
 		last_results.append({name = "J%d" % (r.index + 1) if r.is_human else "CPU %d" % (r.index + 1), color = r.color, kind = r.kind,
-			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index]})
+			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index], style = r.style, style_total = style_totals[r.index], prize = false})
+	# classement de style, distinct de la course : le premier reçoit le Prix du style
+	style_results = last_results.duplicate()
+	style_results.sort_custom(func(a, b): return a.style > b.style or (a.style == b.style and a.place < b.place))
+	style_results[0].prize = style_results[0].style > 0
 	Sfx.quiet()
 	overlay.t0 = 0.0
 	state = RESULTS

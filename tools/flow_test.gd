@@ -124,14 +124,14 @@ func no_bounce(t: Track) -> void:
 
 ## Vols : sans bouton, la vitesse décide ; le bouton A n'ajoute qu'un peu ; les parois lancent aussi.
 func flights(t: Track) -> void:
-	for z in [["crête du plongeon 2", 240.0], ["tremplin du plongeon 3", 634.0], ["chute Montmorency", 1270.0]]:
+	for z in [["crête du plongeon 2", 236.0, 6.0], ["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 845.0, 0.0], ["chute Montmorency", 1244.0, 0.0]]:
 		var res := []
 		for c in [[30.0, false], [42.0, false], [56.0, false], [56.0, true]]:
 			var r := Racer.new()
 			main.world.add_child(r)
 			r.setup(t, 0, 0, false, "")
 			r.locked = false
-			r.place_at(z[1], 0.0)
+			r.place_at(z[1], z[2])
 			r.vel = r.fwd() * c[0]
 			var air := 0.0
 			var top := 0.0
@@ -174,6 +174,32 @@ func flights(t: Track) -> void:
 			txt += " %.1f s/%.1f m" % [air, top]
 			r.free()
 		check(ok == 4, "quarter-pipe à %d m :%s" % [z[0], txt])
+
+## Figures : réussie si on relâche à temps, chute si on s'entête, et rien au ras du sol.
+func tricks(t: Track) -> void:
+	for kind in 4:
+		var res := []
+		for greedy in [false, true]:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, kind, false, "")
+			r.locked = false
+			r.place_at(1244.0, 0.0)
+			r.vel = r.fwd() * 50.0
+			var fell := [false]
+			r.event.connect(func(k, _r, _x): fell[0] = fell[0] or k == "wipeout")
+			var boosted := false
+			while r.s < 1430.0 and r._t < 8.0:
+				r.in_trick = not r.grounded and (greedy or r._trick_t < 0.45)
+				r.tick(1.0 / 90.0, 0.0)
+				r.visual(1.0 / 90.0)
+				if greedy and r.grounded and r._t > 0.8 and fell[0]:
+					break
+				boosted = boosted or (r.style > 0 and r.boost_t > 0.0)
+			res.append([r.style, fell[0], boosted])
+			r.free()
+		var flip: bool = SledModels.TURN[kind] > 0.0
+		check(res[0][0] > 0 and not res[0][1] and res[0][2] and (res[1][1] or flip), "figure %s : relâchée à temps +%d, entêtée %s" % [SledModels.TRICKS[kind], res[0][0], "chute" if res[1][1] else "tour bouclé par chance (+%d)" % res[1][0]])
 
 ## Chaque traîneau doit dominer nettement son domaine, à conditions identiques.
 func strengths(t: Track) -> void:
@@ -234,6 +260,7 @@ func _ready() -> void:
 	no_bounce(main.track)
 	strengths(main.track)
 	flights(main.track)
+	tricks(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)
 	check(main.state == main.SELECT and main.slots.size() == 1, "J1 (clavier) rejoint")
@@ -276,7 +303,7 @@ func _ready() -> void:
 		await frames(1)
 	# A juste avant une crête : coup de pouce pris en compte à l'envol
 	for r in [r1, r2]:
-		r.place_at(246.0, -2.0 if r == r1 else 2.0)
+		r.place_at(238.0, -2.0 if r == r1 else 2.0)
 		r.vel = r.fwd() * 48.0
 	key(KEY_SPACE, true); btn(JOY_BUTTON_A, true)
 	for i in 60:
@@ -286,6 +313,26 @@ func _ready() -> void:
 	key(KEY_SPACE, false); btn(JOY_BUTTON_A, false)
 	check(seen.has([0, "jump"]), "saut clavier")
 	check(seen.has([1, "jump"]), "saut manette (A)")
+	# Y / W en l'air
+	for r in [r1, r2]:
+		r.stun_t = 0.0
+		r.place_at(1244.0, -2.0 if r == r1 else 2.0)
+		r.vel = r.fwd() * 50.0
+	key(KEY_W, true); btn(JOY_BUTTON_Y, true)
+	for i in 70:
+		await frames(1)
+		if r1.tricking and r1._trick_t > 0.3:
+			key(KEY_W, false)
+		if r2.tricking and r2._trick_t > 0.3:
+			btn(JOY_BUTTON_Y, false)
+	key(KEY_W, false); btn(JOY_BUTTON_Y, false)
+	await frames(60)
+	check(seen.has([0, "trickstart"]), "figure clavier (W)")
+	check(seen.has([1, "trickstart"]), "figure manette (Y)")
+	for r in [r1, r2]:
+		r.place_at(150.0, -2.0 if r == r1 else 2.0)
+		r.vel = r.fwd() * 30.0
+	await frames(5)
 	await frames(50)
 	# drift : Maj gauche + D / stick droit
 	r1.stun_t = 0.0; r2.stun_t = 0.0

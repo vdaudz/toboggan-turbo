@@ -11,6 +11,7 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | Diriger | Stick gauche / croix | A / D | ← / → |
 | Drift (relâcher = boost) | Stick droit **ou** RT | Maj gauche + direction | ↓ + direction |
 | Saut plus haut (juste avant la lèvre) | A | Espace | ↑ |
+| Figure (tenir en l'air, relâcher avant la neige) | Y | W | Maj droite |
 | Bonus | X ou RB | E | Entrée |
 | Pause | Start | Échap | – |
 
@@ -18,6 +19,19 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 
 **Les sauts sont automatiques** : la vitesse et le relief décident. Arriver vite sur une crête ou un tremplin suffit.
 **Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre fait décoller, et on retombe sur la même paroi.
+
+## Figures aériennes
+Tenir le bouton en plein vol, relâcher pour se replacer. Plus on tient, plus ça rapporte ; toucher la neige trop tôt = vraie chute.
+Une figure réussie donne un élan **et** des points de style. Le classement de style est distinct de la course : le meilleur reçoit le **Prix du style**.
+
+![Les quatre figures](docs/captures/figures.jpg)
+
+| Traîneau | Figure |
+| :-- | :-- |
+| Trois-Skis | Superman seat grab Indian air |
+| Soucoupe | Périlleux arrière, dos arqué |
+| Traîne Sauvage | Method tweak |
+| Skeleton | Kickflip à plat ventre |
 
 ## Quel traîneau choisir
 | Traîneau | Imbattable | Souffre |
@@ -33,6 +47,8 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
 | Tracé, plongeons, parois (`BANK_H`), glace, bonus cachés, obstacles | `scripts/track.gd` → constantes du haut |
 | Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |
+| Tremplins (position, hauteur, courbure) | `scripts/track.gd` → `KICKERS`, `KICK_POW` |
+| Figures (durée des tours, poses) | `scripts/sled_models.gd` → `TURN`, `scripts/rider_rig.gd` → `POSE` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
 | Adversaires CPU | `scripts/ai_driver.gd` |
 | Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |

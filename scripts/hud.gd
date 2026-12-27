@@ -123,6 +123,17 @@ func _draw() -> void:
 	rbox(self, pr, Color(NAVY, 0.94), 8 * u, 0.12)
 	var pc: Color = [Color("ffd23c"), Color("dfe8f0"), Color("ffab6b"), Color("c7c9f5")][r.place - 1]
 	text(self, F, Vector2(pr.get_center().x - 2 * u, H - 34 * u), Race.ORD[r.place - 1], 52 * u, pc, 1)
+	# points de style, et aide aux figures pendant les sauts
+	if r.style > 0:
+		var sr := Rect2(W - 122 * u, H - 122 * u, 104 * u, 28 * u)
+		rbox(self, sr, GOLD, 7 * u, 0.12)
+		text(self, FB, Vector2(sr.get_center().x, sr.position.y + 21 * u), "STYLE %d" % r.style, 19 * u, NAVY, 1)
+	if r.is_human and race.inputs.has(r) and not r.grounded:
+		var key: String = race.inputs[r].trick_key()
+		if r.tricking and r._trick_hold and r.air_left() < 0.3 + SledModels.TURN[r.kind]:
+			text(self, F, Vector2(W * 0.5, H * 0.74), "RELÂCHE !", 34 * u, Color("ff5a4a"), 1, 9 * u)
+		elif r.can_trick():
+			text(self, F, Vector2(W * 0.5, H * 0.74), "%s : FIGURE" % key, 26 * u, Color.WHITE, 1, 8 * u)
 	# bonus en main
 	var ib := Rect2(W - 84 * u, 20 * u, 64 * u, 64 * u)
 	if r.item != "":

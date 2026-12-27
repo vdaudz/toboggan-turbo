@@ -17,7 +17,7 @@
 | **Direction** | **Left Stick** (Gauche/Droite) | Dirige le traîneau avec l'inertie propre au véhicule. |
 | **Drift / Dérapage** | **Right Stick** (Gauche/Droite) | Dérapage contrôlé dans les courbes. Maintenir le drift charge une jauge de **Drift Boost** (relâcher pour accélérer). |
 | **Saut** | **A / Croix** | Saut pour franchir les bosses, éviter les obstacles ou prendre de la hauteur sur les tremplins. |
-| **Truc aérien spécial** | **Y / Triangle** *(Phase 2)* | Exécute une figure en plein vol (*Method*, *Kickflip*, *Superman Indian Air*). Un atterrissage réussi donne un boost de vitesse. |
+| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
 | **Utiliser un Bonus** | **X / Carré** ou **RB / R1** | Active l'objet arcade ramassé sur la piste. |
 
 ### Mécaniques clés

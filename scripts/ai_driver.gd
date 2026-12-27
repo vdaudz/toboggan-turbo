@@ -12,6 +12,8 @@ var _rng := RandomNumberGenerator.new()
 var _use_t := 0.0
 var _jumped := -1.0
 var showoff := 0.2     # chances de tenter un quarter-pipe à chaque virage
+var trickster := 0.45   # chances de tenter une figure à chaque grand saut
+var _tr := 0           # figure : 0 = au sol, 1 = on tente, 2 = non, 3 = trop gourmand (chute)
 var _lip := 0          # quarter-pipe : 0 = virage pas encore décidé, 1 = on tente, 2 = non
 
 func _init(racer: Racer, rc: Race, sd: int) -> void:
@@ -90,6 +92,23 @@ func think(dt: float) -> void:
 			_jumped = q[0]
 			if _rng.randf() < 0.5:
 				r.press_jump()
+	# figures : relâcher juste à temps, sauf quand l'IA est trop gourmande
+	r.in_trick = false
+	if r.grounded:
+		_tr = 0
+	elif _tr == 0:
+		_tr = (3 if _rng.randf() < 0.05 else 1) if _rng.randf() < trickster else 2
+	if _tr == 3:
+		r.in_trick = true
+	elif _tr == 1:
+		var turn: float = SledModels.TURN[r.kind]
+		var left := r.air_left()
+		if not r.tricking:
+			r.in_trick = r.can_trick()
+		elif turn == 0.0:
+			r.in_trick = left > 0.34
+		else:
+			r.in_trick = left > (ceilf(r.trick_rot + 0.01) - r.trick_rot + 1.0) * turn + 0.08
 	if passive:
 		r.in_steer = 0.0
 		r.in_drift_axis = 0.0

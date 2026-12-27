@@ -279,13 +279,6 @@ static func _structures(t: Track) -> Node3D:
 		k.xf = _frame(t, t.length - 5.0, (i - 4) * 2.3)
 		var y := t.height(t.length - 5.0, (i - 4) * 2.0) - t.cy[t.length - 5]
 		k.box(Vector3(0, y + 0.9, 0), Vector3(2.2, 2.4, 0.9), Color("e5322d") if i % 2 == 0 else Color("2f7fe0"), Vector2(0.96, 0.85))
-	# --- garde-neige orange dans la première berme
-	for i in 26:
-		var s := 160.0 + i * 3.0
-		k.xf = _frame(t, s, -t.half_width(s) - 1.4)
-		var y := t.height(s, -t.half_width(s)) - t.cy[int(s)] + 1.4
-		k.cyl(Vector3(0, y - 0.6, 0), Vector3(0, y + 1.5, 0), 0.07, 0.07, 4, wood.darkened(0.2))
-		k.box(Vector3(0, y + 0.8, -1.5), Vector3(0.05, 0.9, 2.9), Color("ff7a1f"))
 	root.add_child(k.node())
 	return root
 
@@ -539,6 +532,10 @@ static func _crowd(root: Node3D, t: Track) -> void:
 			var off := rng.randf_range(1.2, 2.9)
 			var p := t.center(s) + t.right(s) * side * (e + off)
 			p.y = t.height(s, side * e) + 1.35
+			var lip := smoothstep(0.15, 0.6, t.bank_at(s) * side)
+			if lip > 0.0:   # derrière la lèvre d'une paroi : la foule recule et laisse la place aux sauts
+				p += t.right(s) * side * 3.2 * lip
+				p.y -= lip * (1.7 + 0.7 * off)
 			var sc := rng.randf_range(0.95, 1.35)
 			xfs.append(Transform3D(Basis(Vector3.UP, t.yaw_at(s) - side * PI / 2 + PI).scaled(Vector3.ONE * sc), p))
 			cols.append(pal[rng.randi() % pal.size()])
@@ -582,7 +579,7 @@ static func _signs(root: Node3D, t: Track) -> void:
 		while q < z[1]:
 			var side: float = z[2]
 			var ss := float(q)
-			c.xf = _frame(t, ss, side * (t.half_width(ss) + 1.6)) * Transform3D(Basis(Vector3.UP, -side * 0.9), Vector3(0, t.height(ss, side * t.half_width(ss)) - t.center_y(ss) + 2.2, 0))
+			c.xf = _frame(t, ss, side * (t.half_width(ss) + 6.0)) * Transform3D(Basis(Vector3.UP, -side * 0.9), Vector3(0, t.height(ss, side * t.half_width(ss)) - t.center_y(ss) + 0.9, 0))
 			c.box(Vector3.ZERO, Vector3(2.4, 1.5, 0.12), Color("ffc93c"))
 			for e in 2:
 				var x := (e - 0.5) * 0.9
@@ -592,5 +589,5 @@ static func _signs(root: Node3D, t: Track) -> void:
 					c.xf = o * Transform3D(Basis(Vector3.BACK, m * h * 0.75), Vector3(x, m * 0.27, 0.09))
 					c.box(Vector3.ZERO, Vector3(0.24, 0.80, 0.06), Color("1d2a3d"))
 					c.xf = o
-			q += 14
+			q += 21
 	root.add_child(c.node())

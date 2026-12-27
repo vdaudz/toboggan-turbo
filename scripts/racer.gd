@@ -11,10 +11,10 @@ const GRAVITY := 28.0
 ## le haut : il quitte la neige quand le relief se dérobe plus vite qu'il ne tombe.
 const AIR_G := 18.0
 const LIFT := 0.0046          # vitesse d'envol sur une crête = LIFT x v² (la vitesse décide)
-const AIR_MAX := 1.75         # durée maximale visée d'un vol, en s
+const AIR_MAX := 1.5         # durée maximale visée d'un vol, en s
 const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre, m/s
 const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
-const PIPE_MAX := 13.0        # vitesse verticale maximale d'un quarter-pipe, m/s
+const PIPE_MAX := 18.0        # vitesse verticale maximale d'un quarter-pipe, m/s
 const RADIUS := 0.95
 
 ## Chaque traîneau domine nettement dans un domaine et souffre dans un autre.
@@ -25,10 +25,10 @@ const RADIUS := 0.95
 ## top : vitesse maximale m/s, élans compris
 ## scrub : vitesse perdue dans les virages relevés (négatif = il y gagne)
 const STATS := [
-	{vmax = 36.8, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
-	{vmax = 37.3, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
-	{vmax = 36.4, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.15, jump = 0.8, rec = 0.8, line = 0.8, scrub = 11.0, top = 73.0, plow = true},
-	{vmax = 36.8, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
+	{vmax = 35.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
+	{vmax = 36.4, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
+	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.12, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
+	{vmax = 37.1, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
 ]
 
 var track: Track
@@ -90,6 +90,20 @@ var _slip := 0.0
 var _squash := 0.0
 var _jump_buf := 0.0
 var _air_g := AIR_G
+var _air_t := 1.0      # durée prévue du vol
+# --- figures aériennes
+var in_trick := false     # bouton Y tenu
+var tricking := false
+var style := 0            # points de style de la descente
+var trick_w := 0.0        # 0 = assis, 1 = pose complète
+var trick_rot := 0.0      # tours effectués (périlleux, kickflip)
+var _trick_t := 0.0       # temps de pose
+var _trick_hold := false
+var _trick_end := 0.0     # nombre de tours à terminer après avoir relâché
+var _trick_pts := 0       # points en attente de la réception
+var _fall_t := 0.0
+var _tilt: Node3D
+var _rig: RiderRig
 var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
@@ -102,7 +116,13 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	stats = STATS[k]
 	color = COLORS[idx]
 	model = SledModels.make(k, color)
-	add_child(model)
+	_tilt = Node3D.new()
+	add_child(_tilt)
+	_tilt.add_child(model)
+	_rig = RiderRig.new()
+	_rig.visible = false
+	model.add_child(_rig)
+	_rig.setup(k, color)
 	tag = Label3D.new()
 	tag.text = name_tag
 	tag.font = load("res://assets/fonts/Barlow-BlackItalic.ttf")
@@ -146,6 +166,11 @@ func place_at(s0: float, d0: float) -> void:
 	heading = track.yaw_at(s)
 	_basis = _surface_basis()
 	_apply_visual(1.0)
+	grounded = true
+	air_time = 0.0
+	_air_cd = 0.0
+	_trick_stop()
+	_trick_pts = 0
 	_stick_t = 0.05   # posé sur la neige : pas de chute au premier instant
 	_pipe = 0.0
 
@@ -174,6 +199,8 @@ func hit(sev: float) -> bool:
 	if stun_t > 0.0:
 		return false
 	stun_t = 0.95 * sev * stats.rec
+	_trick_stop()
+	_trick_pts = 0
 	vel *= lerpf(0.75, 0.45, sev)
 	boost_t = 0.0
 	drift_dir = 0
@@ -283,12 +310,12 @@ func tick(dt: float, lead_s: float) -> void:
 	else:   # en vol au-dessus d'un plongeon, la gravité continue de lancer le traîneau
 		var gr := track.grade_at(s)
 		if gr > 0.25 and stun_t <= 0.0:
-			vf += 15.0 * stats.dive * stats.dive * gr * dt * clampf((stats.vmax * skill + 24.0 * stats.dive - vf) / 6.0, 0.0, 1.0)
+			vf += minf(26.0, 15.0 * stats.dive * stats.dive) * gr * dt * clampf((stats.vmax * skill + 24.0 * stats.dive - vf) / 6.0, 0.0, 1.0)
 	vel = f * vf + side * vs
 	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
 		var tr := track.right(s)
 		var out_v := vel.dot(tr)
-		vel += tr * (-0.9 * _pipe - out_v) * minf(1.0, dt * 10.0)
+		vel += tr * (3.2 * (1.0 - 2.0 * air_time / _air_t) * _pipe - out_v) * minf(1.0, dt * 10.0)
 		heading = lerp_angle(heading, atan2(-vel.x, -vel.z), minf(1.0, dt * 10.0))
 
 	# --- intégration + surface
@@ -298,6 +325,9 @@ func tick(dt: float, lead_s: float) -> void:
 	var nd := sd.y
 	var lo := -(track.half_width(ns) - RADIUS * 0.8)
 	var hi := track.right_edge(ns) - RADIUS * 0.8
+	if _pipe != 0.0:   # en l'air, on peut passer un peu au-delà de la lèvre
+		lo -= 1.4
+		hi += 1.4
 	var side_hit := 0.0
 	if nd < lo:
 		side_hit = -1.0
@@ -367,6 +397,7 @@ func tick(dt: float, lead_s: float) -> void:
 	pos = np
 	s = ns
 	d = nd
+	_tricks(dt)
 
 ## Une crête nous lâche-t-elle ici ? Le traîneau épouse d'abord l'arrondi, puis
 ## s'envole dès que la pente restante correspond à ce que sa vitesse peut franchir.
@@ -396,6 +427,8 @@ func _take_off(ns: float, nd: float, v: float) -> void:
 		_jump_buf = 0.0
 		vy += POP * stats.jump
 		event.emit("jump", self, 1.0)
+	if vy > 6.0:   # on part vers l'avant plutôt que vers le ciel
+		vy = 6.0 + (vy - 6.0) * 0.45
 	_squash = -0.12
 	_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
 	var t := 0.1
@@ -404,6 +437,79 @@ func _take_off(ns: float, nd: float, v: float) -> void:
 	if t > 1.3:
 		t = 1.3 + (AIR_MAX - 1.3) * (1.0 - exp(-(t - 1.3) / 0.6))
 		_air_g = clampf(2.0 * (pos.y + vy * t - track.height(ns + v * t, nd)) / (t * t), _air_g, 70.0)
+	_air_t = maxf(t, 0.3)
+
+## Temps restant avant de toucher la neige.
+func air_left() -> float:
+	if grounded:
+		return 0.0
+	var v := speed()
+	var t := 0.04
+	while t < 3.0 and pos.y + vy * t - 0.5 * _air_g * t * t > track.height(s + v * t, d):
+		t += 0.04
+	return t
+
+## Assez de temps en l'air pour lancer une figure et la terminer ?
+func can_trick() -> bool:
+	return not grounded and not tricking and stun_t <= 0.0 and not finished and air_left() > (SledModels.TURN[kind] + 0.12 if SledModels.TURN[kind] > 0.0 else 0.6)
+
+func _trick_stop() -> void:
+	tricking = false
+	trick_w = 0.0
+	trick_rot = 0.0
+	_trick_t = 0.0
+
+func _trick_points() -> int:
+	var turn: float = SledModels.TURN[kind]
+	return int(roundf((roundf(trick_rot) * (90.0 + turn * 110.0) if turn > 0.0 else 40.0 + _trick_t * 170.0) / 10.0)) * 10
+
+## Y tenu : la pose dure ou les tours s'enchaînent. Relâché : le pilote se replace.
+## Toucher la neige avant d'avoir fini = chute.
+func _tricks(dt: float) -> void:
+	var turn: float = SledModels.TURN[kind]
+	if not grounded:
+		if not tricking and in_trick and can_trick():
+			tricking = true
+			_trick_hold = true
+			_trick_t = 0.0
+			trick_rot = 0.0
+			event.emit("trickstart", self, 1.0)
+		if not tricking:
+			return
+		if _trick_hold and not in_trick and _trick_t > 0.12:
+			_trick_hold = false
+			_trick_end = maxf(1.0, ceilf(trick_rot - 0.03))
+		if turn > 0.0:
+			trick_rot += dt / turn
+			if not _trick_hold:
+				trick_rot = minf(trick_rot, _trick_end)
+		var out := not _trick_hold and (turn == 0.0 or trick_rot > _trick_end - 0.25)
+		trick_w = move_toward(trick_w, 0.0 if out else 1.0, dt / 0.2)
+		if _trick_hold:
+			_trick_t += dt
+		if not _trick_hold and trick_w <= 0.0 and (turn == 0.0 or trick_rot >= _trick_end):
+			_trick_pts += _trick_points()
+			_trick_stop()
+	else:
+		if tricking:
+			var ok := trick_w < 0.35
+			if turn > 0.0:
+				ok = trick_rot > 0.85 and absf(trick_rot - roundf(trick_rot)) < 0.15
+			if ok:
+				_trick_pts += _trick_points()
+			else:
+				_trick_pts = 0
+			_trick_stop()
+			if not ok and not finished:
+				if hit(1.0):
+					_fall_t = 1.0
+					event.emit("wipeout", self, 1.0)
+		if _trick_pts > 0:
+			style += _trick_pts
+			var q := minf(1.0, _trick_pts / 220.0)
+			add_boost(0.35 + 0.35 * q, 3.0 + 3.0 * q)
+			event.emit("trick", self, _trick_pts)
+			_trick_pts = 0
 
 ## Virage relevé : plus la paroi est raide sous le traîneau, plus elle le fait
 ## tourner. Sans rien toucher, on grimpe jusqu'au point d'équilibre et on y reste.
@@ -485,12 +591,46 @@ func _apply_visual(dt: float) -> void:
 	rider.position.y = (0.10 if not grounded else 0.0) + (sin(_t * 31.0) * 0.008 * minf(1.0, speed() / 20.0))
 	var head := rider.get_node("Head") as Node3D
 	head.rotation.y = lerp_angle(head.rotation.y, -steer_smooth * 0.35 + slip_vis * 0.7, minf(1.0, dt * 7.0))
+	_pose_trick(rider, dt)
+
+func _pose_trick(rider: Node3D, dt: float) -> void:
+	var w := smoothstep(0.0, 1.0, trick_w)
+	var sled := model.get_node("Sled") as Node3D
+	var b := Basis.IDENTITY
+	var c := Vector3(0, 0.5, 0)
+	sled.transform = Transform3D.IDENTITY
+	match kind:
+		0: b = Basis.from_euler(Vector3(0.12, 0.55, 0.10) * w)
+		1: b = Basis(Vector3.RIGHT, trick_rot * TAU)
+		2: b = Basis.from_euler(Vector3(0.50, 1.10, -0.55) * w * (1.0 + 0.10 * sin(_trick_t * 9.0)))
+		3:
+			var sb := Basis(Vector3.BACK, trick_rot * TAU)
+			sled.transform = Transform3D(sb, Vector3(0, 0.06 - 0.10 * w, 0) - sb * Vector3(0, 0.06, 0))
+			rider.position.y += 0.55 * w
+	_tilt.transform = Transform3D(b, c - b * c)
+	_rig.visible = w > 0.0
+	rider.visible = not _rig.visible
+	if _rig.visible:
+		_rig.position = rider.position
+		_rig.apply(w)
+	# chute : le pilote est éjecté, roule et remonte sur son traîneau
+	if _fall_t > 0.0:
+		_fall_t = maxf(0.0, _fall_t - dt)
+		var p := 1.0 - _fall_t
+		rider.position.y += 4.0 * p * (1.0 - p) * 1.7
+		rider.position.z = sin(PI * p) * 1.3
+		rider.rotation.x = -TAU * p if _fall_t > 0.0 else 0.0
+		if _fall_t <= 0.0:
+			rider.position.z = 0.0
 
 var _spin_applied := 0.0
 
 ## Arrivée comique : le traîneau plante dans le banc de neige et le pilote s'envole.
 func crash_finale() -> void:
 	crashed = true
+	_trick_stop()
+	_fall_t = 0.0
+	_pose_trick(model.get_node("Rider"), 0.0)
 	vel = Vector3.ZERO
 	drift_dir = 0
 	model.rotation = Vector3(0.35, model.rotation.y, 0.1)
