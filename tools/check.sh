@@ -6,7 +6,7 @@ timeout 100 godot --headless --fixed-fps 60 res://tools/flow_test.tscn > $D/f 2>
 timeout 100 godot --headless -- --sim=1 --trace --passive > $D/p 2>&1 &
 for k in 0 1; do timeout 100 godot --headless -- --sim=${1:-8} --seed0=$((k*100)) > $D/s$k 2>&1 & done
 wait
-grep -hE "ÉCHEC|RÉS|arrivés|SCRIPT|glace|rebond|atout|vol |quarter|saut|figure|drift|bouscul|difficult|bonus" $D/f; grep -h -A2 "SCRIPT" $D/s0 | head
+grep -hE "ÉCHEC|RÉS|arrivés|SCRIPT|glace|rebond|atout|vol |quarter|saut|figure|drift|bouscul|arrivée|soucoupe|difficult|bonus" $D/f; grep -h -A2 "SCRIPT" $D/s0 | head
 for k in 0 1; do grep -hE "pointe|moyennes" $D/s$k; done
 echo "réceptions / vols :"; cat $D/s0 $D/s1 | grep -oE "(land|air|jump):[0-9]+" | awk -F: '{t[$1]+=$2} END {print t["land"], "/", t["air"]+t["jump"], "(+ tremplins)"}'
 [ "$2" = trace ] && grep "^s " $D/p | awk 'NR%8==1' | cut -c1-80

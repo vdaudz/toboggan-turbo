@@ -168,7 +168,7 @@ func _sim(dt: float) -> void:
 		elif _wait_crash:
 			_wait_crash = false
 			_end_t = 0.3
-		if landed and _end_t > 2.4 or _end_t > 8.0:
+		if landed and _end_t > 3.6 or _end_t > 8.0:
 			state = "over"
 			over.emit(_results())
 
@@ -187,7 +187,7 @@ func _auto(r: Racer) -> void:
 	r.in_drift_axis = 0.0
 	r.in_drift_hold = false
 	var spread := (r.index - 1.5) * 3.2
-	r.in_steer = clampf((spread - r.d) * 0.15, -0.6, 0.6)
+	r.in_steer = clampf((spread - r.d) * 0.3, -0.6, 0.6)
 
 func _finish(r: Racer) -> void:
 	r.finished = true
@@ -407,8 +407,9 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_popup(r, "BLOQUÉ !", Color("9fe4ff"), 0.8)
 			_sound_for(r, "shield")
 		"splat":
-			Fx.burst(self, r.pos + r.fwd() * 3.5, 16, 0, 1.2)
-			_sound_for(r, "hit")
+			Fx.burst(self, r.finale_pos + Vector3.UP * 0.15, int(6 + 14 * x), 0, 0.6 + 0.7 * x)
+			if x > 0.4:
+				_sound_for(r, "hit" if x > 0.9 else "land")
 
 func _popup(r: Racer, text: String, col: Color, t: float) -> void:
 	if huds.has(r):
@@ -442,6 +443,11 @@ func _cameras(dt: float) -> void:
 		var want := r.heading
 		if v > 5.0:
 			want = lerp_angle(r.heading, atan2(-r.vel.x, -r.vel.z), 0.45)
+		# arrivée : la caméra glisse vers le pilote et tourne doucement autour de lui
+		c.end = move_toward(c.get("end", 0.0), 1.0 if r.crashed else 0.0, dt / 1.8)
+		var fin := smoothstep(0.0, 1.0, c.end)
+		if r.crashed:
+			want += 0.45 * fin
 		c.yaw = lerp_angle(c.yaw, want, 1.0 if c.first else 1.0 - exp(-6.5 * dt))
 		var gy := r.pos.y
 		c.y = gy if c.first else lerpf(c.y, gy, 1.0 - exp(-(16.0 if r.grounded else 7.0) * dt))
@@ -450,11 +456,13 @@ func _cameras(dt: float) -> void:
 		var slope := track.height(minf(r.s + 6.0, track.length - 2.0), r.d) - track.height(r.s, r.d)
 		slope = clampf(slope / 6.0, -0.62, 0.15)
 		var focus := Vector3(r.pos.x, c.y, r.pos.z)
+		if r.crashed:
+			c.aim = c.get("aim", focus).lerp(r.finale_pos, 1.0 - exp(-4.0 * dt))
+			focus = c.aim
 		var up_w := Vector3.UP.lerp(r.surface_up(), 0.72).normalized() if r.grounded else Vector3.UP
 		c.up = c.up.lerp(up_w, 1.0 - exp(-7.0 * dt)).normalized()
 		var p: Vector3 = focus - f * (5.1 + v * 0.018) + c.up * (2.45 - slope * 2.6)
-		if r.crashed:
-			p += Vector3.UP * 0.8 - f * 1.5
+		p += (Vector3.UP * 0.5 - f * 0.4) * fin
 		var cs := track.locate(p, r.s)
 		p.y = maxf(p.y, track.height(cs.x, clampf(cs.y, -track.half_width(cs.x), track.right_edge(cs.x))) + 1.2)
 		var cam: Camera3D = c.cam

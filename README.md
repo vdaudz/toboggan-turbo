@@ -32,9 +32,9 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 
 | Traîneau | Figure |
 | :-- | :-- |
-| Trois-Skis | Superman seat grab Indian air |
+| Trois-Skis | Superman seat grab Indian air, jambes en ciseaux tant que `Y` est tenu |
 | Soucoupe | Périlleux arrière, dos arqué |
-| Traîne Sauvage | Method tweak |
+| Traîne Sauvage | Method tweak, debout façon snowboard |
 | Skeleton | Kickflip à plat ventre |
 
 ## Quel traîneau choisir

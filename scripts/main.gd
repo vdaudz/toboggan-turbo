@@ -211,6 +211,9 @@ func start_race() -> void:
 			e.append({kind = slots[i].kind, input = slots[i].input})
 		else:
 			e.append({kind = cpu_kinds[i], input = null})
+	for a in OS.get_cmdline_user_args():   # test visuel : --kind=N, traîneau du pilote suivi
+		if a.begins_with("--kind="):
+			e[0].kind = int(a.get_slice("=", 1))
 	_new_race(e, false)
 	race.over.connect(_on_over)
 	var v := []

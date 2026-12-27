@@ -229,6 +229,57 @@ func drifts(t: Track) -> void:
 				r.free()
 		check(walls[0] == 0 and worst > 138.0 and gain > 25.0, "drift %s : entrée 151 km/h, au pire %.0f pendant, au moins +%.0f après le boost, %d mur" % [SledModels.NAMES[kind], worst, gain, walls[0]])
 
+## Arrivée : la culbute avance sans à-coup, ne traverse pas la neige et finit assise à côté du traîneau.
+func finales(t: Track) -> void:
+	for kind in 4:
+		var r := Racer.new()
+		main.world.add_child(r)
+		r.setup(t, kind, kind, false, "")
+		r.locked = false
+		r.place = 1 + kind % 2
+		r.place_at(t.length - 13.0, kind - 1.5)
+		r.vel = r.fwd() * 9.0
+		r.visual(1.0 / 60.0)
+		var splats := [0]
+		r.event.connect(func(k, _r, _x): splats[0] += 1 if k == "splat" else 0)
+		r.crash_finale()
+		var old := r._rig.global_transform
+		var jump := 0.0
+		var spin := 0.0
+		var low := 9.0
+		for i in 200:
+			r.visual(1.0 / 60.0)
+			var now := r._rig.global_transform
+			jump = maxf(jump, now.origin.distance_to(old.origin))
+			spin = maxf(spin, old.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion()))
+			low = minf(low, now.origin.y - r._floor_at(now.origin))
+			old = now
+		var sled := r.model.get_node("Sled") as Node3D
+		var apart := sled.global_position.distance_to(old.origin)
+		check(splats[0] == 3 and jump < 0.22 and spin < 0.45 and low > 0.35 and old.basis.y.y > 0.98 and apart > 2.4, "arrivée %s : %d rebonds, pas max %.2f m / %.0f° par image, assis à %.1f m du traîneau" % [SledModels.NAMES[kind], splats[0], jump, rad_to_deg(spin), apart])
+		r.free()
+
+## Soucoupe : pivote et passe parfois à reculons, sans changer la trajectoire.
+func saucer(t: Track) -> void:
+	var ends := []
+	var back := 0.0
+	for shown in [false, true]:
+		var r := Racer.new()
+		main.world.add_child(r)
+		r.setup(t, 0, 1, false, "")
+		r.locked = false
+		r.place_at(400.0, 0.0)
+		r.vel = r.fwd() * 35.0
+		while r._t < 14.0 and r.s < Track.FINISH_S - 20.0:
+			r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
+			r.tick(1.0 / 60.0, 0.0)
+			if shown:
+				r.visual(1.0 / 60.0)
+				back += 1.0 / 60.0 if cos(r._sauc) < -0.7 else 0.0
+		ends.append(r.pos)
+		r.free()
+	check(back > 1.0 and back < 9.0 and ends[0].distance_to(ends[1]) < 0.01, "soucoupe : %.1f s à reculons sur 14 s, même trajectoire" % back)
+
 ## Bousculade : le léger est projeté, dévié pendant un moment, puis il repart.
 func shoves(t: Track) -> void:
 	var rc := Race.new()
@@ -349,6 +400,8 @@ func _ready() -> void:
 	tricks(main.track)
 	drifts(main.track)
 	shoves(main.track)
+	finales(main.track)
+	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)
 	check(main.state == main.SELECT and main.slots.size() == 1, "J1 (clavier) rejoint")
@@ -379,6 +432,8 @@ func _ready() -> void:
 	# on écarte les joueurs pour mesurer la direction sans bousculade
 	r1.place_at(22.0, -4.0)
 	r2.place_at(30.0, 4.0)
+	for r in [r1, r2]:
+		r.vel = r.fwd() * 30.0   # sans l'élan d'une bousculade précédente
 	for i in [2, 3]:
 		main.race.racers[i].place_at(100.0 + i * 4.0, -6.0)   # loin : ils viendraient bousculer
 	# directions

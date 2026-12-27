@@ -22,17 +22,45 @@ const POSE := [
 	[Vector3(0, 0.46, 0.04), Vector3(0, 0.80, 0.56), Vector3(0, 0.12, 0.25), 0.95,
 		[Vector3(0.23, 0.78, 0.44), Vector3(0.60, 0.72, 0.28), Vector3(0.82, 0.48, 0.02), Vector3(0.12, 0.46, -0.08), Vector3(0.15, 0.66, -0.52), Vector3(0.13, 0.66, -0.98)],
 		[Vector3(-0.23, 0.78, 0.44), Vector3(-0.60, 0.72, 0.28), Vector3(-0.82, 0.48, 0.02), Vector3(-0.12, 0.46, -0.08), Vector3(-0.15, 0.66, -0.52), Vector3(-0.13, 0.66, -0.98)], 0.5, 0.5],
-	# Method tweak : accroupi, une main sur le bord, l'autre bras lancé en l'air, dos creusé
-	[Vector3(0.04, 0.58, 0.16), Vector3(0.16, 1.12, 0.34), Vector3(0.05, 0.27, 0.02), 0.35,
-		[Vector3(0.36, 1.06, 0.34), Vector3(0.70, 1.34, 0.46), Vector3(0.86, 1.72, 0.62), Vector3(0.16, 0.56, 0.12), Vector3(0.34, 0.66, -0.32), Vector3(0.24, 0.24, -0.50)],
-		[Vector3(-0.08, 1.02, 0.28), Vector3(-0.36, 0.66, 0.16), Vector3(-0.44, 0.18, 0.06), Vector3(-0.10, 0.54, 0.18), Vector3(-0.20, 0.62, 0.62), Vector3(-0.18, 0.24, 0.70)], 0.0, 0.0],
+	# Method, vu de derrière : on voit le dessus de la planche, poussée vers la piste ; une jambe
+	# tendue vers l'arrière de la traîne, l'autre pliée, corps couché vers l'avant recourbé. Une main
+	# agrippe le bord tout près de ce bout, l'autre bras est lancé.
+	# Repère du pilote (tourné de STANCE) : -x = bout recourbé, y = dessus, z = bord des talons.
+	[Vector3(-0.24, 0.62, 0.32), Vector3(-0.58, 0.72, 0.76), Vector3(-0.20, 0.03, 0.17), 0.0,
+		[Vector3(-0.52, 0.52, 0.68), Vector3(-0.70, 0.38, 0.62), Vector3(-0.64, 0.20, 0.42), Vector3(-0.12, 0.57, 0.28), Vector3(0.17, 0.54, 0.03), Vector3(0.46, 0.25, 0.00)],
+		[Vector3(-0.56, 0.92, 0.72), Vector3(-0.76, 1.00, 1.00), Vector3(-0.94, 1.02, 1.34), Vector3(-0.33, 0.65, 0.28), Vector3(-0.42, 0.62, -0.20), Vector3(-0.32, 0.25, -0.02)], 0.0, 0.0],
 	# Kickflip à plat ventre : le pilote plane bras écartés pendant que la planche tourne dessous
 	[Vector3(0, 0.30, 0.32), Vector3(0, 0.46, -0.34), Vector3(0, 0.22, -0.24), 0.30,
 		[Vector3(0.24, 0.46, -0.26), Vector3(0.62, 0.54, -0.30), Vector3(1.00, 0.62, -0.46), Vector3(0.13, 0.30, 0.38), Vector3(0.24, 0.42, 0.84), Vector3(0.34, 0.66, 1.20)],
 		[Vector3(-0.24, 0.46, -0.26), Vector3(-0.62, 0.54, -0.30), Vector3(-1.00, 0.62, -0.46), Vector3(-0.13, 0.30, 0.38), Vector3(-0.24, 0.42, 0.84), Vector3(-0.34, 0.66, 1.20)], -1.9, -1.9],
 ]
 
+## Rotation du corps entier pendant la figure : de côté sur la planche pour le Method.
+const STANCE := [0.0, 0.0, -PI / 2.0, 0.0]
+
+# --- poses libres (culbutes), centrées sur le corps ; la neige est à y = -FLOOR
+const FLOOR := 0.42
+const FLY := [Vector3(0, -0.08, 0.20), Vector3(0, 0.14, -0.34), Vector3(0, 0.22, -0.18), 0.35,
+	[Vector3(0.23, 0.12, -0.28), Vector3(0.50, 0.26, -0.50), Vector3(0.66, 0.42, -0.80), Vector3(0.13, -0.10, 0.26), Vector3(0.24, -0.16, 0.70), Vector3(0.34, 0.06, 1.05)],
+	[Vector3(-0.23, 0.12, -0.28), Vector3(-0.54, 0.16, -0.44), Vector3(-0.78, 0.34, -0.66), Vector3(-0.13, -0.10, 0.26), Vector3(-0.30, -0.06, 0.68), Vector3(-0.28, 0.24, 0.98)], -1.2, -1.2]
+const TUCK := [Vector3(0, -0.16, 0.18), Vector3(0, 0.27, -0.06), Vector3(0, 0.20, -0.15), -0.55,
+	[Vector3(0.23, 0.18, -0.06), Vector3(0.42, -0.02, -0.22), Vector3(0.20, -0.12, -0.44), Vector3(0.13, -0.18, 0.10), Vector3(0.20, 0.10, -0.34), Vector3(0.16, -0.26, -0.32)],
+	[Vector3(-0.23, 0.18, -0.06), Vector3(-0.42, -0.02, -0.22), Vector3(-0.20, -0.12, -0.44), Vector3(-0.13, -0.18, 0.10), Vector3(-0.20, 0.10, -0.34), Vector3(-0.16, -0.26, -0.32)], 0.3, 0.3]
+## Assis dans la neige, bras écartés pour freiner.
+const SIT := [Vector3(0, -0.17, 0.14), Vector3(0, 0.40, 0.24), Vector3(0, 0.27, -0.05), 0.0,
+	[Vector3(0.24, 0.28, 0.22), Vector3(0.50, 0.12, 0.30), Vector3(0.70, -0.14, 0.34), Vector3(0.14, -0.19, 0.06), Vector3(0.24, 0.02, -0.34), Vector3(0.32, -0.30, -0.66)],
+	[Vector3(-0.24, 0.28, 0.22), Vector3(-0.50, 0.12, 0.30), Vector3(-0.70, -0.14, 0.34), Vector3(-0.14, -0.19, 0.06), Vector3(-0.22, -0.04, -0.38), Vector3(-0.30, -0.32, -0.74)], 1.0, 1.0]
+## Bras de fin : [coude, main] droite puis gauche. Vainqueur bras en l'air ; les autres, sonnés, une main sur le casque.
+const CHEER := [Vector3(0.48, 0.52, 0.16), Vector3(0.54, 0.92, 0.10), Vector3(-0.48, 0.52, 0.16), Vector3(-0.54, 0.92, 0.10)]
+const DIZZY := [Vector3(0.52, 0.46, 0.06), Vector3(0.29, 0.76, 0.10), Vector3(-0.46, 0.02, 0.36), Vector3(-0.54, -0.33, 0.42)]
+## Vitesse à laquelle chaque articulation rejoint sa cible : le tronc mène, les extrémités traînent.
+const CORE := 13.0
+const LAG := [13.0, 10.0, 7.5, 13.0, 10.5, 8.5]
+
 var kind := 0
+var cur := []      # pose affichée, même format que POSE
+var head_turn := Vector2.ZERO   # lacet et roulis de la tête
+var head_aim := Quaternion.IDENTITY   # orientation de la tête quand le corps est couché
 var _torso: MeshInstance3D
 var _head: MeshInstance3D
 var _bars := []    # segments : [bras haut D, avant-bras D, cuisse D, tibia D, idem G]
@@ -68,29 +96,95 @@ func _add(k: MeshKit) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func apply(w: float) -> void:
+## Pose assise normale au format de POSE.
+func seated() -> Array:
 	var b: Array = BASE[kind]
-	var p: Array = POSE[kind]
-	var hip: Vector3 = b[0].lerp(p[0], w)
-	var neck: Vector3 = b[1].lerp(p[1], w)
-	var d0: Vector3 = b[1] - b[0]
-	var q := Quaternion(d0.normalized(), (neck - hip).normalized())
-	_torso.transform = Transform3D(Basis(q), hip) * Transform3D(Basis(), -b[0])
-	_head.position = neck + HEAD[kind].lerp(p[2], w)
-	_head.rotation.x = lerpf(0.12 if kind == 3 else 0.0, p[3], w)
+	var l := []
+	for v in b[2]:
+		l.append(Vector3(-v.x, v.y, v.z))
+	return [b[0], b[1], HEAD[kind], 0.12 if kind == 3 else 0.0, b[2].duplicate(), l, BOOT[kind], BOOT[kind]]
+
+## Pose de la figure ; `t` = temps depuis le début (ciseaux de jambes, petits gestes).
+func posed(t: float) -> Array:
+	var p: Array = POSE[kind].duplicate(true)
+	if kind == 0:   # jambes croisées, décroisées, une fois par-dessus, une fois par-dessous
+		var f := t * TAU * 1.5
+		for side in 2:
+			var a := f + PI * side
+			p[4 + side][4] = Vector3(0.20 * cos(a), 1.38 + 0.13 * sin(a), 1.50)
+			p[4 + side][5] = Vector3(0.52 * cos(a), 1.42 + 0.24 * sin(a), 1.88)
+	elif kind == 2:   # le bras libre accompagne le tweak
+		p[4][2] += Vector3(0.05 * sin(t * 5.0), 0.0, 0.07 * sin(t * 4.0))
+	return p
+
+func apply(w: float, t := 0.0) -> void:
+	rotation = Vector3(0, STANCE[kind] * w, 0)
+	head_turn = Vector2.ZERO
+	head_aim = Quaternion.IDENTITY
+	if kind == 2:   # il regarde où il va atterrir, casque dans l'axe du corps
+		var up := Vector3(-0.62, 0.45, 0.64).normalized()
+		var side := Vector3(-0.75, -0.62, -0.25).cross(up).normalized()
+		head_aim = Quaternion.IDENTITY.slerp(Basis(side, up, side.cross(up)).get_rotation_quaternion(), w)
+	cur = _mix(seated(), posed(t), w)
+	_show()
+
+static func _mix(a: Array, b: Array, w: float) -> Array:
+	var o := []
+	for i in 8:
+		if i == 4 or i == 5:
+			var l := []
+			for k in 6:
+				l.append(a[i][k].lerp(b[i][k], w))
+			o.append(l)
+		else:
+			o.append(lerp(a[i], b[i], w))
+	return o
+
+## Rejoint une pose en souplesse, chaque articulation à son rythme.
+func chase(p: Array, dt: float, speed := 1.0) -> void:
+	for i in 8:
+		if i == 4 or i == 5:
+			for k in 6:
+				cur[i][k] = cur[i][k].lerp(p[i][k], 1.0 - exp(-LAG[k] * speed * dt))
+		else:
+			cur[i] = lerp(cur[i], p[i], 1.0 - exp(-CORE * speed * dt))
+	_show()
+
+## Même pose exprimée autour d'un autre centre.
+static func shifted(p: Array, v: Vector3) -> Array:
+	var o: Array = p.duplicate(true)
+	o[0] += v
+	o[1] += v
+	for i in [4, 5]:
+		for k in 6:
+			o[i][k] += v
+	return o
+
+func center() -> Vector3:
+	return cur[0].lerp(cur[1], 0.4)
+
+func _show() -> void:
+	var hip: Vector3 = cur[0]
+	var neck: Vector3 = cur[1]
+	var b: Array = BASE[kind]
+	# le torse suit la colonne ET la ligne des épaules (il peut donc vriller)
+	var turn := _frame(neck - hip, cur[4][0] - cur[5][0]) * _frame(b[1] - b[0], Vector3.RIGHT).transposed()
+	_torso.transform = Transform3D(turn, hip) * Transform3D(Basis(), -b[0])
+	_head.position = neck + cur[2]
+	_head.basis = Basis(head_aim) * Basis.from_euler(Vector3(cur[3], head_turn.x, head_turn.y))
 	for side in 2:
-		var j := []
-		for i in 6:
-			var a: Vector3 = b[2][i]
-			if side == 1:
-				a.x = -a.x
-			j.append(a.lerp(p[4 + side][i], w))
+		var j: Array = cur[4 + side]
 		for i in 4:
 			var m: int = [0, 1, 3, 4][i]
 			_bar(_bars[side * 4 + i], j[m], j[m + 1])
 			_balls[side * 4 + i].position = j[m + 1]
-		_boots[side].position = j[5] + Vector3(0, -0.08 if kind == 0 and w < 0.5 else 0.03, -0.05)
-		_boots[side].rotation.x = lerpf(BOOT[kind], p[6 + side], w)
+		_boots[side].position = j[5] + Vector3(0, -0.05, -0.05)
+		_boots[side].rotation.x = cur[6 + side]
+
+static func _frame(spine: Vector3, across: Vector3) -> Basis:
+	var y := spine.normalized()
+	var x := (across - y * across.dot(y)).normalized()
+	return Basis(x, y, x.cross(y))
 
 func _bar(n: MeshInstance3D, a: Vector3, e: Vector3) -> void:
 	var v := e - a
