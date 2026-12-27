@@ -54,7 +54,7 @@ for k in range(4, 9):
     for p in 'df':
         norm(add(['-i', f'{D}/{p}{k}.avi']), f'{p}{k}', 'trim=start=0.1,')
 q = [add(['-i', f'{D}/d{k}.avi']) for k in range(4)]
-flt.append(''.join(f'[{i}:v]' for i in q) + 'xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0,fps=30,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[vq]')
+flt.append(''.join(f'[{i}:v]' for i in q) + 'xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0,scale=1280:720,fps=30,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[vq]')
 flt.append(f'[{q[0]}:a]aresample=44100,aformat=channel_layouts=stereo[aq]')
 segs.append('[vq][aq]')
 norm(add(['-i', f'{D}/course.avi']), 'course', 'trim=start=1.6,')
