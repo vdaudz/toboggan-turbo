@@ -231,6 +231,8 @@ func _collide() -> void:
 			var b := racers[j]
 			if a.crashed or b.crashed or a.locked:
 				continue
+			if a.lane >= 0 and b.lane >= 0 and a.lane != b.lane:   # chacun son couloir
+				continue
 			var dx := b.pos - a.pos
 			if absf(dx.y) > 1.8:
 				continue

@@ -29,15 +29,15 @@ const DRIFT_KEEP := 0.5       # part du glissement qui redevient de l'élan en d
 ## top : vitesse maximale m/s, élans compris
 ## scrub : vitesse perdue dans les virages relevés (négatif = il y gagne)
 const STATS := [
-	{vmax = 36.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
-	{vmax = 36.4, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
-	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.09, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
-	{vmax = 35.9, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
-	{vmax = 37.2, acc = 13.0, turn = 1.45, grip = 7.5, drift = 1.05, mass = 1.1, powder = 0.84, ice = 10.0, dive = 0.94, jump = 1.0, rec = 0.55, line = 1.0, scrub = -0.8, top = 70.0, plow = false},
-	{vmax = 37.0, acc = 15.0, turn = 1.65, grip = 8.0, drift = 1.30, mass = 0.75, powder = 0.64, ice = 9.0, dive = 0.85, jump = 1.55, rec = 1.0, line = 1.1, scrub = -5.0, top = 69.0, plow = false},
+	{vmax = 36.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -14.5, top = 65.0, plow = false},
+	{vmax = 36.8, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
+	{vmax = 42.4, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.09, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
+	{vmax = 37.3, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
+	{vmax = 37.7, acc = 13.0, turn = 1.45, grip = 7.5, drift = 1.05, mass = 1.1, powder = 0.84, ice = 10.0, dive = 0.94, jump = 1.0, rec = 0.55, line = 1.0, scrub = -0.8, top = 70.0, plow = false},
+	{vmax = 36.5, acc = 15.0, turn = 1.65, grip = 8.0, drift = 1.30, mass = 0.75, powder = 0.64, ice = 9.0, dive = 0.85, jump = 1.55, rec = 1.0, line = 1.1, scrub = -5.0, top = 69.0, plow = false},
 	{vmax = 38.1, acc = 14.5, turn = 1.40, grip = 5.2, drift = 1.25, mass = 0.7, powder = 0.90, ice = 13.0, dive = 1.05, jump = 1.20, rec = 0.35, line = 1.1, scrub = -1.0, top = 72.0, plow = false},
-	{vmax = 39.5, acc = 6.5, turn = 1.05, grip = 7.5, drift = 0.65, mass = 2.6, powder = 0.70, ice = 11.0, dive = 1.24, jump = 0.75, rec = 0.9, line = 0.9, scrub = 6.0, top = 76.0, plow = false},
-	{vmax = 36.0, acc = 10.0, turn = 1.35, grip = 7.0, drift = 0.85, mass = 0.7, powder = 0.60, ice = 15.0, dive = 1.10, jump = 0.9, rec = 1.2, line = 1.2, scrub = 1.0, top = 73.0, plow = false},
+	{vmax = 40.0, acc = 6.5, turn = 1.05, grip = 7.5, drift = 0.65, mass = 2.6, powder = 0.70, ice = 11.0, dive = 1.24, jump = 0.75, rec = 0.9, line = 0.9, scrub = 6.0, top = 76.0, plow = false},
+	{vmax = 38.0, acc = 10.0, turn = 1.35, grip = 7.0, drift = 0.85, mass = 0.7, powder = 0.60, ice = 15.0, dive = 1.10, jump = 0.9, rec = 1.2, line = 1.2, scrub = 1.0, top = 73.0, plow = false},
 ]
 
 ## Pilote qui décolle un peu de son siège en vol, m (moins s'il est debout, encastré ou accroché).
@@ -124,6 +124,7 @@ var _hug_t := 0.0
 var bump_t := 0.0         # déséquilibré après une bousculade
 var _bump_yaw := 0.0      # sens dans lequel le traîneau part en travers
 var catch_up := 0.12      # coup de main aux retardataires
+var lane := -1         # couloir de la glissade (-1 = aucun)
 var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
@@ -193,6 +194,7 @@ func place_at(s0: float, d0: float) -> void:
 	_hug_t = 0.0
 	_trick_stop()
 	_trick_pts = 0
+	lane = -1
 	_stick_t = 0.05   # posé sur la neige : pas de chute au premier instant
 	_pipe = 0.0
 
@@ -261,7 +263,7 @@ func tick(dt: float, lead_s: float) -> void:
 		want = int(signf(in_drift_axis))
 	elif in_drift_hold:
 		want = drift_dir if drift_dir != 0 else (int(signf(steer)) if absf(steer) > 0.25 else 0)
-	if stun_t > 0.0 or v < 10.0 or finished:
+	if stun_t > 0.0 or v < 10.0 or finished or lane >= 0:
 		want = 0
 	if want != drift_dir:   # possible aussi en l'air : le drift s'engage à la réception
 		if drift_dir != 0:
@@ -317,7 +319,8 @@ func tick(dt: float, lead_s: float) -> void:
 		var vt: float = stats.vmax * skill * lerpf(1.0, stats.powder, pw if boost_t <= 0.0 else pw * 0.4)
 		# montagnes russes : la pente donne la vitesse, l'élan se conserve ensuite
 		var gr := track.grade_at(s)
-		vt -= stats.scrub * absf(track.bank_at(s))
+		var drag := track.drag_at(s)   # neige foulée, virages serrés : l'élan s'y perd pour tous
+		vt -= stats.scrub * absf(track.bank_at(s)) * (1.0 - 1.1 * drag) + 6.0 * drag
 		# (le plat ne pénalise pas : seules les montées ralentissent)
 		vt += clampf((gr - 0.15) * 50.0, 0.0, 24.0) * stats.dive + clampf(gr * 35.0, -5.0, 0.0)
 		if gr > 0.40 and not diving:
@@ -343,7 +346,7 @@ func tick(dt: float, lead_s: float) -> void:
 		if vf < vt:
 			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
 		else:
-			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
+			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30 + 0.75 * drag)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
 		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
 		var vs2 := vs * exp(-grip * dt)
 		vf += (absf(vs) - absf(vs2)) * (DRIFT_KEEP if drift_dir != 0 else 0.35)   # une partie du glissement redevient de l'élan
@@ -376,6 +379,20 @@ func tick(dt: float, lead_s: float) -> void:
 	elif nd > hi:
 		side_hit = 1.0
 		nd = hi
+	if track.in_lanes(ns):   # couloir fermé : on glisse entre ses deux bourrelets
+		if lane < 0:
+			lane = track.lane_of(nd)
+		var mid := track.lane_center(lane)
+		var room := lerpf(Track.LANE_W * 0.5, Track.LANE_W * 0.5 - RADIUS, smoothstep(0.0, 16.0, ns - Track.LANE_A))
+		if absf(nd - mid) > room:
+			nd = clampf(nd, mid - room, mid + room)
+			var tr := track.right(ns)
+			vel -= tr * vel.dot(tr)
+			np = track.center(ns) + tr * nd
+			np.y = pos.y
+			heading = lerp_angle(heading, track.yaw_at(ns), minf(1.0, dt * 14.0))
+	else:
+		lane = -1
 	var g := track.height(ns, nd)
 	if g > pos.y + 0.8 + 1.4 * absf(track.bank_at(ns)) and absf(nd - d) > 0.0001:   # muret (rempart, côté de tremplin)
 		side_hit = signf(nd - d)
@@ -408,7 +425,7 @@ func tick(dt: float, lead_s: float) -> void:
 	if grounded:
 		var ball := pos.y + vy * dt - 0.5 * GRAVITY * dt * dt
 		var crest := _crest_lift(ns, nd, v)
-		var stuck := _stick_t > 0.0
+		var stuck := _stick_t > 0.0 or (ns > Track.SLIDE_A - 40.0 and ns < Track.SLIDE_B)   # la glissade se prend au sol
 		if not stuck and (ball > g + 0.05 or crest):
 			if crest:
 				_air_cd = 1.0   # il garde sa vitesse verticale réelle : aucune poussée

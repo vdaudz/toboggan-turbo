@@ -62,7 +62,7 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 * **Rythme rapide :** Tableau des scores bref entre chaque piste et bouton **Revanche** instantané à la fin de la coupe.
 
 ### Les 4 Pistes (Décors québécois)
-1. **Vieux-Québec & Le Carnaval** : Glissades en bois et glace, Château Frontenac, arches lumineuses et raccourci sur les remparts.
+1. **Vieux-Québec & Le Carnaval** (≈ 45 s, fin de journée rosée) : murs de la haute-ville et porte Saint-Louis, arches lumineuses et raccourci sur les remparts, glissade de la Terrasse à quatre couloirs fermés (2e tiers), faux plat sur la promenade Dufferin au pied du Château Frontenac, virages serrés du Petit-Champlain, funiculaire, chute Montmorency, Place Royale.
 2. **Charlevoix — Descente Sauvage** : Forêt de conifères, vue sur le fleuve glacé, bosses naturelles et saut secret.
 3. **Parc Jean-Drapeau (Montréal)** : Couloirs parallèles, barrières orange, silhouette de la Biosphère et de la Grande Roue, section étroite en chicane.
 4. **Les Gorges de Glace** : Canyon gelé façon bobsleigh, bermes très relevées, tunnel de glace et longues zones de glace bleue.

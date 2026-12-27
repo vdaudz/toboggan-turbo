@@ -172,7 +172,7 @@ func no_bounce(t: Track) -> void:
 
 ## Vols : sans bouton, la vitesse décide ; le bouton A n'ajoute qu'un peu ; les parois lancent aussi.
 func flights(t: Track) -> void:
-	for z in [["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 845.0, 0.0], ["chute Montmorency", 1244.0, 0.0]]:
+	for z in [["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 1516.0, 0.0], ["chute Montmorency", Track.FALL_A - 36.0, 0.0]]:
 		var res := []
 		for c in [[30.0, false], [42.0, false], [56.0, false], [56.0, true]]:
 			var r := Racer.new()
@@ -218,7 +218,7 @@ func flights(t: Track) -> void:
 		hop.append([air, top])
 		r.free()
 	check(hop[0][0] < 0.6 and hop[0][1] < 1.2 and hop[1][0] > 0.8 and hop[1][1] > hop[0][1] * 2.5, "saut de crête hors tremplin : sans A %.1f s/%.1f m, avec A %.1f s/%.1f m" % [hop[0][0], hop[0][1], hop[1][0], hop[1][1]])
-	for z in [[352.0, 465.0, 1.0], [150.0, 245.0, -1.0], [985.0, 1095.0, -1.0], [1420.0, 1550.0, 1.0]]:
+	for z in [[352.0, 465.0, 1.0], [150.0, 245.0, -1.0], [735.0, 845.0, -1.0], [1975.0, 2100.0, 1.0]]:
 		var ok := 0
 		var txt := ""
 		for kind in NK:
@@ -251,7 +251,7 @@ func drifts(t: Track) -> void:
 		var worst := 999.0
 		var gain := 999.0
 		var walls := [0]
-		for z in [360.0, 1000.0, 1430.0]:
+		for z in [160.0, 360.0, 750.0]:
 			for stick in [0.0, 0.5, 1.0]:
 				var r := Racer.new()
 				main.world.add_child(r)
@@ -309,24 +309,91 @@ func finales(t: Track) -> void:
 
 ## Soucoupe : pivote et passe parfois à reculons, sans changer la trajectoire.
 func saucer(t: Track) -> void:
-	var ends := []
-	var back := 0.0
-	for shown in [false, true]:
+	var back := []
+	var gap := 0.0
+	for sd in 4:   # les tours sont tirés au sort : quatre tirages fixes
+		var ends := []
+		var sum := 0.0
+		for shown in [false, true]:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, 1, false, "")
+			r._sauc_rng.seed = 40 + sd
+			r.locked = false
+			r.place_at(400.0, 0.0)
+			r.vel = r.fwd() * 35.0
+			while r._t < 14.0 and r.s < Track.FINISH_S - 20.0:
+				r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
+				r.tick(1.0 / 60.0, 0.0)
+				if shown:
+					r.visual(1.0 / 60.0)
+					sum += 1.0 / 60.0 if cos(r._sauc) < -0.7 else 0.0
+			ends.append(r.pos)
+			r.free()
+		back.append(snappedf(sum, 0.1))
+		gap = maxf(gap, ends[0].distance_to(ends[1]))
+	var avg: float = back.reduce(func(a, b): return a + b) / back.size()
+	check(avg > 1.0 and back.max() < 9.0 and gap < 0.01, "soucoupe : %s s à reculons sur 14 s (moyenne %.1f), même trajectoire" % [str(back), avg])
+
+## Glissade : quatre couloirs vraiment fermés, même en poussant de toutes ses forces vers le voisin.
+func lanes(t: Track) -> void:
+	var rc := Race.new()
+	rc.silent = true
+	rc.set_process(false)
+	main.world.add_child(rc)
+	var e := []
+	for k in [2, 1, 3, 6]:
+		e.append({kind = k, input = null})
+	rc.setup(t, e, 4)
+	for i in 4:
+		var r := rc.racers[i]
+		r.locked = false
+		r.place_at(Track.LANE_A - 6.0, t.lane_center(i))
+		r.vel = r.fwd() * 45.0
+	var kept := true
+	var near := 99.0
+	while rc.racers[0].s < Track.LANE_B - 1.0 and rc.racers[0]._t < 10.0:
+		for i in 4:
+			var r := rc.racers[i]
+			r.in_steer = 1.0 if i < 2 else -1.0
+			r.tick(1.0 / 90.0, 0.0)
+			kept = kept and (not t.in_lanes(r.s) or absf(r.d - t.lane_center(i)) <= Track.LANE_W * 0.5 + 0.01)
+		rc._collide()
+		near = minf(near, rc.racers[2].d - rc.racers[1].d)
+	var free := 0
+	for i in 40:
+		for r in rc.racers:
+			r.tick(1.0 / 90.0, 0.0)
+	for r in rc.racers:
+		free += int(r.lane == -1)
+	check(kept and rc.bumps == 0 and free == 4, "glissade : chacun reste dans son couloir (%.1f m entre voisins au plus près), %d bousculade, %d libérés en bas" % [near, rc.bumps, free])
+	rc.free()
+
+## Rythme : le faux plat et le Petit-Champlain ralentissent nettement, sans jamais arrêter la course.
+func pace(t: Track) -> void:
+	var fast := []
+	var slow := []
+	var low := 999.0
+	for kind in NK:
 		var r := Racer.new()
 		main.world.add_child(r)
-		r.setup(t, 0, 1, false, "")
+		r.setup(t, 0, kind, false, "")
 		r.locked = false
-		r.place_at(400.0, 0.0)
-		r.vel = r.fwd() * 35.0
-		while r._t < 14.0 and r.s < Track.FINISH_S - 20.0:
-			r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
-			r.tick(1.0 / 60.0, 0.0)
-			if shown:
-				r.visual(1.0 / 60.0)
-				back += 1.0 / 60.0 if cos(r._sauc) < -0.7 else 0.0
-		ends.append(r.pos)
+		r.place_at(Track.LANE_A, 0.8)
+		r.vel = r.fwd() * 60.0
+		while r.s < Track.VILLAGE_B and r._t < 40.0:
+			var w := t.half_width(r.s) - 2.5   # comme un bon pilote : loin des bandes
+			r.in_steer = clampf((clampf(t.balance_d(r.s, r.speed()), -w, w) - r.d) * 0.3, -1.0, 1.0)
+			r.tick(1.0 / 90.0, 0.0)
+			if r.s < Track.SLIDE_B:
+				fast.append(r.speed() * 3.6)
+			elif r.s > Track.CHATEAU_S:
+				slow.append(r.speed() * 3.6)
+				low = minf(low, r.speed() * 3.6)
 		r.free()
-	check(back > 1.0 and back < 9.0 and ends[0].distance_to(ends[1]) < 0.01, "soucoupe : %.1f s à reculons sur 14 s, même trajectoire" % back)
+	var a: float = fast.reduce(func(x, y): return x + y) / fast.size()
+	var b: float = slow.reduce(func(x, y): return x + y) / slow.size()
+	check(b < a * 0.75 and low > 90.0, "rythme : %.0f km/h dans la glissade, %.0f km/h du Château au Petit-Champlain (jamais sous %.0f)" % [a, b, low])
 
 ## Bousculade : le léger est projeté, dévié pendant un moment, puis il repart.
 func shoves(t: Track) -> void:
@@ -369,12 +436,12 @@ func tricks(t: Track) -> void:
 			main.world.add_child(r)
 			r.setup(t, 0, kind, false, "")
 			r.locked = false
-			r.place_at(1244.0, 0.0)
+			r.place_at(Track.FALL_A - 36.0, 0.0)
 			r.vel = r.fwd() * 50.0
 			var fell := [false]
 			r.event.connect(func(k, _r, _x): fell[0] = fell[0] or k == "wipeout")
 			var boosted := false
-			while r.s < 1430.0 and r._t < 8.0:
+			while r.s < Track.FALL_A + 150.0 and r._t < 8.0:
 				r.in_trick = not r.grounded and (greedy or r._trick_t < 0.45)
 				r.tick(1.0 / 90.0, 0.0)
 				r.visual(1.0 / 90.0)
@@ -420,8 +487,8 @@ func can_can() -> void:
 ## Chaque traîneau doit dominer nettement son domaine, à conditions identiques.
 func strengths(t: Track) -> void:
 	# [nom, champion, s0, s1, voie, vitesse d'entrée m/s, écart exigé sur le 2e]
-	for z in [["virage du Château", 0, 352.0, 465.0, 5.0, 45.0, 6.0], ["départ", 1, 14.0, 55.0, 0.0, 0.0, 6.0],
-			["poudreuse", 2, 1552.0, 1608.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, 1281.0, 1374.0, 0.0, 45.0, 20.0]]:
+	for z in [["virage de la Citadelle", 0, 352.0, 465.0, 5.0, 45.0, 6.0], ["départ", 1, 14.0, 55.0, 0.0, 0.0, 6.0],
+			["poudreuse", 2, Track.TUNNEL_A, Track.TUNNEL_B - 2.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, Track.FALL_A + 1.0, Track.FALL_A + 94.0, 0.0, 45.0, 20.0]]:
 		var v := []
 		for kind in NK:
 			var r := Racer.new()
@@ -479,6 +546,8 @@ func _ready() -> void:
 	tricks(main.track)
 	drifts(main.track)
 	shoves(main.track)
+	lanes(main.track)
+	pace(main.track)
 	finales(main.track)
 	starts(main.track)
 	can_can()
@@ -546,7 +615,7 @@ func _ready() -> void:
 	# Y / W en l'air
 	for r in [r1, r2]:
 		r.stun_t = 0.0
-		r.place_at(1244.0, -2.0 if r == r1 else 2.0)
+		r.place_at(Track.FALL_A - 36.0, -2.0 if r == r1 else 2.0)
 		r.vel = r.fwd() * 50.0
 	key(KEY_W, true); btn(JOY_BUTTON_Y, true)
 	for i in 70:

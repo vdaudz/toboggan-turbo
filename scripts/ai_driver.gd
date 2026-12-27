@@ -14,6 +14,7 @@ var _jumped := -1.0
 var showoff := 0.2     # chances de tenter un quarter-pipe à chaque virage
 var trickster := 0.45   # chances de tenter une figure à chaque grand saut
 var _tr := 0           # figure : 0 = au sol, 1 = on tente, 2 = non, 3 = trop gourmand (chute)
+var _row := -1         # couloir visé dans la glissade
 var _lip := 0          # quarter-pipe : 0 = virage pas encore décidé, 1 = on tente, 2 = non
 
 var aggro := 0.0       # part du temps passée à chercher le contact
@@ -78,6 +79,20 @@ func think(dt: float) -> void:
 			if o != r and not o.finished and absf(o.d - r.d) < 6.0 and gap + (0.0 if o.is_human else 2.0) < best:
 				best = gap + (0.0 if o.is_human else 2.0)
 				target = o.d
+	# glissade : choisir un couloir libre, puis y rester
+	if r.s > Track.LANE_A - 100.0 and r.s < Track.LANE_B:
+		if _row < 0:
+			_row = t.lane_of(r.d)
+			if hunter:
+				_row = 0   # celui de la glace
+			for i in 4:
+				for o in race.racers:
+					if o != r and absf(o.s - r.s) < 14.0 and t.lane_of(o.d) == _row:
+						_row = (_row + 1) % Track.LANES
+						break
+		target = t.lane_center(r.lane if r.lane >= 0 else _row)
+	else:
+		_row = -1
 	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
 	if cut:
 		target = (target if hunting and cut_now else w + 2.7) if r.s > Track.RAMP_A - 34.0 else w - 2.0

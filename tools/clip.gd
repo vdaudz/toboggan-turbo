@@ -64,7 +64,7 @@ func _ready() -> void:
 	else:
 		r.locked = false
 		r._start_t = RiderRig.START
-		r.place_at(1242.0, 0.0)
+		r.place_at(Track.FALL_A - 38.0, 0.0)
 		r.vel = r.fwd() * 50.0
 	r.tag.visible = false
 	cam = Camera3D.new()

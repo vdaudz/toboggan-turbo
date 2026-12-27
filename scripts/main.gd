@@ -24,6 +24,7 @@ var _auto := 0
 var _shots := []
 var _shot_dir := ""
 var _clock := 0.0
+var _from := 0.0        # --from=s : la démo commence à ce moment de la course
 var _busy := false
 
 func _ready() -> void:
@@ -57,6 +58,8 @@ func _ready() -> void:
 			_shot_dir = v.get_slice(":", 0)
 			for x in v.get_slice(":", 1).split(","):
 				_shots.append(float(x))
+		elif a.begins_with("--from="):
+			_from = float(a.get_slice("=", 1))
 		elif a.begins_with("--sim="):
 			_simulate(int(a.get_slice("=", 1)))
 			return
@@ -96,6 +99,12 @@ func _process(dt: float) -> void:
 	while state == RACE and race and not _shots.is_empty() and _shots[0] - _clock > 0.7 and race.state != "over":
 		race.step(1.0 / 30.0)
 		_clock += 1.0 / 30.0
+	if _from > 0.0 and state == RACE and race:
+		while race.time < _from and race.state != "over":
+			race.step(1.0 / 60.0)
+		_from = 0.0
+		for c in race.cams:
+			c.first = true
 	for j in Input.get_connected_joypads():
 		if not devices.has(j):
 			devices[j] = PlayerInput.new(j)
@@ -403,14 +412,14 @@ func _simulate(n: int) -> void:
 					m[r][3] += 1.0 / 60.0
 				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
-				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 1800:
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < track.length - 40:
 					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
 		var line := "course %d : " % q
 		for r in race.racers:
 			for i in 4:
 				prof[r.kind][i] += m[r][i]
 			runs[r.kind] += 1
-			sums[r.kind] += r.finish_time if r.finished else 40.0
+			sums[r.kind] += r.finish_time if r.finished else 60.0
 			if r.place == 1:
 				wins[r.kind] += 1
 			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL", "SNOWR", "TROTT", "TUBE", "BOB", "LUGE"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]

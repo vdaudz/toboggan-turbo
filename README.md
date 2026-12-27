@@ -1,9 +1,24 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé, 9 bolides. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique, chute Montmorency, tunnel de glace. Environ 30 à 40 s par descente.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé, 9 bolides. Démo jouable : piste **Vieux-Québec & Le Carnaval** : au coucher du soleil, des murs de la haute-ville à la Place Royale. Environ 45 s par descente.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
-![Plongeon vers le Château](docs/captures/plongeon-chateau.jpg)
+![Glissade de la Terrasse et Château](docs/captures/plongeon-chateau.jpg)
+
+## La piste
+![Tour de piste](docs/captures/piste.jpg)
+
+| Section | Rythme |
+| :-- | :-- |
+| Haute-ville : murs, porte Saint-Louis, virage de la Citadelle, raccourci des remparts | Très rapide |
+| **Glissade de la Terrasse** : quatre couloirs fermés, chacun reste dans le sien, aucun contact. Celui de gauche cache de la glace bleue | Très rapide |
+| Promenade Dufferin, au pied du Château : le faux plat | Lent |
+| Petit-Champlain : trois virages serrés entre les boutiques | Lent, technique |
+| Funiculaire, tire-bouchon | Plongeon puis technique |
+| Chute Montmorency, colimaçon, hôtel de glace | Très rapide puis on lève le pied |
+| Place Royale | Sprint |
+
+Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et glace y font la différence.
 
 ## Contrôles
 | Action | Manette | Clavier 1 | Clavier 2 |
