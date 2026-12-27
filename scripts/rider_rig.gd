@@ -15,9 +15,9 @@ const HEAD := [Vector3(0, 0.27, -0.05), Vector3(0, 0.27, -0.03), Vector3(0, 0.29
 ## Pose de la figure : hip, neck, tête (décalage), rotation de la tête, bras+jambe droits, bras+jambe gauches, bottes (droite, gauche).
 const POSE := [
 	# Superman seat grab Indian air : allongé derrière, une main au guidon, l'autre au siège, jambes en ciseaux
-	[Vector3(0, 1.30, 1.00), Vector3(0, 1.22, 0.36), Vector3(0, 0.17, -0.24), 0.25,
-		[Vector3(0.22, 1.18, 0.40), Vector3(0.42, 1.12, 0.02), Vector3(0.38, 0.95, -0.42), Vector3(0.12, 1.32, 1.05), Vector3(-0.02, 1.62, 1.46), Vector3(-0.46, 1.78, 1.86)],
-		[Vector3(-0.22, 1.16, 0.40), Vector3(-0.44, 0.84, 0.36), Vector3(-0.22, 0.52, 0.42), Vector3(-0.12, 1.28, 1.05), Vector3(0.06, 1.12, 1.52), Vector3(0.50, 1.02, 1.92)], -1.6, -1.6],
+	[Vector3(0, 1.30, 1.16), Vector3(0, 1.24, 0.50), Vector3(0, 0.18, -0.23), 0.32,
+		[Vector3(0.22, 1.20, 0.50), Vector3(0.40, 1.10, 0.04), Vector3(0.38, 0.95, -0.42), Vector3(0.12, 1.31, 1.22), Vector3(0.18, 1.42, 1.74), Vector3(0.50, 1.54, 2.26)],
+		[Vector3(-0.22, 1.18, 0.52), Vector3(-0.40, 0.88, 0.60), Vector3(-0.20, 0.55, 0.68), Vector3(-0.12, 1.31, 1.22), Vector3(-0.18, 1.42, 1.74), Vector3(-0.50, 1.54, 2.26)], -2.75, -2.75],
 	# Périlleux arrière dos arqué : poitrine ouverte, tête en arrière, jambes tendues
 	[Vector3(0, 0.46, 0.04), Vector3(0, 0.80, 0.56), Vector3(0, 0.12, 0.25), 0.95,
 		[Vector3(0.23, 0.78, 0.44), Vector3(0.60, 0.72, 0.28), Vector3(0.82, 0.48, 0.02), Vector3(0.12, 0.46, -0.08), Vector3(0.15, 0.66, -0.52), Vector3(0.13, 0.66, -0.98)],
@@ -36,6 +36,7 @@ const POSE := [
 ]
 
 ## Rotation du corps entier pendant la figure : de côté sur la planche pour le Method.
+const SCISSOR := 0.8   # ciseaux de l'Indian air, cycles par seconde
 const STANCE := [0.0, 0.0, -PI / 2.0, 0.0]
 
 # --- poses libres (culbutes), centrées sur le corps ; la neige est à y = -FLOOR
@@ -108,11 +109,12 @@ func seated() -> Array:
 func posed(t: float) -> Array:
 	var p: Array = POSE[kind].duplicate(true)
 	if kind == 0:   # jambes croisées, décroisées, une fois par-dessus, une fois par-dessous
-		var f := t * TAU * 1.5
+		var f := t * TAU * SCISSOR
+		f -= 0.32 * sin(2.0 * f)   # s'attarde jambes ouvertes et jambes croisées, passe vite entre les deux
 		for side in 2:
 			var a := f + PI * side
-			p[4 + side][4] = Vector3(0.20 * cos(a), 1.38 + 0.13 * sin(a), 1.50)
-			p[4 + side][5] = Vector3(0.52 * cos(a), 1.42 + 0.24 * sin(a), 1.88)
+			p[4 + side][4] = Vector3(0.25 * cos(a), 1.42 + 0.10 * sin(a), 1.74)
+			p[4 + side][5] = Vector3(0.62 * cos(a), 1.54 + 0.20 * sin(a), 2.24)
 	elif kind == 2:   # le bras libre accompagne le tweak
 		p[4][2] += Vector3(0.05 * sin(t * 5.0), 0.0, 0.07 * sin(t * 4.0))
 	return p
