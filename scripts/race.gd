@@ -5,6 +5,7 @@ extends Node3D
 signal over(results: Array)
 
 const ITEMS := ["choco", "ball", "cone", "shield"]
+const NAMES := {choco = "CHOCOLAT CHAUD !", ball = "BOULE DE NEIGE !", cone = "CÔNE ORANGE !", shield = "TUQUE-BOUCLIER !"}
 const ORD := ["1er", "2e", "3e", "4e"]
 
 var track: Track
@@ -13,7 +14,7 @@ var drivers := {}      # Racer -> AiDriver
 var inputs := {}       # Racer -> PlayerInput
 var huds := {}         # Racer -> Hud
 var cams := []         # {cam, racer, pos, yaw}
-var boxes := []
+var pickups := []
 var cones := []
 var balls := []
 var snowmen := []
@@ -31,7 +32,10 @@ var _wait_crash := false
 var _rng := RandomNumberGenerator.new()
 
 ## entries : [{kind, input (PlayerInput ou null), view (bool)}] — toujours 4
-func setup(t: Track, entries: Array, sd: int) -> void:
+const CONTACT := 2.7      # distance de contact entre deux traîneaux, m
+var bumps := 0            # bousculades de la course (réglage)
+
+func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 	track = t
 	_rng.seed = sd
 	var lanes := [-4.5, -1.5, 1.5, 4.5]
@@ -47,10 +51,11 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 		if human:
 			inputs[r] = e.input
 		else:
-			drivers[r] = AiDriver.new(r, self, sd * 7 + i * 13 + 1)
-	for row in Track.BOX_ROWS:
-		for d in row[1]:
-			_add_box(row[0], d)
+			drivers[r] = AiDriver.new(r, self, sd * 7 + i * 13 + 1, level)
+	for q in Track.PICKUPS:
+		var n := Decor.pickup(q[0])
+		add_child(n)
+		pickups.append({kind = q[0], s = q[1], d = q[2], up = q[3], node = n, base = track.point(q[1], q[2], q[3])})
 	for m in Track.SNOWMEN:
 		var n := Decor.snowman()
 		add_child(n)
@@ -60,13 +65,13 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 
 func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	var cam := Camera3D.new()
-	cam.far = 1600.0
+	cam.far = 3800.0
 	cam.near = 0.15
 	vp.add_child(cam)
 	cam.current = true
 	cam.set_cull_mask_value(r.index + 2, false)
 	cam.add_child(Fx.snowfall())
-	cams.append({cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true})
+	cams.append({cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP})
 	if hud:
 		huds[r] = hud
 		hud.setup(r, self)
@@ -131,6 +136,7 @@ func _sim(dt: float) -> void:
 			r.in_steer = p.steer
 			r.in_drift_axis = p.drift_axis
 			r.in_drift_hold = p.drift_hold
+			r.in_trick = p.held("trick")
 		r.tick(dt, lead)
 		if not r.finished and r.s >= Track.FINISH_S:
 			_finish(r)
@@ -162,7 +168,7 @@ func _sim(dt: float) -> void:
 		elif _wait_crash:
 			_wait_crash = false
 			_end_t = 0.3
-		if landed and _end_t > 2.4 or _end_t > 8.0:
+		if landed and _end_t > 3.6 or _end_t > 8.0:
 			state = "over"
 			over.emit(_results())
 
@@ -181,7 +187,7 @@ func _auto(r: Racer) -> void:
 	r.in_drift_axis = 0.0
 	r.in_drift_hold = false
 	var spread := (r.index - 1.5) * 3.2
-	r.in_steer = clampf((spread - r.d) * 0.15, -0.6, 0.6)
+	r.in_steer = clampf((spread - r.d) * 0.3, -0.6, 0.6)
 
 func _finish(r: Racer) -> void:
 	r.finished = true
@@ -192,7 +198,12 @@ func _finish(r: Racer) -> void:
 	if huds.has(r):
 		huds[r].popup("VICTOIRE !" if _finished == 1 else "ARRIVÉE !", Color("ffd23c"), 3.0, true)
 	if _finished == 1:
-		if not attract:
+		# le ralenti touche tous les écrans : jamais si un autre joueur est encore en course
+		var others := false
+		for o in racers:
+			if o != r and o.is_human and not o.finished:
+				others = true
+		if not attract and not others and (r.is_human or inputs.is_empty()):
 			_slow_real = 1.6
 		_sound("win")
 
@@ -220,18 +231,18 @@ func _collide() -> void:
 			if a.crashed or b.crashed or a.locked:
 				continue
 			var dx := b.pos - a.pos
-			if absf(dx.y) > 1.5:
+			if absf(dx.y) > 1.8:
 				continue
 			dx.y = 0.0
 			var dist := dx.length()
-			if dist > Racer.RADIUS * 2.0:
+			if dist > CONTACT:
 				continue
 			var n := dx / dist if dist > 0.01 else a.track.right(a.s)
 			var right := track.right(a.s)
 			var lat := signf(n.dot(right))
 			lat = lat if lat != 0.0 else 1.0
 			var rel := maxf(0.0, (a.vel - b.vel).dot(n))
-			var overlap := Racer.RADIUS * 2.0 - dist
+			var overlap := CONTACT - dist
 			var ma: float = a.stats.mass * (4.0 if a.shield_t > 0.0 else 1.0)
 			var mb: float = b.stats.mass * (4.0 if b.shield_t > 0.0 else 1.0)
 			var fa := mb / (ma + mb)
@@ -239,25 +250,21 @@ func _collide() -> void:
 			a.pos -= n * overlap * fa * 0.5
 			b.pos += n * overlap * fb * 0.5
 			if a.bump_cd <= 0.0 or b.bump_cd <= 0.0:
-				var push := 11.0 + rel * 1.1
-				a.vel -= right * lat * push * fa + n * rel * 0.3 * fa
-				b.vel += right * lat * push * fb + n * rel * 0.3 * fb
-				a.bump_cd = 0.45
-				b.bump_cd = 0.45
-				a.shake = maxf(a.shake, fa * 0.9)
-				b.shake = maxf(b.shake, fb * 0.9)
-				Fx.burst(self, (a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 8, 14, 0.9)
+				# le plus lourd et celui qui percute encaissent moins
+				var force := clampf(0.45 + rel / 12.0, 0.0, 1.0)
+				var push := 15.0 + rel * 1.8
+				a.shove(-right * lat * push * fa - n * rel * 0.3 * fa, minf(1.0, force * fa * 2.0))
+				b.shove(right * lat * push * fb + n * rel * 0.3 * fb, minf(1.0, force * fb * 2.0))
+				a.bump_cd = 0.6
+				b.bump_cd = 0.6
+				bumps += 1
+				Fx.burst(self, (a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 14, 16, 1.2)
 				for r in [a, b]:
 					_popup(r, "BOUSCULADE !", Color("ffd23c"), 0.8)
 				if a.is_human or b.is_human:
 					_sound("bump")
 
 # ------------------------------------------------------------ bonus
-
-func _add_box(s: float, d: float) -> void:
-	var n := Decor.item_box()
-	add_child(n)
-	boxes.append({s = s, d = d, node = n, cool = 0.0, base = track.point(s, d, 1.0)})
 
 func use_item(r: Racer) -> void:
 	var it := r.item
@@ -271,7 +278,7 @@ func use_item(r: Racer) -> void:
 			_sound_for(r, "boost")
 		"shield":
 			r.shield_t = 5.0
-			_popup(r, "TUQUE-BOUCLIER !", Color("9fe4ff"), 1.0)
+			_popup(r, "PROTÉGÉ !", Color("9fe4ff"), 1.0)
 			_sound_for(r, "shield")
 		"cone":
 			var n := Decor.cone()
@@ -287,36 +294,18 @@ func use_item(r: Racer) -> void:
 			balls.append({s = r.s + 2.0, d = r.d, v = r.speed() + 26.0, node = n, owner = r, age = 0.0, y = r.pos.y + 0.7})
 			_sound_for(r, "throw")
 
-func _give(r: Racer) -> void:
-	# les poursuivants reçoivent plus d'attaque, le meneur plus de défense
-	var w := [1.0, 0.25, 1.4, 1.2] if r.place == 1 else ([1.0 + 0.4 * r.place, 1.6, 0.6, 0.8])
-	var t := 0.0
-	for x in w:
-		t += x
-	var q := _rng.randf() * t
-	for i in 4:
-		q -= w[i]
-		if q <= 0.0:
-			r.item = ITEMS[i]
-			break
-	if r.item == "":
-		r.item = "choco"
-	_sound_for(r, "pickup")
-
 func _items(dt: float) -> void:
-	for b in boxes:
-		b.cool = maxf(0.0, b.cool - dt)
-		b.node.visible = b.cool <= 0.0
-		b.node.position = b.base + Vector3.UP * sin(clock * 3.0 + b.d) * 0.15
-		b.node.rotation.y += dt * 2.0
-		if b.cool > 0.0:
-			continue
+	for b in pickups.duplicate():
+		b.node.position = b.base + Vector3.UP * sin(clock * 3.0) * 0.12
+		b.node.rotation.y += dt * 2.2
 		for r in racers:
-			if not r.finished and absf(r.s - b.s) < 1.7 and absf(r.d - b.d) < 1.6 and r.pos.y < b.base.y + 1.6:
-				b.cool = 1.4
-				Fx.burst(self, b.base, 4, 10, 0.8)
-				if r.item == "":
-					_give(r)
+			if r.item == "" and not r.finished and absf(r.s - b.s) < 1.8 and absf(r.d - b.d) < 1.5 and absf(r.pos.y + 0.6 - b.base.y) < 1.6:
+				r.item = b.kind
+				_popup(r, NAMES[b.kind], Color("ffd23c"), 1.2)
+				_sound_for(r, "pickup")
+				Fx.burst(self, b.base, 6, 10, 0.8)
+				b.node.queue_free()
+				pickups.erase(b)
 				break
 	for m in snowmen:
 		if not m.up:
@@ -326,7 +315,13 @@ func _items(dt: float) -> void:
 				m.up = false
 				m.node.visible = false
 				Fx.burst(self, m.node.position + Vector3.UP, 24, 4, 1.3)
-				r.hit(0.55)
+				if r.stats.plow and r.shield_t <= 0.0:
+					r.vel *= 0.94
+					r.shake = 0.35
+					_popup(r, "BULLDOZER !", Color("ffb45c"), 0.9)
+					_sound_for(r, "bump")
+				else:
+					r.hit(0.55)
 				break
 	for c in cones.duplicate():
 		c.age += dt
@@ -380,9 +375,24 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_sound_for(r, "boost")
 			Fx.burst(self, r.pos, 10, 0, 1.0)
 		"ice":
-			_popup(r, "GLACE BLEUE !", Color("7fdcff"), 0.6)
+			_popup(r, "GLACE BLEUE !!", Color("7fdcff"), 1.0)
+			_sound_for(r, "ice")
+		"dive":
+			_popup(r, "MÉGA PLONGEON !", Color("ffffff"), 0.9)
+			_sound_for(r, "boost")
+		"line":
+			_popup(r, "BELLE LIGNE !", Color("8be36b"), 0.9)
 			_sound_for(r, "ice")
 		"jump": _sound_for(r, "jump")
+		"pipe":
+			_popup(r, "QUARTER-PIPE !", Color("8be36b"), 0.9)
+			_sound_for(r, "jump")
+		"trick":
+			_popup(r, "%s  +%d" % [SledModels.TRICKS[r.kind], int(x)], Color("ffd23c"), 1.3)
+			_sound_for(r, "boost")
+			Fx.burst(self, r.pos + Vector3.UP * 0.5, 16, 10, 1.1)
+		"trickstart": _sound_for(r, "jump")
+		"wipeout": _popup(r, "CHUTE !", Color("ff5a4a"), 1.2)
 		"land":
 			_sound_for(r, "land")
 			Fx.burst(self, r.pos, int(8 + 14 * x), 0, 0.9 + x * 0.5)
@@ -397,8 +407,9 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 			_popup(r, "BLOQUÉ !", Color("9fe4ff"), 0.8)
 			_sound_for(r, "shield")
 		"splat":
-			Fx.burst(self, r.pos + r.fwd() * 3.5, 16, 0, 1.2)
-			_sound_for(r, "hit")
+			Fx.burst(self, r.finale_pos + Vector3.UP * 0.15, int(6 + 14 * x), 0, 0.6 + 0.7 * x)
+			if x > 0.4:
+				_sound_for(r, "hit" if x > 0.9 else "land")
 
 func _popup(r: Racer, text: String, col: Color, t: float) -> void:
 	if huds.has(r):
@@ -432,27 +443,36 @@ func _cameras(dt: float) -> void:
 		var want := r.heading
 		if v > 5.0:
 			want = lerp_angle(r.heading, atan2(-r.vel.x, -r.vel.z), 0.45)
+		# arrivée : la caméra glisse vers le pilote et tourne doucement autour de lui
+		c.end = move_toward(c.get("end", 0.0), 1.0 if r.crashed else 0.0, dt / 1.8)
+		var fin := smoothstep(0.0, 1.0, c.end)
+		if r.crashed:
+			want += 0.45 * fin
 		c.yaw = lerp_angle(c.yaw, want, 1.0 if c.first else 1.0 - exp(-6.5 * dt))
 		var gy := r.pos.y
 		c.y = gy if c.first else lerpf(c.y, gy, 1.0 - exp(-(16.0 if r.grounded else 7.0) * dt))
 		c.first = false
 		var f := Vector3(-sin(c.yaw), 0, -cos(c.yaw))
 		var slope := track.height(minf(r.s + 6.0, track.length - 2.0), r.d) - track.height(r.s, r.d)
-		slope = clampf(slope / 6.0, -0.35, 0.1)
+		slope = clampf(slope / 6.0, -0.62, 0.15)
 		var focus := Vector3(r.pos.x, c.y, r.pos.z)
-		var p := focus - f * 5.3 + Vector3.UP * (2.45 - slope * 2.6)
 		if r.crashed:
-			p += Vector3.UP * 0.8 - f * 1.5
+			c.aim = c.get("aim", focus).lerp(r.finale_pos, 1.0 - exp(-4.0 * dt))
+			focus = c.aim
+		var up_w := Vector3.UP.lerp(r.surface_up(), 0.72).normalized() if r.grounded else Vector3.UP
+		c.up = c.up.lerp(up_w, 1.0 - exp(-7.0 * dt)).normalized()
+		var p: Vector3 = focus - f * (5.1 + v * 0.018) + c.up * (2.45 - slope * 2.6)
+		p += (Vector3.UP * 0.5 - f * 0.4) * fin
 		var cs := track.locate(p, r.s)
 		p.y = maxf(p.y, track.height(cs.x, clampf(cs.y, -track.half_width(cs.x), track.right_edge(cs.x))) + 1.2)
 		var cam: Camera3D = c.cam
-		var look := focus + f * 6.0 + Vector3.UP * (1.0 + slope * 5.0)
+		var look: Vector3 = focus + f * 6.0 + c.up * (1.0 + slope * 5.0)
 		cam.global_position = p
-		cam.look_at(look)
+		cam.look_at(look, c.up)
 		if r.shake > 0.0:
 			var q := r.shake * r.shake * 0.05
 			cam.rotate_object_local(Vector3.FORWARD, sin(clock * 47.0) * q)
 			cam.rotate_object_local(Vector3.RIGHT, cos(clock * 39.0) * q)
-		var fov := 64.0 + clampf(v / 34.0, 0.0, 1.0) * 10.0 + (9.0 if r.boost_t > 0.0 else 0.0)
+		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 else 0.0)
 		c.fov = lerpf(c.fov, fov, 1.0 - exp(-5.0 * dt))
 		cam.fov = c.fov

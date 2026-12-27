@@ -5,8 +5,14 @@ extends RefCounted
 
 const NAMES := ["LE TROIS-SKIS", "LA SOUCOUPE", "LA TRAÎNE SAUVAGE", "LE SKELETON"]
 const TAGLINES := ["Précision & drift", "Agile & toupies", "Lourd & bulldozer", "Vitesse pure"]
-## Barres affichées à l'écran de sélection : vitesse, maniabilité, poids, drift (sur 5).
-const BARS := [[3, 5, 3, 5], [3, 4, 1, 4], [4, 2, 5, 2], [5, 3, 3, 3]]
+const PLUS := ["Drift éclair, élan de virage doublé", "Démarre en flèche, saute haut", "Défonce tout, ignore la poudreuse", "Fusée sur glace et en plongeon"]
+const MINUS := ["Vitesse de pointe modeste", "Poids plume : se fait éjecter", "Lente à relancer, tourne peu", "Pénible dans la poudreuse"]
+## Barres de l'écran de sélection (sur 5) : vitesse, accélération, maniabilité, poids, drift.
+const BARS := [[2, 3, 5, 3, 5], [3, 5, 4, 1, 3], [3, 1, 1, 5, 1], [5, 2, 2, 2, 2]]
+
+## Figures aériennes (bouton Y). TURN = durée d'un tour complet ; 0 = pose à tenir.
+const TRICKS := ["SUPERMAN INDIAN AIR", "PÉRILLEUX ARQUÉ", "METHOD TWEAK", "KICKFLIP"]
+const TURN := [0.0, 0.72, 0.0, 0.52]
 
 const STEEL := Color("9aa4ad")
 const DARK := Color("2b2f36")
@@ -58,6 +64,16 @@ static func _torso(k: MeshKit, hip: Vector3, neck: Vector3, col: Color) -> void:
 	k.cyl(hip.lerp(neck, 0.55), neck, 0.30, 0.15, 8, col)
 	k.cyl(hip.lerp(neck, -0.04), hip.lerp(neck, 0.08), 0.255, 0.255, 8, col.darkened(0.3))
 	k.ball(neck, Vector3(0.21, 0.10, 0.21), col.darkened(0.15), 4, 8)
+
+## Détails portés par le torse : foulard de la Traîne, bande du Skeleton.
+static func extras(kind: int, b: MeshKit, neck: Vector3) -> void:
+	if kind == 2:
+		var y := YELLOW
+		b.cyl(neck + Vector3(0, -0.01, 0), neck + Vector3(0, 0.11, 0), 0.23, 0.21, 8, y)
+		b.ribbon([Vector2(0.92, 0.50), Vector2(0.95, 0.75), Vector2(0.88, 1.0)], 0.10, 0.13, 0.04, y)
+		b.ribbon([Vector2(0.90, 0.50), Vector2(0.84, 0.72), Vector2(0.86, 0.92)], -0.05, 0.13, 0.04, y.darkened(0.12))
+	elif kind == 3:
+		b.box(Vector3(0, 0.50, 0.02), Vector3(0.13, 0.08, 0.5), Color.WHITE, Vector2(0.7, 0.9))
 
 static func _trois_skis(s: MeshKit, b: MeshKit, col: Color) -> Vector3:
 	for x in [-0.36, 0.36]:
@@ -122,10 +138,7 @@ static func _traine(s: MeshKit, b: MeshKit, col: Color) -> Vector3:
 		_limb(b, Vector3(x * 0.24, 0.77, 0.32), Vector3(x * 0.40, 0.55, 0.12), Vector3(x * 0.28, 0.56, -0.38), 0.09, col, Color("7a5230"), 0.11)
 		_limb(b, Vector3(x * 0.14, 0.28, 0.28), Vector3(x * 0.23, 0.50, -0.14), Vector3(x * 0.22, 0.26, -0.56), 0.115, Color("6a5038"), DARK, 0.09)
 		_boot(b, Vector3(x * 0.22, 0.29, -0.64), 1.1)
-	var y := YELLOW
-	b.cyl(neck + Vector3(0, -0.01, 0), neck + Vector3(0, 0.11, 0), 0.23, 0.21, 8, y)
-	b.ribbon([Vector2(0.92, 0.50), Vector2(0.95, 0.75), Vector2(0.88, 1.0)], 0.10, 0.13, 0.04, y)
-	b.ribbon([Vector2(0.90, 0.50), Vector2(0.84, 0.72), Vector2(0.86, 0.92)], -0.05, 0.13, 0.04, y.darkened(0.12))
+	extras(2, b, neck)
 	return neck + Vector3(0, 0.29, -0.03)
 
 static func _skeleton(s: MeshKit, b: MeshKit, col: Color) -> Vector3:
@@ -137,7 +150,7 @@ static func _skeleton(s: MeshKit, b: MeshKit, col: Color) -> Vector3:
 	var hip := Vector3(0, 0.27, 0.32)
 	var neck := Vector3(0, 0.36, -0.36)
 	_torso(b, hip, neck, col)
-	b.box(Vector3(0, 0.50, 0.02), Vector3(0.13, 0.08, 0.5), Color.WHITE, Vector2(0.7, 0.9))
+	extras(3, b, neck)
 	for x in [-1.0, 1.0]:
 		_limb(b, Vector3(x * 0.24, 0.36, -0.28), Vector3(x * 0.52, 0.32, -0.34), Vector3(x * 0.40, 0.17, -0.66), 0.085, col, DARK, 0.10)
 		_limb(b, Vector3(x * 0.13, 0.26, 0.38), Vector3(x * 0.19, 0.22, 0.85), Vector3(x * 0.21, 0.36, 1.25), 0.11, col.darkened(0.35), DARK, 0.09)

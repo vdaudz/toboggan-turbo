@@ -6,17 +6,40 @@ var r: Racer
 var race: Race
 var lane := 0.0
 var shortcut := false
+var passive := false
+var hunter := false    # tente d'attraper les bonus cachés
 var _rng := RandomNumberGenerator.new()
 var _use_t := 0.0
 var _jumped := -1.0
+var showoff := 0.2     # chances de tenter un quarter-pipe à chaque virage
+var trickster := 0.45   # chances de tenter une figure à chaque grand saut
+var _tr := 0           # figure : 0 = au sol, 1 = on tente, 2 = non, 3 = trop gourmand (chute)
+var _lip := 0          # quarter-pipe : 0 = virage pas encore décidé, 1 = on tente, 2 = non
 
-func _init(racer: Racer, rc: Race, sd: int) -> void:
+var aggro := 0.0       # part du temps passée à chercher le contact
+var _hunt_t := 0.0     # fin de l'attaque en cours (> 0) ou pause (< 0)
+const LEVELS := ["FACILE", "MOYEN", "DIFFICILE"]
+## [vitesse min, max, agressivité, figures, quarter-pipes, bonus cachés, rattrapage, rythme]
+const TUNING := [
+	[0.90, 0.95, 0.35, 0.25, 0.08, 0.10, 0.06, 0.86],
+	[0.93, 0.97, 0.65, 0.35, 0.14, 0.22, 0.10, 0.93],
+	[0.955, 0.995, 0.85, 0.45, 0.20, 0.35, 0.12, 1.0],
+]
+
+func _init(racer: Racer, rc: Race, sd: int, level := 2) -> void:
 	r = racer
 	race = rc
 	_rng.seed = sd
 	lane = _rng.randf_range(-2.0, 2.0)
 	shortcut = _rng.randf() < 0.4
-	r.skill = _rng.randf_range(0.955, 0.995)
+	var q: Array = TUNING[level]
+	hunter = _rng.randf() < q[5]
+	r.skill = _rng.randf_range(q[0], q[1])
+	r.catch_up = q[6]
+	r.pace = q[7]
+	aggro = q[2]
+	trickster = q[3]
+	showoff = q[4]
 
 func think(dt: float) -> void:
 	var t := r.track
@@ -25,37 +48,69 @@ func think(dt: float) -> void:
 	var ts := r.s + look
 	var w := t.half_width(ts)
 	var k := t.curv_at(r.s + 14.0)
-	var target := clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
-	var near_box := false
-	if r.item == "":
-		for b in race.boxes:
-			if b.cool <= 0.0 and b.s > r.s + 6.0 and b.s < r.s + 45.0 and absf(b.d - r.d) < 4.0 and b.d < w:
-				target = b.d
-				near_box = true
+	var target := lane
+	if absf(t.bank_at(ts)) > 0.25:
+		target = t.balance_d(ts, v) + lane * 0.4
+	elif absf(k) > 0.004:
+		target = clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
+	# la glace est rare : l'IA la vise si elle n'est pas trop loin latéralement
+	for q in Track.ICE:
+		if r.s < q[1] and q[0] - r.s < 60.0 and absf(q[2] - r.d) < 5.5 and q[2] < w and absf(lane) > 0.7:
+			target = q[2]
+	var hunting := false
+	var cut_now := t.on_shortcut(r.s, r.d)
+	if r.item == "" and hunter:
+		for b in race.pickups:
+			if b.s > r.s + 4.0 and b.s < r.s + 85.0 and (b.d < w or cut_now):
+				target = b.d + (clampf((b.d - r.d) * 1.5, -2.0, 2.0) if cut_now else 0.0)
+				hunting = true
+				if b.up > 2.5:
+					r.press_jump()
 				break
+	# bousculade : venir coller un rival à sa hauteur, par vagues
+	_hunt_t -= dt * signf(_hunt_t)
+	if absf(_hunt_t) <= dt:
+		_hunt_t = _rng.randf_range(0.8, 1.8) if _rng.randf() < aggro else -_rng.randf_range(0.6, 1.4)
+	if _hunt_t > 0.0 and not hunting and r.stun_t <= 0.0 and r.bump_t <= 0.0:
+		var best := 9.0
+		for o in race.racers:
+			var gap := absf(o.s - r.s)
+			if o != r and not o.finished and absf(o.d - r.d) < 6.0 and gap + (0.0 if o.is_human else 2.0) < best:
+				best = gap + (0.0 if o.is_human else 2.0)
+				target = o.d
 	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
 	if cut:
-		target = w + 2.7 if r.s > Track.RAMP_A - 34.0 else w - 2.0
+		target = (target if hunting and cut_now else w + 2.7) if r.s > Track.RAMP_A - 34.0 else w - 2.0
 		if r.s > Track.RAMP_A + 24.0 and not t.on_shortcut(r.s, r.d):
 			cut = false
 			shortcut = false
 	if not cut:
-		target = clampf(target, -w + 2.8, w - 2.8)
+		if not hunting:
+			target = clampf(target, -w + 2.2, w - 2.2)
 		for o in race.hazards():
 			var ds: float = o.x - r.s
 			if ds > 0.0 and ds < 26.0 and absf(o.y - target) < 1.9:
 				target = o.y + (2.4 if target >= o.y else -2.4)
 				if absf(target) > w - 1.8:
 					target = o.y - signf(target - o.y) * 2.4
-	var p := t.center(ts) + t.right(ts) * target
-	var dir := p - r.pos
-	var want := atan2(-dir.x, -dir.z)
-	var err := wrapf(want - r.heading, -PI, PI)
-	# compense l'assistance de courbe déjà appliquée par la physique
+	# angle voulu par rapport à l'axe de la piste ; la paroi se charge de la courbe
+	var want := t.yaw_at(r.s) - clampf(atan2((target - r.d) * 1.3, look), -0.6, 0.6)
+	var err := wrapf(want - atan2(-r.vel.x, -r.vel.z), -PI, PI)
 	r.in_steer = clampf(-(err * 2.8), -1, 1)
 	r.in_drift_axis = 0.0
+	# de temps en temps, on va chercher la lèvre de la paroi pour s'envoler
+	if absf(t.bank_at(r.s)) < 0.5:
+		_lip = 0
+	elif _lip == 0:
+		_lip = 1 if _rng.randf() < showoff and not hunting and not cut else 2
+	if _lip == 1:
+		r.press_jump()   # sans A, la paroi ne donne qu'un petit saut
+		if r._pipe != 0.0:
+			_lip = 2
+		elif r.grounded and r.stun_t <= 0.0:
+			r.in_steer = signf(t.bank_at(r.s))
 	var kk := t.curv_at(r.s + 8.0)
-	if absf(kk) > 0.012 and not cut and not near_box and v > 20.0:
+	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4 - (r.stats.drift - 0.7) * 2.0):
 		if r.drift_dir != 0 or (_rng.randf() < dt * 3.0 and absf(r.d) < w - 2.5):
 			var dd := -signf(kk)
 			if signf(r.in_steer) == dd or absf(r.in_steer) < 0.75:
@@ -65,6 +120,26 @@ func think(dt: float) -> void:
 			_jumped = q[0]
 			if _rng.randf() < 0.5:
 				r.press_jump()
+	# figures : relâcher juste à temps, sauf quand l'IA est trop gourmande
+	r.in_trick = false
+	if r.grounded:
+		_tr = 0
+	elif _tr == 0:
+		_tr = (3 if _rng.randf() < 0.05 else 1) if _rng.randf() < trickster else 2
+	if _tr == 3:
+		r.in_trick = true
+	elif _tr == 1:
+		var turn: float = SledModels.TURN[r.kind]
+		var left := r.air_left()
+		if not r.tricking:
+			r.in_trick = r.can_trick()
+		elif turn == 0.0:
+			r.in_trick = left > 0.34
+		else:
+			r.in_trick = left > (ceilf(r.trick_rot + 0.01) - r.trick_rot + 1.0) * turn + 0.08
+	if passive:
+		r.in_steer = 0.0
+		r.in_drift_axis = 0.0
 	if r.item != "":
 		_use_t += dt
 		if _use_t > 0.7 and _should_use():

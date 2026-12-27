@@ -67,6 +67,7 @@ func _draw() -> void:
 	var u := minf(size.y / 540.0, size.x / 720.0)
 	var W := size.x
 	var H := size.y
+	_wind(u)
 	# étiquette joueur
 	rbox(self, Rect2(-20 * u, 22 * u, 104 * u, 38 * u), r.color, 5 * u, 0.25)
 	text(self, F, Vector2(38 * u, 51 * u), "J%d" % (r.index + 1) if r.is_human else "CPU", 28 * u, Color.WHITE, 1)
@@ -96,7 +97,7 @@ func _draw() -> void:
 	var cols := [Color("5cc8f0"), Color("6fd08c"), Color("ffd23c"), Color("ff9a3c"), Color("ff5a4a")]
 	for i in 5:
 		draw_arc(c, 52 * u, lerpf(a0, a1, i / 5.0) + 0.02, lerpf(a0, a1, (i + 1) / 5.0) - 0.02, 10, cols[i], 13 * u, true)
-	var vv := clampf(r.speed() / 48.0, 0, 1) if not r.locked else 0.0
+	var vv := clampf(r.speed() / 66.0, 0, 1) if not r.locked else 0.0
 	var na := lerpf(a0, a1, vv)
 	var nd := Vector2(cos(na), sin(na))
 	draw_line(c, c + nd * 46 * u, NAVY, 9 * u, true)
@@ -122,10 +123,21 @@ func _draw() -> void:
 	rbox(self, pr, Color(NAVY, 0.94), 8 * u, 0.12)
 	var pc: Color = [Color("ffd23c"), Color("dfe8f0"), Color("ffab6b"), Color("c7c9f5")][r.place - 1]
 	text(self, F, Vector2(pr.get_center().x - 2 * u, H - 34 * u), Race.ORD[r.place - 1], 52 * u, pc, 1)
+	# points de style, et aide aux figures pendant les sauts
+	if r.style > 0:
+		var sr := Rect2(W - 122 * u, H - 122 * u, 104 * u, 28 * u)
+		rbox(self, sr, GOLD, 7 * u, 0.12)
+		text(self, FB, Vector2(sr.get_center().x, sr.position.y + 21 * u), "STYLE %d" % r.style, 19 * u, NAVY, 1)
+	if r.is_human and race.inputs.has(r) and not r.grounded:
+		var key: String = race.inputs[r].trick_key()
+		if r.tricking and r._trick_hold and r.air_left() < 0.3 + SledModels.TURN[r.kind]:
+			text(self, F, Vector2(W * 0.5, H * 0.74), "RELÂCHE !", 34 * u, Color("ff5a4a"), 1, 9 * u)
+		elif r.can_trick():
+			text(self, F, Vector2(W * 0.5, H * 0.74), "%s : FIGURE" % key, 26 * u, Color.WHITE, 1, 8 * u)
 	# bonus en main
 	var ib := Rect2(W - 84 * u, 20 * u, 64 * u, 64 * u)
-	rbox(self, ib, Color(NAVY, 0.85), 12 * u, 0.0, 3 * u, Color.WHITE if r.item != "" else Color(1, 1, 1, 0.45))
 	if r.item != "":
+		rbox(self, ib, Color(NAVY, 0.85), 12 * u, 0.0, 3 * u, Color.WHITE)
 		icon(self, r.item, ib.get_center(), 24 * u * (1.0 + 0.06 * sin(_t * 8.0)))
 	# annonces
 	for p in _pops:
@@ -140,6 +152,20 @@ func _draw() -> void:
 		var o := Vector2(W * 0.5 - w * 0.5, py)
 		draw_string_outline(F, o, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), int(sz * 0.26), Color(NAVY, al))
 		draw_string(F, o, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), col)
+
+## Filets de neige soufflée quand la vitesse devient folle.
+func _wind(u: float) -> void:
+	var k := clampf((r.speed() - 38.0) / 18.0, 0.0, 1.0)
+	if k <= 0.0 or r.crashed:
+		return
+	var c := size * Vector2(0.5, 0.42)
+	for i in 34:
+		var h := fmod(sin(i * 91.7) * 4373.0, 1.0)
+		var a := TAU * (i + absf(h)) / 34.0
+		var ph := fmod(_t * (2.2 + absf(h)) + i * 0.37, 1.0)
+		var dir := Vector2(cos(a) * size.x, sin(a) * size.y) * 0.5
+		var r0 := 0.62 + ph * 0.6
+		draw_line(c + dir * r0, c + dir * (r0 + 0.16 * k), Color(1, 1, 1, 0.5 * k * sin(ph * PI)), 3.0 * u, true)
 
 func _flag(p: Vector2, u: float) -> void:
 	draw_line(p, p + Vector2(-5, 36) * u, Color.WHITE, 3 * u, true)

@@ -12,9 +12,12 @@ var race: Race
 var devices := {}          # dev -> PlayerInput
 var slots := []            # joueurs inscrits : {input, kind, ready}
 var totals := [0, 0, 0, 0]
+var style_totals := [0, 0, 0, 0]
 var round_no := 0
 var cpu_kinds := [0, 1, 2, 3]
+var level := 1            # difficulté des CPU : 0 facile, 1 moyen, 2 difficile
 var last_results: Array = []
+var style_results: Array = []
 var grid: Control
 var overlay: Overlay
 var _auto := 0
@@ -72,6 +75,7 @@ func _ready() -> void:
 			for i in 4:
 				race.racers[i].place = i + 1
 				race.racers[i].finish_time = 20.4 + i * 0.61
+				race.racers[i].style = [180, 540, 0, 320][i]
 			_on_over(race.racers.duplicate())
 	else:
 		_goto_title()
@@ -104,7 +108,12 @@ func _process(dt: float) -> void:
 		SELECT: _select()
 		RACE: _race()
 		RESULTS: _on_results()
+	# captures : on ne dessine que les images proches d'une capture (exige --fixed-fps ; à retirer si on ajoute des GPUParticles)
+	if not _shots.is_empty():
+		RenderingServer.render_loop_enabled = _shots[0] - _clock < 0.4
 	if not _shots.is_empty() and _clock >= _shots[0]:
+		if race:
+			print("RENDU s=%.0f triangles=%d appels=%d" % [race.racers[0].s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var t: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/shot_%05.1f.png" % [_shot_dir, t])
@@ -122,7 +131,7 @@ func _any(a: String) -> PlayerInput:
 func _goto_title() -> void:
 	state = TITLE
 	slots.clear()
-	totals = [0, 0, 0, 0]
+	totals = [0, 0, 0, 0]; style_totals = [0, 0, 0, 0]
 	round_no = 0
 	_demo_race()
 	Sfx.quiet()
@@ -164,6 +173,9 @@ func _select() -> void:
 				Sfx.play("pickup")
 			continue
 		var sl: Dictionary = slots[i]
+		if slots.size() < 4 and (p.just("up") or p.just("down")):
+			level = clampi(level + (1 if p.just("up") else -1), 0, 2)
+			Sfx.play("ui")
 		if not sl.ready:
 			if p.just("left") or p.just("right"):
 				sl.kind = posmod(sl.kind + (1 if p.just("right") else -1), 4)
@@ -184,7 +196,7 @@ func _select() -> void:
 		if not sl.ready:
 			return
 	if not slots.is_empty():
-		totals = [0, 0, 0, 0]
+		totals = [0, 0, 0, 0]; style_totals = [0, 0, 0, 0]
 		round_no = 0
 		cpu_kinds.shuffle()
 		start_race()
@@ -199,6 +211,9 @@ func start_race() -> void:
 			e.append({kind = slots[i].kind, input = slots[i].input})
 		else:
 			e.append({kind = cpu_kinds[i], input = null})
+	for a in OS.get_cmdline_user_args():   # test visuel : --kind=N, traîneau du pilote suivi
+		if a.begins_with("--kind="):
+			e[0].kind = int(a.get_slice("=", 1))
 	_new_race(e, false)
 	race.over.connect(_on_over)
 	var v := []
@@ -208,6 +223,10 @@ func start_race() -> void:
 	if n == 3:
 		v.append(race.racers[3])
 	_views(v, true)
+	if "--pipe" in OS.get_cmdline_user_args():   # test visuel des quarter-pipes
+		race.drivers[race.racers[0]].showoff = 1.0
+	if "--trick" in OS.get_cmdline_user_args():   # test visuel des figures
+		race.drivers[race.racers[0]].trickster = 1.0
 	if "--cut" in OS.get_cmdline_user_args():   # test visuel du raccourci
 		for r in race.drivers:
 			race.drivers[r].shortcut = true
@@ -219,7 +238,7 @@ func _new_race(entries: Array, demo: bool) -> void:
 	race.silent = demo
 	race.attract = demo
 	world.add_child(race)
-	race.setup(track, entries, randi() if _shots.is_empty() else 5)
+	race.setup(track, entries, randi() if _shots.is_empty() else 5, 2 if demo or _auto > 0 else level)
 
 func _clear_race() -> void:
 	for c in grid.get_children():
@@ -287,8 +306,13 @@ func _on_over(res: Array) -> void:
 	last_results = []
 	for r in res:
 		totals[r.index] += POINTS[r.place - 1]
+		style_totals[r.index] += r.style
 		last_results.append({name = "J%d" % (r.index + 1) if r.is_human else "CPU %d" % (r.index + 1), color = r.color, kind = r.kind,
-			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index]})
+			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index], style = r.style, style_total = style_totals[r.index], prize = false})
+	# classement de style, distinct de la course : le premier reçoit le Prix du style
+	style_results = last_results.duplicate()
+	style_results.sort_custom(func(a, b): return a.style > b.style or (a.style == b.style and a.place < b.place))
+	style_results[0].prize = style_results[0].style > 0
 	Sfx.quiet()
 	overlay.t0 = 0.0
 	state = RESULTS
@@ -315,7 +339,17 @@ func _simulate(n: int) -> void:
 	Sfx.music(false)
 	var sums := [0.0, 0.0, 0.0, 0.0]
 	var wins := [0, 0, 0, 0]
-	for q in n:
+	var prof := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+	var s0 := 0
+	var lv := -1          # --level=N : un pilote type « bon joueur » contre 3 CPU de ce niveau
+	var ref := [0, 0.0]   # victoires et avance moyenne de ce pilote
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed0="):
+			s0 = int(a.get_slice("=", 1))
+		elif a.begins_with("--level="):
+			lv = int(a.get_slice("=", 1))
+	for q0 in n:
+		var q := q0 + s0
 		race = Race.new()
 		race.silent = true
 		race.set_process(false)
@@ -326,30 +360,61 @@ func _simulate(n: int) -> void:
 		var e := []
 		for i in 4:
 			e.append({kind = kinds[i], input = null})
-		race.setup(track, e, q * 31 + 3)
+		race.setup(track, e, q * 31 + 3, maxi(lv, 0) if lv >= 0 else 2)
+		if lv >= 0:
+			var hero := race.racers[q % 4]
+			race.drivers[hero] = AiDriver.new(hero, race, q * 17 + 5, 2)
+			race.drivers[hero].aggro = 0.0
+			hero.is_human = true
 		var log := {}
 		for r in race.racers:
 			log[r] = {}
 			r.event.connect(func(k, rr, _x): log[rr][k] = log[rr].get(k, 0) + 1)
 			if "--cut" in OS.get_cmdline_user_args():
 				race.drivers[r].shortcut = true
+		if "--passive" in OS.get_cmdline_user_args():
+			race.drivers[race.racers[0]].passive = true
+		var m := {}
+		for r in race.racers:
+			m[r] = [0.0, 0.0, 0.0, 0.0]
 		var guard := 0
 		while race.state != "over" and guard < 60 * 60:
 			race.step(1.0 / 60.0)
 			guard += 1
 			for r in race.racers:
-				if r.s > 440.0 and track.on_shortcut(r.s, r.d):
+				m[r][0] = maxf(m[r][0], r.speed() * 3.6)
+				if m[r][1] == 0.0 and r.s > 50.0:
+					m[r][1] = race.time
+				if absf(track.bank_at(r.s)) > 0.6 and not r.finished:
+					m[r][2] += 1.0 / 60.0
+				elif track.grade_at(r.s) > 0.4 and not r.finished:
+					m[r][3] += 1.0 / 60.0
+				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
-				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 300 and r.s < 480:
-					print("s %.0f d %.1f w %.1f edge %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 1800:
+					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
 		var line := "course %d : " % q
 		for r in race.racers:
+			for i in 4:
+				prof[r.kind][i] += m[r][i] / n
 			sums[r.kind] += r.finish_time if r.finished else 40.0
 			if r.place == 1:
 				wins[r.kind] += 1
 			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
-		print(line)
+		if lv >= 0:
+			var hero := race.racers[q % 4]
+			var best := 99.0
+			for r in race.racers:
+				if r != hero and r.finished:
+					best = minf(best, r.finish_time)
+			ref[0] += 1 if hero.place == 1 else 0
+			ref[1] += (best - hero.finish_time) / n
+			if q == s0 + n - 1:
+				print("JOUEUR TYPE contre %s : %d/%d victoires, avance %.2f s" % [AiDriver.LEVELS[lv], ref[0], n, ref[1]])
+		print(line, "bousculades %d" % race.bumps)
 		race.free()
 		race = null
+	for i in 4:
+		print("%-18s pointe %3.0f km/h | départ 0-50 m %.2f s | virages %.2f s | plongeons %.2f s" % [SledModels.NAMES[i], prof[i][0], prof[i][1], prof[i][2], prof[i][3]])
 	print("moyennes : ", sums.map(func(x): return snappedf(x / n, 0.01)), "  victoires : ", wins)
 	get_tree().quit()

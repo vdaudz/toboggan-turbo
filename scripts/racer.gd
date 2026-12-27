@@ -6,16 +6,33 @@ extends Node3D
 signal event(kind: String, racer: Racer, strength: float)
 
 const COLORS := [Color("e5322d"), Color("35b04a"), Color("2f7fe0"), Color("ff9a1f")]
-const GRAVITY := 25.0
+const GRAVITY := 28.0
+## Sauts : gravité en vol, faible pour que ça flotte. Rien ne pousse le traîneau vers
+## le haut : il quitte la neige quand le relief se dérobe plus vite qu'il ne tombe.
+const AIR_G := 18.0
+const LIFT := 0.0046          # vitesse d'envol sur une crête = LIFT x v² (la vitesse décide)
+const AIR_MAX := 1.5         # durée maximale visée d'un vol, en s
+const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre, m/s
+const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
+const PIPE_MAX := 18.0        # vitesse verticale maximale d'un quarter-pipe, m/s
 const RADIUS := 0.95
+const HOP_T := 0.45           # sans le bouton A et hors tremplin : petit saut, durée en s
+const HOP_UP := 4.0           # et élan vertical par rapport à la pente, m/s
+const TURN_ASSIST := 1.3      # maniabilité : braquage dans le sens du virage
+const DRIFT_KEEP := 0.5       # part du glissement qui redevient de l'élan en drift
 
-## vmax m/s, accélération, virage rad/s, adhérence, gain de drift, masse,
-## vitesse dans la poudreuse, bonus de glace m/s
+## Chaque traîneau domine nettement dans un domaine et souffre dans un autre.
+## vmax m/s, acc accélération, turn virage rad/s, grip adhérence, drift vitesse de
+## charge, mass poids (bousculades), powder vitesse gardée dans la poudreuse,
+## ice bonus m/s sur glace bleue, dive gain dans les plongeons, jump hauteur de saut,
+## rec durée des étourdissements, line élan de « belle ligne », plow défonce les obstacles
+## top : vitesse maximale m/s, élans compris
+## scrub : vitesse perdue dans les virages relevés (négatif = il y gagne)
 const STATS := [
-	{vmax = 33.0, acc = 13.0, turn = 1.62, grip = 7.5, drift = 1.30, mass = 1.0, powder = 0.78, ice = 4.0},
-	{vmax = 32.6, acc = 18.0, turn = 1.52, grip = 5.0, drift = 1.05, mass = 0.65, powder = 0.80, ice = 4.5},
-	{vmax = 33.9, acc = 10.0, turn = 1.22, grip = 6.0, drift = 0.90, mass = 1.8, powder = 0.93, ice = 3.5},
-	{vmax = 34.4, acc = 11.5, turn = 1.32, grip = 6.2, drift = 0.95, mass = 0.95, powder = 0.70, ice = 5.5},
+	{vmax = 36.4, acc = 14.0, turn = 1.95, grip = 9.0, drift = 1.60, mass = 1.0, powder = 0.74, ice = 8.0, dive = 0.65, jump = 1.0, rec = 1.0, line = 1.7, scrub = -16.0, top = 65.0, plow = false},
+	{vmax = 36.4, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
+	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.09, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
+	{vmax = 35.9, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
 ]
 
 var track: Track
@@ -55,11 +72,17 @@ var place := 1
 var finished := false
 var finish_time := 0.0
 var skill := 1.0
+var pace := 1.0          # rythme général selon la difficulté des CPU
 var locked := true
 var bump_cd := 0.0
 var crashed := false
 var steer_smooth := 0.0
 var shake := 0.0
+var line_t := 0.0      # temps passé sur la bonne ligne dans le virage
+var turn_t := 0.0
+var diving := false
+var _air_cd := 0.0
+var _stick_t := 0.0   # après une réception, le traîneau reste collé à la neige
 
 var model: Node3D
 var tag: Label3D
@@ -71,6 +94,28 @@ var _spin := 0.0
 var _slip := 0.0
 var _squash := 0.0
 var _jump_buf := 0.0
+var _air_g := AIR_G
+var _air_t := 1.0      # durée prévue du vol
+# --- figures aériennes
+var in_trick := false     # bouton Y tenu
+var tricking := false
+var style := 0            # points de style de la descente
+var trick_w := 0.0        # 0 = assis, 1 = pose complète
+var trick_rot := 0.0      # tours effectués (périlleux, kickflip)
+var _trick_t := 0.0       # temps de pose
+var _trick_hold := false
+var _trick_end := 0.0     # nombre de tours à terminer après avoir relâché
+var _trick_pts := 0       # points en attente de la réception
+var _fall_t := 0.0
+var _tilt: Node3D
+var _pose_t := 0.0
+var _rig: RiderRig
+var _hug_dir := 0
+var _hug_t := 0.0
+var bump_t := 0.0         # déséquilibré après une bousculade
+var _bump_yaw := 0.0      # sens dans lequel le traîneau part en travers
+var catch_up := 0.12      # coup de main aux retardataires
+var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
 
@@ -82,7 +127,13 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	stats = STATS[k]
 	color = COLORS[idx]
 	model = SledModels.make(k, color)
-	add_child(model)
+	_tilt = Node3D.new()
+	add_child(_tilt)
+	_tilt.add_child(model)
+	_rig = RiderRig.new()
+	_rig.visible = false
+	model.add_child(_rig)
+	_rig.setup(k, color)
 	tag = Label3D.new()
 	tag.text = name_tag
 	tag.font = load("res://assets/fonts/Barlow-BlackItalic.ttf")
@@ -92,6 +143,7 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	tag.outline_modulate = Color("1d2a3d")
 	tag.pixel_size = 0.0055
 	tag.layers = 1 << (idx + 1)   # masquée dans la vue de son propre pilote
+	tag.visibility_range_begin = 9.0   # pas d'étiquette géante au contact
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position.y = 2.35
 	add_child(tag)
@@ -125,6 +177,15 @@ func place_at(s0: float, d0: float) -> void:
 	heading = track.yaw_at(s)
 	_basis = _surface_basis()
 	_apply_visual(1.0)
+	grounded = true
+	air_time = 0.0
+	_air_cd = 0.0
+	bump_t = 0.0
+	_hug_t = 0.0
+	_trick_stop()
+	_trick_pts = 0
+	_stick_t = 0.05   # posé sur la neige : pas de chute au premier instant
+	_pipe = 0.0
 
 func speed() -> float:
 	return Vector2(vel.x, vel.z).length()
@@ -133,12 +194,21 @@ func fwd() -> Vector3:
 	return Vector3(-sin(heading), 0, -cos(heading))
 
 func press_jump() -> void:
-	_jump_buf = 0.13
+	_jump_buf = 0.4
+	if grounded:
+		_squash = maxf(_squash, 0.16)   # le pilote se ramasse avant la lèvre
 
 func add_boost(t: float, power: float) -> void:
 	boost_t = maxf(boost_t, t)
 	boost_power = maxf(boost_power, power)
 	vel += fwd() * power * 0.35
+
+## Bousculé par un autre traîneau : projeté de côté, en travers, moins dirigeable.
+func shove(push: Vector3, force: float) -> void:
+	vel += push
+	bump_t = maxf(bump_t, 0.35 + 0.55 * force)
+	_bump_yaw = -signf(push.dot(track.right(s))) * (0.35 + 0.45 * force)
+	shake = maxf(shake, 0.3 + 0.7 * force)
 
 func hit(sev: float) -> bool:
 	## Percuté par un objet ou un obstacle. Retourne false si le bouclier absorbe.
@@ -148,7 +218,9 @@ func hit(sev: float) -> bool:
 		return false
 	if stun_t > 0.0:
 		return false
-	stun_t = 0.95 * sev
+	stun_t = 0.95 * sev * stats.rec
+	_trick_stop()
+	_trick_pts = 0
 	vel *= lerpf(0.75, 0.45, sev)
 	boost_t = 0.0
 	drift_dir = 0
@@ -159,7 +231,7 @@ func hit(sev: float) -> bool:
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
-	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_cd", "_wall_cd", "_jump_buf"]:
+	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf"]:
 		set(q, maxf(0.0, get(q) - dt))
 	shake = maxf(0.0, shake - dt * 2.5)
 	if boost_t <= 0.0:
@@ -169,6 +241,8 @@ func tick(dt: float, lead_s: float) -> void:
 	var steer := clampf(in_steer, -1, 1)
 	if stun_t > 0.0:
 		steer *= 0.25
+	elif bump_t > 0.0:
+		steer *= 0.45
 	steer_smooth = move_toward(steer_smooth, steer, dt * 12.0)
 	var v := speed()
 
@@ -196,14 +270,23 @@ func tick(dt: float, lead_s: float) -> void:
 		rate = -drift_dir * stats.turn * (0.62 + 0.50 * steer_smooth * drift_dir)
 	else:
 		rate = -steer_smooth * stats.turn
-	rate *= clampf(v / 14.0, 0.0, 1.0) * (1.0 if grounded else 0.4)
-	rate += k * v * (0.55 if drift_dir == 0 else 0.35)
+	if rate * k > 0.0 and drift_dir == 0:   # on tourne avec la piste : le traîneau répond mieux
+		rate *= lerpf(1.0, TURN_ASSIST, minf(1.0, absf(k) / 0.012))
+	rate *= clampf(v / 14.0, 0.0, 1.0) * (1.0 if grounded else (0.4 if _pipe == 0.0 else 0.0))
 	var off := wrapf(heading - track.yaw_at(s), -PI, PI)
 	if absf(steer) < 0.1 and drift_dir == 0:
 		rate -= off * 1.6
 	heading += rate * dt
+	_carve(k, v, steer, dt)
 	off = wrapf(heading - track.yaw_at(s), -PI, PI)
 	heading -= off - clampf(off, -1.0, 1.0)
+	if drift_dir != 0:
+		_hug_dir = drift_dir
+		_hug_t = 0.5
+	if grounded and _hug_t > 0.0 and (drift_dir != 0 or steer * _hug_dir < 0.6):   # y compris juste après le relâchement
+		_hug_edge()
+	elif _pipe == 0.0 and drift_dir == 0 and stun_t <= 0.0:
+		_save_edge(dt)
 
 	# --- vitesse
 	var f := fwd()
@@ -215,40 +298,57 @@ func tick(dt: float, lead_s: float) -> void:
 		var ice := track.ice(s, d)
 		if ice > 0.5 and not on_ice:
 			event.emit("ice", self, 1.0)
-			vf += 2.0
+			vf += 3.0 + stats.ice * 0.3   # coup de fouet immédiat
+			shake = maxf(shake, 0.2)
 		on_ice = ice > 0.5
 		if on_ice:
-			ice_t = 0.45
+			ice_t = 1.0
 		var pw := track.powder(s, d)
 		in_powder = pw > 0.5
 		var vt: float = stats.vmax * skill * lerpf(1.0, stats.powder, pw if boost_t <= 0.0 else pw * 0.4)
-		vt *= 1.0 + clampf((lead_s - s) / 90.0, 0.0, 1.0) * 0.05
+		# montagnes russes : la pente donne la vitesse, l'élan se conserve ensuite
+		var gr := track.grade_at(s)
+		vt -= stats.scrub * absf(track.bank_at(s))
+		# (le plat ne pénalise pas : seules les montées ralentissent)
+		vt += clampf((gr - 0.15) * 50.0, 0.0, 24.0) * stats.dive + clampf(gr * 35.0, -5.0, 0.0)
+		if gr > 0.40 and not diving:
+			event.emit("dive", self, 1.0)
+		diving = gr > 0.40
+		vt *= 1.0 + clampf((lead_s - s) / 90.0, 0.0, 1.0) * catch_up
 		if ice_t > 0.0:
 			vt += stats.ice
 		if boost_t > 0.0:
 			vt += boost_power
+		# seule la glace permet de dépasser sa vitesse maximale
+		var cap: float = stats.top + (stats.ice if ice_t > 0.0 else 0.0)
+		cap *= pace
+		vt = minf(vt * pace, cap)
+		if vf > cap:
+			vf = maxf(cap, vf - 14.0 * dt)
 		if stun_t > 0.0:
 			vt *= 0.45
 		if slow_t > 0.0:
 			vt *= 0.6
 		if finished:
-			vt *= clampf((track.length - 8.0 - s) / 60.0, 0.12, 0.9)
+			vt *= clampf((track.length - 8.0 - s) / 60.0, 0.34, 0.9)   # encore assez d'élan pour une vraie culbute
 		if vf < vt:
-			vf += stats.acc * (1.8 if boost_t > 0.0 else 1.0) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
+			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
 		else:
-			vf -= minf(vf - vt, ((vf - vt) * 1.3 + 0.5) * dt)
-		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0)
+			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
+		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
 		var vs2 := vs * exp(-grip * dt)
-		vf += (absf(vs) - absf(vs2)) * 0.35   # une partie du glissement redevient de l'élan
+		vf += (absf(vs) - absf(vs2)) * (DRIFT_KEEP if drift_dir != 0 else 0.35)   # une partie du glissement redevient de l'élan
 		vs = vs2
-		if _jump_buf > 0.0 and stun_t <= 0.0 and not finished:
-			_jump_buf = 0.0
-			vy += 8.2
-			grounded = false
-			_squash = -0.25
-			event.emit("jump", self, 1.0)
-			pos.y += 0.05
+	else:   # en vol au-dessus d'un plongeon, la gravité continue de lancer le traîneau
+		var gr := track.grade_at(s)
+		if gr > 0.25 and stun_t <= 0.0:
+			vf += minf(26.0, 15.0 * stats.dive * stats.dive) * gr * dt * clampf(((stats.vmax * skill + 24.0 * stats.dive) * pace - vf) / 6.0, 0.0, 1.0)
 	vel = f * vf + side * vs
+	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
+		var tr := track.right(s)
+		var out_v := vel.dot(tr)
+		vel += tr * (3.2 * (1.0 - 2.0 * air_time / _air_t) * _pipe - out_v) * minf(1.0, dt * 10.0)
+		heading = lerp_angle(heading, atan2(-vel.x, -vel.z), minf(1.0, dt * 10.0))
 
 	# --- intégration + surface
 	var np := pos + vel * dt
@@ -257,6 +357,9 @@ func tick(dt: float, lead_s: float) -> void:
 	var nd := sd.y
 	var lo := -(track.half_width(ns) - RADIUS * 0.8)
 	var hi := track.right_edge(ns) - RADIUS * 0.8
+	if _pipe != 0.0:   # en l'air, on peut passer un peu au-delà de la lèvre
+		lo -= 1.4
+		hi += 1.4
 	var side_hit := 0.0
 	if nd < lo:
 		side_hit = -1.0
@@ -265,16 +368,27 @@ func tick(dt: float, lead_s: float) -> void:
 		side_hit = 1.0
 		nd = hi
 	var g := track.height(ns, nd)
-	if g > pos.y + 0.8 and absf(nd - d) > 0.0001:   # muret (rempart, côté de tremplin)
+	if g > pos.y + 0.8 + 1.4 * absf(track.bank_at(ns)) and absf(nd - d) > 0.0001:   # muret (rempart, côté de tremplin)
 		side_hit = signf(nd - d)
 		nd = d
 		g = track.height(ns, nd)
 	if side_hit != 0.0:
 		var r := track.right(ns)
 		var vr := vel.dot(r) * side_hit
-		if vr > 0.0:
+		var on_wall := grounded and side_hit * track.bank_at(ns) > 0.5
+		if on_wall and vr >= PIPE_MIN and side_hit * track.bank_at(ns + v * 0.9) > 0.5 and _stick_t <= 0.0 and stun_t <= 0.0 and not finished:
+			_pipe = side_hit
+			pos.y = maxf(pos.y, g)
+			vy = -v * track.grade_at(ns) + minf(PIPE_MAX, vr * track.bank_slope(ns, nd))
+			_take_off(ns, nd, v)
+			vel = _along(ns) * v * 0.98 + r * side_hit * 0.5
+			event.emit("pipe", self, 1.0)
+		elif on_wall and vr > 0.0:   # on glisse le long de la lèvre, sans choc
+			vel = _along(ns) * v * (1.0 - minf(0.10, vr * 0.004))
+			heading = lerp_angle(heading, track.yaw_at(ns), 0.2)
+		elif vr > 0.0:
 			vel -= r * side_hit * vr * 1.25
-			vel *= 1.0 - minf(0.35, vr * 0.016)
+			vel *= 1.0 - minf(0.22, vr * 0.010)
 			heading = lerp_angle(heading, track.yaw_at(ns), minf(1.0, 0.25 + vr * 0.02))
 			if vr > 4.0 and _wall_cd <= 0.0:
 				_wall_cd = 0.4
@@ -284,32 +398,224 @@ func tick(dt: float, lead_s: float) -> void:
 	np.y = pos.y
 	if grounded:
 		var ball := pos.y + vy * dt - 0.5 * GRAVITY * dt * dt
-		if ball > g + 0.05:
-			grounded = false
-			air_time = 0.0
+		var crest := _crest_lift(ns, nd, v)
+		var stuck := _stick_t > 0.0
+		if not stuck and (ball > g + 0.05 or crest):
+			if crest:
+				_air_cd = 1.0   # il garde sa vitesse verticale réelle : aucune poussée
+			_take_off(ns, nd, v)
+			event.emit("air", self, 1.0)
 		else:
-			vy = clampf((g - pos.y) / dt, -30.0, 16.0)
+			vy = clampf((g - pos.y) / dt, -60.0, 26.0)
 			np.y = g
 	if not grounded:
-		vy -= GRAVITY * dt
+		vy -= _air_g * dt   # parabole pure
 		np.y = pos.y + vy * dt
 		air_time += dt
-		if np.y <= g:
+		if np.y <= g and air_time < 0.05:
+			np.y = g + 0.002   # tout juste envolé : on ne se repose pas au même instant
+		elif np.y <= g:
 			np.y = g
 			grounded = true
 			if air_time > 0.3:
-				_squash = minf(0.35, air_time * 0.4)
-				shake = maxf(shake, minf(0.5, air_time * 0.4))
+				_squash = minf(0.22, air_time * 0.25)
+				shake = maxf(shake, minf(0.25, air_time * 0.2))
 				event.emit("land", self, minf(1.0, air_time))
-			vy = 0.0
+			# réception sans rebond : on épouse aussitôt la pente au lieu de repartir à plat
+			vy = clampf((g - track.height(s, d)) / dt, -60.0, 26.0)
+			_stick_t = 0.7
+			_pipe = 0.0
 			air_time = 0.0
 	pos = np
 	s = ns
 	d = nd
+	_tricks(dt)
+
+## Une crête nous lâche-t-elle ici ? Le traîneau épouse d'abord l'arrondi, puis
+## s'envole dès que la pente restante correspond à ce que sa vitesse peut franchir.
+func _crest_lift(ns: float, nd: float, v: float) -> bool:
+	if finished or _air_cd > 0.0 or v * v * -track.vcurv_at(ns) < AIR_G * 1.3:
+		return false
+	for q in Track.KICKERS:   # un tremplin arrive : c'est lui qui lancera
+		if ns > q[0] - 35.0 and ns < q[1] and nd > q[3] and nd < q[4]:
+			return false
+	var here := track.grade_at(ns)
+	var ahead := here
+	for i in range(3, 34, 3):
+		ahead = maxf(ahead, track.grade_at(ns + i))
+	var w := v * (ahead - here)
+	return w > 3.0 and w <= LIFT * v * v
+
+func _along(at: float) -> Vector3:
+	var y := track.yaw_at(at)
+	return Vector3(-sin(y), 0, -cos(y))
+
+## Départ d'un vol. La gravité reste constante jusqu'au sol ; elle n'est renforcée que
+## si le relief donnerait un vol plus long qu'AIR_MAX.
+## Sur la lèvre d'un tremplin ?
+func on_kicker(ns: float, nd: float) -> bool:
+	for q in Track.KICKERS:
+		if ns > q[0] and ns < q[1] + 4.0 and nd > q[3] - 0.5 and nd < q[4] + 0.5:
+			return true
+	return false
+
+func _take_off(ns: float, nd: float, v: float) -> void:
+	grounded = false
+	air_time = 0.0
+	var big := on_kicker(ns, nd)
+	if _jump_buf > 0.0 and stun_t <= 0.0:
+		_jump_buf = 0.0
+		big = true
+		vy += POP * stats.jump
+		event.emit("jump", self, 1.0)
+	if not big:   # saut non voulu : on effleure la neige au lieu de s'envoler
+		_squash = -0.05
+		vy = minf(vy, -v * track.grade_at(ns)) + HOP_UP
+		_air_g = clampf(2.0 * (pos.y + vy * HOP_T - track.height(ns + v * HOP_T, nd)) / (HOP_T * HOP_T), 12.0, 120.0)
+		_air_t = HOP_T
+		return
+	if vy > 6.0:   # on part vers l'avant plutôt que vers le ciel
+		vy = 6.0 + (vy - 6.0) * 0.45
+	_squash = -0.12
+	_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
+	var t := 0.1
+	while t < 4.0 and pos.y + vy * t - 0.5 * _air_g * t * t > track.height(ns + v * t, nd):
+		t += 0.05
+	if t > 1.3:
+		t = 1.3 + (AIR_MAX - 1.3) * (1.0 - exp(-(t - 1.3) / 0.6))
+		_air_g = clampf(2.0 * (pos.y + vy * t - track.height(ns + v * t, nd)) / (t * t), _air_g, 70.0)
+	_air_t = maxf(t, 0.3)
+
+## Temps restant avant de toucher la neige.
+func air_left() -> float:
+	if grounded:
+		return 0.0
+	var v := speed()
+	var t := 0.04
+	while t < 3.0 and pos.y + vy * t - 0.5 * _air_g * t * t > track.height(s + v * t, d):
+		t += 0.04
+	return t
+
+## Assez de temps en l'air pour lancer une figure et la terminer ?
+func can_trick() -> bool:
+	return not grounded and not tricking and stun_t <= 0.0 and not finished and air_left() > (SledModels.TURN[kind] + 0.12 if SledModels.TURN[kind] > 0.0 else 0.6)
+
+func _trick_stop() -> void:
+	tricking = false
+	trick_w = 0.0
+	trick_rot = 0.0
+	_trick_t = 0.0
+
+func _trick_points() -> int:
+	var turn: float = SledModels.TURN[kind]
+	return int(roundf((roundf(trick_rot) * (90.0 + turn * 110.0) if turn > 0.0 else 40.0 + _trick_t * 170.0) / 10.0)) * 10
+
+## Y tenu : la pose dure ou les tours s'enchaînent. Relâché : le pilote se replace.
+## Toucher la neige avant d'avoir fini = chute.
+func _tricks(dt: float) -> void:
+	var turn: float = SledModels.TURN[kind]
+	if not grounded:
+		if not tricking and in_trick and can_trick():
+			tricking = true
+			_trick_hold = true
+			_trick_t = 0.0
+			trick_rot = 0.0
+			event.emit("trickstart", self, 1.0)
+		if not tricking:
+			return
+		if _trick_hold and not in_trick and _trick_t > 0.12:
+			_trick_hold = false
+			_trick_end = maxf(1.0, ceilf(trick_rot - 0.03))
+		if turn > 0.0:
+			trick_rot += dt / turn
+			if not _trick_hold:
+				trick_rot = minf(trick_rot, _trick_end)
+		var out := not _trick_hold and (turn == 0.0 or trick_rot > _trick_end - 0.25)
+		trick_w = move_toward(trick_w, 0.0 if out else 1.0, dt / 0.2)
+		if _trick_hold:
+			_trick_t += dt
+		if not _trick_hold and trick_w <= 0.0 and (turn == 0.0 or trick_rot >= _trick_end):
+			_trick_pts += _trick_points()
+			_trick_stop()
+	else:
+		if tricking:
+			var ok := trick_w < 0.35
+			if turn > 0.0:
+				ok = trick_rot > 0.85 and absf(trick_rot - roundf(trick_rot)) < 0.15
+			if ok:
+				_trick_pts += _trick_points()
+			else:
+				_trick_pts = 0
+			_trick_stop()
+			if not ok and not finished:
+				if hit(1.0):
+					_fall_t = 1.0
+					event.emit("wipeout", self, 1.0)
+		if _trick_pts > 0:
+			style += _trick_pts
+			var q := minf(1.0, _trick_pts / 220.0)
+			add_boost(0.35 + 0.35 * q, 3.0 + 3.0 * q)
+			event.emit("trick", self, _trick_pts)
+			_trick_pts = 0
+
+## Virage relevé : plus la paroi est raide sous le traîneau, plus elle le fait
+## tourner. Sans rien toucher, on grimpe jusqu'au point d'équilibre et on y reste.
+func _carve(k: float, v: float, steer: float, dt: float) -> void:
+	var need := maxf(0.05, v * v * absf(k) / GRAVITY)
+	var out := signf(k)
+	var vr := vel.dot(track.right(s)) * out
+	var hold := 0.50 + 0.50 * clampf(track.bank_slope(s, d) / need, 0.0, 1.45) + clampf(vr * 0.035, -0.25, 0.5)
+	if not grounded:
+		hold = 0.75
+	var a := k * v / maxf(0.5, 1.0 + k * d) * hold * dt
+	heading += a
+	vel = vel.rotated(Vector3.UP, a)
+	# bonne ligne : tenir la zone médiane de la paroi donne un élan en sortie
+	if absf(track.bank_at(s)) > 0.6:
+		turn_t += dt
+		var x := d * out / track.half_width(s)
+		if grounded and x > 0.22 and x < 0.80:
+			line_t += dt
+	elif turn_t > 0.0:
+		if turn_t > 0.5 and line_t / turn_t > 0.62 and stun_t <= 0.0:
+			add_boost(0.7 * stats.line, 5.0 + stats.line)
+			event.emit("line", self, 1.0)
+		turn_t = 0.0
+		line_t = 0.0
+
+## Braquer pour s'éloigner d'un mur suffit à l'éviter : la dérive vers l'extérieur
+## est freinée à mesure que la place manque. Sans braquer, le mur reste une menace.
+func _save_edge(dt: float) -> void:
+	var rt := track.right(s)
+	var out_v := vel.dot(rt)
+	var sd := signf(out_v)
+	if steer_smooth * sd > -0.35:
+		return
+	var edge := track.right_edge(s) if sd > 0.0 else track.half_width(s)
+	var limit := maxf(0.0, edge - RADIUS - d * sd) * 2.6
+	if out_v * sd > limit:
+		var v := vel.length()
+		vel = (vel - rt * sd * (out_v * sd - limit) * minf(1.0, dt * 12.0)).normalized() * v
+
+## En drift, on longe le bord intérieur au lieu de s'y écraser : la trajectoire se
+## redresse à mesure que la place manque, sans perdre de vitesse.
+func _hug_edge() -> void:
+	var edge := track.right_edge(s) if _hug_dir > 0 else track.half_width(s)
+	var room := maxf(0.0, edge - RADIUS - 0.3 - d * _hug_dir)
+	var side := track.right(s) * _hug_dir
+	var inward := vel.dot(side)
+	var limit := room * 2.2
+	if inward > limit:
+		var v := vel.length()
+		vel = (vel - side * (inward - limit)).normalized() * v
+	var off := wrapf(heading - track.yaw_at(s), -PI, PI) * -_hug_dir
+	var most := 0.28 + room * 0.12
+	if off > most:
+		heading += (off - most) * _hug_dir
 
 func _release_drift() -> void:
 	if charge > 0.28 and stun_t <= 0.0 and not finished:
-		add_boost(0.45 + charge * 1.0, 5.0 + 5.0 * charge)
+		add_boost(0.65 + charge * 1.25, 11.0 + 9.0 * charge)
 		event.emit("driftboost", self, charge)
 	charge = 0.0
 
@@ -317,11 +623,14 @@ func _surface_basis() -> Basis:
 	var up := track.normal(s, d) if grounded else _basis.y.lerp(Vector3.UP, 0.05).normalized()
 	var f := fwd()
 	if not grounded:
-		f = (f * maxf(speed(), 8.0) + Vector3.UP * clampf(vy, -12.0, 8.0) * 0.6).normalized()
+		f = (f * maxf(speed(), 8.0) + Vector3.UP * clampf(vy, -30.0, 10.0) * 0.8).normalized()
 	else:
 		f = (f - up * f.dot(up)).normalized()
 	var r := f.cross(up).normalized()
 	return Basis(r, r.cross(f), -f).orthonormalized()
+
+func surface_up() -> Vector3:
+	return _basis.y
 
 func visual(dt: float) -> void:
 	if not crashed:
@@ -341,45 +650,225 @@ func _apply_visual(dt: float) -> void:
 	global_position = pos
 	basis = _basis
 	if crashed:
+		_finale(dt)
 		return
 	var slip_vis := (0.75 if kind == 1 else 0.42) * drift_dir
 	var target_yaw := -slip_vis - steer_smooth * 0.10
+	if bump_t > 0.0:   # en travers, puis il se rattrape
+		target_yaw += _bump_yaw * minf(1.0, bump_t * 2.5) * (1.0 + 0.25 * sin(_t * 22.0))
 	if stun_t > 0.0:
 		_spin += dt * 13.0
 	else:
 		_spin = lerpf(_spin, roundf(_spin / TAU) * TAU, minf(1.0, dt * 9.0))
-	model.rotation.y = lerp_angle(model.rotation.y - _spin_applied, target_yaw, minf(1.0, dt * 9.0)) + _spin
-	_spin_applied = _spin
-	var lean := -steer_smooth * 0.16 - drift_dir * 0.12
+	model.rotation.y = lerp_angle(model.rotation.y - _spin_applied, target_yaw, minf(1.0, dt * 9.0)) + _spin + _saucer(dt)
+	_spin_applied = _spin + _sauc
+	var turned := cos(_sauc)   # à reculons, il penche du même côté de la piste
+	var lean := (-steer_smooth * 0.16 - drift_dir * 0.12) * turned
 	model.rotation.z = lerpf(model.rotation.z, lean, minf(1.0, dt * 10.0))
 	_squash = lerpf(_squash, 0.0, minf(1.0, dt * 9.0))
 	model.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash, 1.0 + _squash * 0.5)
 	var rider := model.get_node("Rider") as Node3D
-	rider.rotation.z = lerpf(rider.rotation.z, -steer_smooth * 0.14 - drift_dir * 0.12, minf(1.0, dt * 8.0))
+	rider.rotation.z = lerpf(rider.rotation.z, (-steer_smooth * 0.14 - drift_dir * 0.12) * turned, minf(1.0, dt * 8.0))
 	rider.position.y = (0.10 if not grounded else 0.0) + (sin(_t * 31.0) * 0.008 * minf(1.0, speed() / 20.0))
 	var head := rider.get_node("Head") as Node3D
-	head.rotation.y = lerp_angle(head.rotation.y, -steer_smooth * 0.35 + slip_vis * 0.7, minf(1.0, dt * 7.0))
+	var look := -steer_smooth * 0.35 + slip_vis * 0.7
+	if turned < 0.0:   # de reculons, il regarde par-dessus son épaule
+		look = 1.25 * _sauc_dir * -turned
+	head.rotation.y = lerp_angle(head.rotation.y, look, minf(1.0, dt * 7.0))
+	_pose_trick(rider, dt)
 
+## Soucoupe : elle pivote en glissant, tantôt un tour complet, tantôt un moment à reculons.
+## Purement visuel : la conduite ne change pas.
+var _sauc := 0.0
+var _sauc_v := 0.0
+var _sauc_to := 0.0
+var _sauc_dir := 1.0
+var _sauc_wait := 1.2
+var _sauc_rng := RandomNumberGenerator.new()
+
+func _saucer(dt: float) -> float:
+	if kind != 1:
+		return 0.0
+	_sauc_wait -= dt
+	var back := cos(_sauc_to) < 0.0
+	if _sauc_wait <= 0.0 and grounded and not tricking and not finished and stun_t <= 0.0 and speed() > 12.0:
+		if back:   # finit son tour pour revenir de face
+			_sauc_to += PI * _sauc_dir
+			_sauc_wait = _sauc_rng.randf_range(1.6, 3.4)
+		else:
+			_sauc_dir = float(drift_dir) * -1.0 if drift_dir != 0 else (1.0 if _sauc_rng.randf() < 0.5 else -1.0)
+			var half := _sauc_rng.randf() < 0.55
+			_sauc_to += (PI if half else TAU) * _sauc_dir
+			_sauc_wait = _sauc_rng.randf_range(1.3, 2.2) if half else _sauc_rng.randf_range(2.2, 4.0)
+	elif back and (finished or locked):
+		_sauc_to += PI * _sauc_dir
+	if tricking:   # le périlleux se fait de face
+		_sauc_to = roundf(_sauc / TAU) * TAU
+		_sauc_wait = maxf(_sauc_wait, 0.8)
+	# ressort amorti : départ et arrêt en douceur
+	var k := 4.0 if tricking else 1.0
+	_sauc_v += ((_sauc_to - _sauc) * 16.0 * k * k - _sauc_v * 7.5 * k) * minf(dt, 0.03)
+	_sauc += _sauc_v * minf(dt, 0.03)
+	return _sauc
+
+func _pose_trick(rider: Node3D, dt: float) -> void:
+	var w := smoothstep(0.0, 1.0, trick_w)
+	var sled := model.get_node("Sled") as Node3D
+	var b := Basis.IDENTITY
+	var c := Vector3(0, 0.5, 0)
+	sled.transform = Transform3D.IDENTITY
+	match kind:
+		0: b = Basis.from_euler(Vector3(0.12, 0.55, 0.10) * w)
+		1: b = Basis(Vector3.RIGHT, trick_rot * TAU)
+		2:   # bout recourbé à droite, du côté de la main qui agrippe ; dessus de la planche vers la caméra, semelle vers la piste ;
+			# tenir plus longtemps accentue le tweak
+			var tweak := smoothstep(0.2, 0.8, _pose_t)
+			var top := Vector3(0.05, lerpf(0.62, 0.34, tweak), 0.85).normalized()
+			var tail := Vector3(-0.99, lerpf(0.05, 0.20, tweak) + 0.03 * sin(_pose_t * 5.0), 0.0)
+			tail = (tail - top * tail.dot(top)).normalized()
+			b = Basis(Quaternion.IDENTITY.slerp(Basis(top.cross(tail), top, tail).get_rotation_quaternion(), w))
+		3:
+			var sb := Basis(Vector3.BACK, trick_rot * TAU)
+			sled.transform = Transform3D(sb, Vector3(0, 0.06 - 0.10 * w, 0) - sb * Vector3(0, 0.06, 0))
+			rider.position.y += 0.55 * w
+	_tilt.transform = Transform3D(b, c - b * c)
+	_rig.visible = w > 0.0
+	_pose_t = _pose_t + dt if w > 0.0 else 0.0
+	rider.visible = not _rig.visible
+	if _rig.visible:
+		_rig.position = rider.position
+		_rig.apply(w, _pose_t)
+	# chute : le pilote est éjecté en boule, fait un tour et retombe sur son traîneau
+	if _fall_t > 0.0:
+		var base := _rig.seated()
+		var mid: Vector3 = base[0].lerp(base[1], 0.4)
+		if not _falling:
+			_falling = true
+			_rig.apply(0.0)
+			_rig.cur = RiderRig.shifted(_rig.cur, -mid)
+		_fall_t = maxf(0.0, _fall_t - dt)
+		var p := 1.0 - _fall_t
+		_rig.visible = true
+		rider.visible = false
+		_rig.transform = Transform3D(Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 0.92, p)), mid + Vector3(0, 4.0 * p * (1.0 - p) * 1.6, 1.2 * sin(PI * p)))
+		_rig.chase(RiderRig.TUCK if p < 0.6 else RiderRig.shifted(base, -mid), dt, 1.0 if p < 0.6 else 1.5)
+		if _fall_t <= 0.0:
+			_falling = false
+			_rig.visible = false
+			rider.visible = true
+
+var _falling := false
 var _spin_applied := 0.0
 
-## Arrivée comique : le traîneau plante dans le banc de neige et le pilote s'envole.
+# --- arrivée : le traîneau plante dans la neige, le pilote culbute, glisse et finit assis
+const ROLL_T := 1.4        # durée de la culbute, s
+const HOPS := [[0.72, 1.7], [0.40, 0.42], [0.22, 0.09]]   # rebonds : [durée, hauteur]
+var _fin_t := -1.0
+var _fin_from := Transform3D.IDENTITY
+var _fin_dir := Vector3.FORWARD
+var _fin_dist := 3.0
+var _fin_side := 1.0
+var _fin_off := 0.0
+var _fin_sled := Transform3D.IDENTITY
+var _fin_hit := 0
+var finale_pos := Vector3.ZERO   # la caméra suit le pilote
+
 func crash_finale() -> void:
 	crashed = true
+	if not _rig.visible:
+		_rig.position = Vector3.ZERO
+		_rig.apply(0.0)
+	var v := speed()
+	_fin_dir = vel.normalized() if v > 1.0 else fwd()
+	_fin_dir.y = 0.0
+	_fin_dir = _fin_dir.normalized()
+	_fin_dist = clampf(v * 0.4, 3.9, maxf(3.9, minf(5.5, track.length - 7.5 - s)))
+	_fin_side = 1.0 if index % 2 == 0 else -1.0
+	# chacun atterrit dans son couloir : personne ne culbute dans un autre
+	_fin_off = clampf((index - 1.5) * 3.2 - d, -2.6, 2.6)
+	if absf(_fin_off) < 0.6:
+		_fin_off = 0.6 * _fin_side
+	shield_t = 0.0
+	_shield.visible = false
+	var sled := model.get_node("Sled") as Node3D
+	_fin_sled = sled.global_transform
+	var c := _rig.center()
+	_fin_from = _rig.global_transform * Transform3D(Basis(), c)
+	_fin_from.basis = _fin_from.basis.orthonormalized()
+	_rig.cur = RiderRig.shifted(_rig.cur, -c)
+	_rig.top_level = true
+	sled.top_level = true
+	_rig.visible = true
+	(model.get_node("Rider") as Node3D).visible = false
+	_trick_stop()
+	_fall_t = 0.0
+	_fin_t = 0.0
+	_fin_hit = 0
+	finale_pos = pos
 	vel = Vector3.ZERO
 	drift_dir = 0
-	model.rotation = Vector3(0.35, model.rotation.y, 0.1)
-	model.scale = Vector3.ONE
-	var rider := model.get_node("Rider") as Node3D
-	var tw := create_tween()
-	var land := Vector2(0.4, -3.6)
-	tw.set_parallel(true)
-	tw.tween_property(rider, "position:x", land.x, 0.75)
-	tw.tween_property(rider, "position:z", land.y, 0.75)
-	tw.tween_property(rider, "rotation:x", -PI * 1.0, 0.75)
-	tw.tween_property(rider, "position:y", 2.6, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(rider, "position:y", -0.15, 0.4).set_delay(0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.chain().tween_callback(func(): event.emit("splat", self, 1.0))
-	# gigote des jambes
-	for i in 6:
-		tw.chain().tween_property(rider, "rotation:z", 0.16 * (1 if i % 2 == 0 else -1), 0.12)
-	tw.chain().tween_property(rider, "rotation:z", 0.0, 0.2)
+	_finale(0.0)
+
+func _floor_at(p: Vector3) -> float:
+	var q := track.locate(p, s)
+	return track.height(q.x, clampf(q.y, -track.half_width(q.x), track.right_edge(q.x)))
+
+func _finale(dt: float) -> void:
+	_fin_t += dt
+	var u := _fin_t
+	# traîneau : il s'enfonce, se cabre et se stabilise comme un ressort
+	var sp := pos + _fin_dir * 0.7 * (1.0 - exp(-4.5 * u))
+	sp.y = lerpf(_fin_sled.origin.y, _floor_at(sp) - 0.05, 1.0 - exp(-9.0 * u))
+	var set_in := 1.0 - exp(-5.0 * u) * cos(8.0 * u)
+	var lat := _fin_dir.cross(Vector3.UP)
+	var tip := Basis(lat, (-0.13 if kind == 2 else -0.28) * set_in) * Basis(_fin_dir, 0.20 * _fin_side * set_in) * Basis(Vector3.UP, 0.35 * _fin_side * (1.0 - exp(-3.0 * u)))
+	(model.get_node("Sled") as Node3D).global_transform = Transform3D(tip * _fin_sled.basis, sp)
+	# pilote : avance qui s'épuise sans à-coup, rebonds de plus en plus petits
+	var p := _fin_from.origin + _fin_dir * _fin_dist * (1.0 - exp(-2.3 * u)) / (1.0 - exp(-2.3 * 2.2)) if u < 2.2 else _fin_from.origin + _fin_dir * _fin_dist
+	p += _fin_dir.cross(Vector3.UP) * _fin_off * smoothstep(0.0, 1.3, u)   # il passe à côté du traîneau
+	var ground := _floor_at(p)
+	var up := 0.0
+	var t0 := 0.0
+	for i in HOPS.size():
+		var h: float = (u - t0) / HOPS[i][0]
+		if h >= 0.0 and h < 1.0:
+			up = 4.0 * HOPS[i][1] * h * (1.0 - h)
+		t0 += HOPS[i][0]
+		if h >= 1.0 and _fin_hit == i:
+			_fin_hit = i + 1
+			finale_pos = Vector3(p.x, ground, p.z)
+			event.emit("splat", self, [1.0, 0.45, 0.2][i])
+	var first := clampf(u / HOPS[0][0], 0.0, 1.0)
+	p.y = lerpf(_fin_from.origin.y, ground + RiderRig.FLOOR, first) + up
+	finale_pos = Vector3(p.x, ground, p.z)
+	# deux tours vers l'avant qui ralentissent, avec une vrille qui l'amène face à la caméra
+	var x := clampf(u / ROLL_T, 0.0, 1.0)
+	var turns := 2.0 * (1.0 - pow(1.0 - x, 1.8))
+	var twist := (PI - 0.35) * _fin_side * smoothstep(0.0, 1.0, x)
+	var face := Basis(Vector3.UP, atan2(-_fin_dir.x, -_fin_dir.z))
+	var roll := face * Basis(Vector3.RIGHT, -turns * TAU) * Basis(Vector3.UP, twist)
+	var q0 := _fin_from.basis.get_rotation_quaternion()
+	_rig.global_transform = Transform3D(Basis(q0.slerp(roll.get_rotation_quaternion(), smoothstep(0.0, 0.16, u))), p)
+	# poses : étiré, en boule, assis, puis le geste de fin
+	var pose: Array = RiderRig.FLY if u < 0.16 else (RiderRig.TUCK if u < 1.02 else RiderRig.SIT)
+	pose = pose.duplicate(true)
+	_rig.head_turn = Vector2.ZERO
+	_rig.head_aim = _rig.head_aim.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * dt))
+	if u >= 0.16 and u < 1.02:   # boule un peu molle : bras et jambes vivent
+		for side in 2:
+			var a := u * 11.0 + side * 2.1
+			pose[4 + side][2] += Vector3(0.05 * sin(a), 0.07 * cos(a), 0.06 * sin(a * 0.7))
+			pose[4 + side][5] += Vector3(0.0, 0.06 * sin(a * 0.8), 0.07 * cos(a * 0.9))
+	elif u > 1.75:
+		var g: Array = RiderRig.CHEER if place == 1 else RiderRig.DIZZY
+		var k := smoothstep(1.75, 2.1, u)
+		var wave := sin(u * 7.0) * 0.10 * k
+		for side in 2:
+			pose[4 + side][1] = pose[4 + side][1].lerp(g[side * 2], k)
+			pose[4 + side][2] = pose[4 + side][2].lerp(g[side * 2 + 1], k)
+			if place == 1:
+				pose[4 + side][2] += Vector3(wave, 0.03 * cos(u * 7.0), 0.0)
+		if place != 1:   # la tête tourne encore
+			var dz := exp(-0.5 * (u - 1.75)) * k
+			_rig.head_turn = Vector2(0.30 * sin(u * 4.2), 0.20 * cos(u * 4.2)) * dz
+	_rig.chase(pose, dt, 1.0 if u < 1.02 else 0.65)

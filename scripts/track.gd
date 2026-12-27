@@ -7,38 +7,81 @@ extends Node3D
 
 ## [longueur m, virage en degrés (+ = gauche), pente, demi-largeur]
 const SECTIONS := [
-	[75, 0, 0.27, 8.0],     # Terrasse : départ
-	[85, -75, 0.17, 8.5],   # Grande berme à droite
-	[75, 0, 0.16, 8.0],     # Arches lumineuses + tremplin
-	[95, 100, 0.15, 8.5],   # Virage du Château
-	[20, 0, 0.14, 8.0],
-	[115, -70, 0.15, 8.0],  # Remparts (raccourci à droite)
-	[55, 0, 0.18, 8.0],     # Tremplin en bois
-	[45, 40, 0.17, 6.8],    # Petit-Champlain : chicane
-	[45, -45, 0.17, 6.8],
-	[75, 0, 0.19, 7.5],     # Ligne droite finale
-	[75, 0, 0.03, 9.0],     # Zone de freinage
+	[60, 0, 0.30, 8.0],     #    0 Terrasse : départ
+	[55, 0, 0.62, 7.5],     #   60 PLONGEON 1
+	[35, 0, -0.10, 7.5],    #  115 creux + remontée
+	[95, -145, 0.17, 8.0],  #  150 Virage 1, paroi à gauche
+	[25, 0, -0.16, 8.0],    #  245 crête
+	[50, 0, 0.60, 8.0],     #  270 PLONGEON 2 sous les arches
+	[30, 0, -0.12, 8.0],    #  320 creux + remontée
+	[115, 180, 0.21, 8.0],  #  350 Virage du Château, paroi à droite
+	[30, 0, 0.14, 8.0],     #  465
+	[115, -85, 0.18, 8.0],  #  495 Remparts (raccourci à droite)
+	[30, 0, -0.14, 8.0],    #  610 crête + tremplin
+	[55, 0, 0.60, 7.5],     #  640 PLONGEON 3
+	[55, 100, 0.20, 7.0],    #  695 Petit-Champlain : trois virages enchaînés
+	[55, -105, 0.20, 7.0],   #  750
+	[45, 65, 0.20, 7.0],    #  805
+	[30, 0, -0.14, 8.0],    #  850 crête, sortie du village
+	[70, 0, 0.66, 8.0],     #  880 PLONGEON 4
+	[35, 0, -0.10, 8.0],    #  950 creux + remontée
+	[110, -150, 0.21, 8.0], #  985 grande épingle, paroi à gauche
+	[25, 0, -0.10, 8.0],    # 1095
+	[60, 105, 0.21, 7.5],   # 1120 tire-bouchon
+	[60, -110, 0.21, 7.5],  # 1180
+	[40, 0, -0.14, 8.0],    # 1240 crête + tremplin
+	[95, 0, 0.70, 9.0],     # 1280 CHUTE MONTMORENCY : le méga plongeon
+	[45, 0, -0.08, 8.5],    # 1375 creux
+	[130, 160, 0.21, 8.0],  # 1420 colimaçon, paroi à droite
+	[60, 0, 0.12, 8.0],     # 1550 tunnel de glace
+	[60, -100, 0.21, 7.5],  # 1610 dernier virage
+	[60, 0, 0.50, 7.5],     # 1670 PLONGEON final
+	[50, 0, 0.06, 7.5],     # 1730 arrivée
+	[85, 0, 0.02, 9.0],     # 1780 zone de freinage
 ]
 const START_S := 12.0
-const FINISH_S := 680.0
-const RAMP_A := 350.0      # entrée du raccourci
-const RAMP_B := 470.0      # fin du rempart (chute)
+const FINISH_S := 1770.0
+const FALL_A := 1280.0     # chute Montmorency
+const TUNNEL_A := 1552.0
+const TUNNEL_B := 1608.0
+const RAMP_A := 495.0      # entrée du raccourci
+const RAMP_B := 610.0      # fin du rempart (chute)
+const BANK_H := 11.0        # hauteur des parois de virage (style luge olympique)
+const BANK_K := 0.021      # courbure donnant une paroi complète
 const RAMP_H := 4.2
 const RAMP_W := 5.4
 
 ## Tremplins : [s0, s1, hauteur, d0, d1]
-const KICKERS := [[203.0, 213.0, 1.7, -4.2, 4.2], [502.0, 512.0, 1.9, -5.5, 5.5]]
-## Glace bleue : [s0, s1, d au début, d à la fin, demi-largeur]
-const ICE := [
-	[92.0, 140.0, 0.0, 4.6, 2.1], [168.0, 198.0, -4.8, -4.8, 1.6],
-	[250.0, 318.0, -1.0, -5.0, 2.2], [385.0, 415.0, -3.5, -2.0, 1.9],
-	[388.0, 466.0, 10.8, 10.8, 1.5], [530.0, 562.0, 0.5, -3.6, 1.7],
-	[572.0, 604.0, 0.0, 3.6, 1.7], [628.0, 672.0, 0.0, 0.0, 2.4],
+## [s0, s1, hauteur de la lèvre, d0, d1] : posés au sommet, visibles de loin contre le ciel.
+const KICKERS := [
+	[254.0, 266.0, 2.0, -4.0, 4.0],    # plongeon 2, face au Château
+	[622.0, 634.0, 2.0, -4.0, 4.0],    # plongeon 3
+	[861.0, 874.0, 2.2, -4.0, 4.0],    # plongeon 4
+	[1260.0, 1274.0, 2.8, -4.5, 4.5],  # chute Montmorency : le plus gros
+	[1662.0, 1674.0, 2.0, -4.0, 4.0],  # plongeon final
 ]
-## Rangées de boîtes bonus (s, liste de d)
-const BOX_ROWS := [[150.0, [-4.5, -1.5, 1.5, 4.5]], [335.0, [-5.0, -1.8, 1.8, 5.0]], [430.0, [-4.0, 0.0, 10.8]], [548.0, [-3.6, 0.0, 3.6]]]
+const KICK_POW := 1.5   # courbure : la lèvre se redresse de plus en plus
+## Glace bleue, rare et puissante : [s0, s1, d au début, d à la fin, demi-largeur]
+## Toujours hors de la trajectoire facile : il faut aller la chercher.
+const ICE := [
+	[112.0, 134.0, 4.6, 4.6, 1.5],     # creux du 1er plongeon, à droite
+	[214.0, 240.0, -6.2, -6.2, 1.4],   # haut de la 1re paroi
+	[566.0, 602.0, 10.8, 10.8, 1.5],   # sur les remparts
+	[1040.0, 1072.0, -5.9, -5.9, 1.7],   # haut de la grande épingle
+	[1384.0, 1410.0, 4.0, 4.0, 1.5], # creux de la chute Montmorency
+	[1732.0, 1764.0, -3.4, -3.4, 1.5],   # dernier droit : le sprint se joue ici
+]
+## Un seul exemplaire de chaque bonus par descente, volontairement difficile à
+## atteindre : [bonus, s, d, hauteur au-dessus de la piste]
+const PICKUPS := [
+	["ball", 298.0, -4.8, 3.8],    # en plein vol après la crête : arriver vite, tout à gauche
+	["shield", 1485.0, 6.7, 1.0], # tout en haut de la paroi du colimaçon
+	["choco", 603.0, 10.7, 1.0],   # au bout des remparts, contre le parapet
+	["cone", 1006.0, 5.6, 1.9],   # poudreuse, entrée intérieure de la grande épingle (la glace est à l'opposé)
+]
 ## Bonshommes de neige à éviter (s, d)
-const SNOWMEN := [[118.0, -2.5], [182.0, 1.5], [285.0, 3.0], [372.0, 2.5], [402.0, 3.8], [446.0, -3.2], [585.0, -2.6], [640.0, 4.2], [655.0, -4.4]]
+## Très peu nombreux sur cette première piste, toujours près du bord.
+const SNOWMEN := [[482.0, -5.2], [966.0, 5.4], [1580.0, -5.2]]
 
 var length := 0
 var cx := PackedFloat32Array()
@@ -47,8 +90,11 @@ var cz := PackedFloat32Array()
 var yaw := PackedFloat32Array()
 var curv := PackedFloat32Array()
 var hw := PackedFloat32Array()
+var grade := PackedFloat32Array()  # pente (+ = descend)
+var bank := PackedFloat32Array()   # paroi : -1 (à gauche) .. +1 (à droite)
 var ex := PackedFloat32Array()   # largeur supplémentaire à droite (raccourci)
 var el := PackedFloat32Array()   # élévation du raccourci
+var bounds := Rect2()
 var noise := FastNoiseLite.new()
 
 func _init() -> void:
@@ -67,14 +113,16 @@ func _layout() -> void:
 			w0.append(sec[3])
 	length = k0.size()
 	curv = _blur(k0, 13)
-	var sl := _blur(sl0, 11)
+	grade = _blur(_blur(sl0, 9), 7)
+	for x in _blur(_blur(k0, 10), 6):
+		bank.append(clampf(x / BANK_K, -1.0, 1.0))
 	hw = _blur(w0, 11)
 	var p := Vector3.ZERO
 	var a := 0.0
 	for i in length:
 		cx.append(p.x); cy.append(p.y); cz.append(p.z)
 		yaw.append(a)
-		p += Vector3(-sin(a), -sl[i], -cos(a))
+		p += Vector3(-sin(a), -grade[i], -cos(a))
 		a += curv[i]
 		var s := float(i)
 		var e := smoothstep(RAMP_A - 46, RAMP_A - 20, s) * (1.0 - smoothstep(RAMP_B + 14, RAMP_B + 42, s))
@@ -97,6 +145,39 @@ func _at(arr: PackedFloat32Array, s: float) -> float:
 
 func yaw_at(s: float) -> float: return _at(yaw, s)
 func curv_at(s: float) -> float: return _at(curv, s)
+func grade_at(s: float) -> float: return _at(grade, s)
+func bank_at(s: float) -> float: return _at(bank, s)
+## Courbure verticale (négative = crête, positive = creux).
+func vcurv_at(s: float) -> float: return (grade_at(s - 3.0) - grade_at(s + 3.0)) / 6.0
+
+## Altitude du centre, lissée (Hermite) pour éviter tout à-coup à haute vitesse.
+func center_y(s: float) -> float:
+	s = clampf(s, 0.0, length - 1.001)
+	var i := int(s)
+	var t := s - i
+	var m0 := -0.5 * (grade[maxi(i - 1, 0)] + grade[i])
+	var m1 := -0.5 * (grade[i] + grade[i + 1])
+	var t2 := t * t
+	var t3 := t2 * t
+	return cy[i] * (2 * t3 - 3 * t2 + 1) + m0 * (t3 - 2 * t2 + t) + cy[i + 1] * (3 * t2 - 2 * t3) + m1 * (t3 - t2)
+
+## Pente de la paroi vers l'extérieur du virage, au point (s, d).
+func bank_slope(s: float, d: float) -> float:
+	var b := bank_at(s)
+	var w := half_width(s)
+	var x := clampf((d * signf(b) / w + 0.35) / 1.35, 0.0, 1.0)
+	return BANK_H * absf(b) * 2.6 * pow(x, 1.6) / (1.35 * w)
+
+## Écart latéral où la paroi équilibre la force centrifuge.
+func balance_d(s: float, v: float) -> float:
+	var b := bank_at(s)
+	var w := half_width(s)
+	if absf(b) < 0.05:
+		return 0.0
+	var need := minf(v * v * absf(curv_at(s)) / 28.0, 3.0)
+	var x := pow(need / (BANK_H * absf(b) * 2.6 / (1.35 * w)), 1.0 / 1.6)
+	return signf(b) * clampf(x * 1.35 - 0.35, -0.2, 0.84) * w
+
 func half_width(s: float) -> float: return _at(hw, s)
 func right_edge(s: float) -> float: return _at(hw, s) + _at(ex, s)
 func forward(s: float) -> Vector3:
@@ -106,7 +187,7 @@ func right(s: float) -> Vector3:
 	var a := yaw_at(s)
 	return Vector3(cos(a), 0, -sin(a))
 func center(s: float) -> Vector3:
-	return Vector3(_at(cx, s), _at(cy, s), _at(cz, s))
+	return Vector3(_at(cx, s), center_y(s), _at(cz, s))
 
 ## Position monde sur la surface.
 func point(s: float, d: float, up := 0.0) -> Vector3:
@@ -130,21 +211,21 @@ func on_shortcut(s: float, d: float) -> bool:
 func height(s: float, d: float) -> float:
 	var w := half_width(s)
 	var e := _at(ex, s)
-	var k := curv_at(s)
-	var y := _at(cy, s) + clampf(d, -w, w) * k * 4.0
-	var b := maxf(0.0, absf(d) - 0.55 * w)
-	var outside := clampf(signf(d) * k * 70.0, 0.0, 1.4)
-	var berm := minf(b * b * 0.06 * (1.0 + outside * 1.3), 3.0)
+	var y := center_y(s)
+	var bk := bank_at(s)
+	# paroi courbe côté extérieur du virage, façon piste de luge olympique
+	var x := clampf((clampf(d, -w, w) * signf(bk) / w + 0.35) / 1.35, 0.0, 1.0)
+	y += BANK_H * absf(bk) * pow(x, 2.6)
+	var b := maxf(0.0, absf(d) - 0.6 * w)
+	var lip := minf(b * b * 0.07, 2.0) * (1.0 - absf(bk))
 	if d > 0.0:
-		berm *= 1.0 - minf(1.0, e / 2.0)
-	y += berm
+		lip *= 1.0 - minf(1.0, e / 2.0)
+	y += lip
 	if d > w + 0.02 and s <= RAMP_B:
 		y += _at(el, minf(s, RAMP_B - 0.001))
-	if s > 36.0 and s < 64.0:
-		y += 0.28 * (1.0 - cos((s - 36.0) / 28.0 * TAU * 2.0)) * 0.5
 	for q in KICKERS:
 		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
-			y += q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+			y += q[2] * pow((s - q[0]) / (q[1] - q[0]), KICK_POW)
 	if s > length - 26.0:
 		var t := (s - (length - 26.0)) / 26.0
 		y += t * t * 5.0
@@ -159,9 +240,12 @@ func normal(s: float, d: float) -> Vector3:
 	var nn := (b - a).cross(l - r)
 	nn = nn if nn.y > 0 else -nn
 	nn = nn.normalized()
-	return nn if nn.y > 0.75 else Vector3.UP
+	return nn if nn.y > 0.28 else Vector3.UP
 
+var ice_on := true   # coupé par les tests pour comparer avec et sans glace
 func ice(s: float, d: float) -> float:
+	if not ice_on:
+		return 0.0
 	var m := 0.0
 	for q in ICE:
 		if s > q[0] - 1.0 and s < q[1] + 1.0:
@@ -177,6 +261,7 @@ func powder(s: float, d: float) -> float:
 	if on_shortcut(s, d):
 		return 0.0
 	var m := smoothstep(w - 2.6, w - 1.8, -d) if d < 0 else (smoothstep(r - 2.6, r - 1.8, d) if r < w + 2.0 else 0.0)
+	m *= 1.0 - clampf(bank_at(s) * signf(d), 0.0, 1.0)   # paroi glacée : pas de poudreuse
 	return maxf(m, smoothstep(length - 34.0, length - 24.0, s))
 
 func is_wood(s: float, d: float) -> bool:
@@ -190,23 +275,29 @@ func is_wood(s: float, d: float) -> bool:
 ## Hauteur du terrain environnant (hors piste).
 func terrain_y(x: float, z: float) -> float:
 	var best := 1e12
-	var by := 0.0
+	var bi := 0
 	var sw := 0.0
 	var sy := 0.0
-	for i in range(0, length, 6):
+	for i in range(0, length, 12):
 		var dx := x - cx[i]
 		var dz := z - cz[i]
 		var q := dx * dx + dz * dz
 		if q < best:
 			best = q
-			by = cy[i]
-		var w := 1.0 / ((q + 60.0) * (q + 60.0))
+			bi = i
+		var w := 1.0 / ((q + 900.0) * (q + 900.0))   # pentes larges et arrondies
 		sw += w
 		sy += w * cy[i]
+	for i in range(maxi(0, bi - 11), mini(length, bi + 12)):
+		var q := (x - cx[i]) * (x - cx[i]) + (z - cz[i]) * (z - cz[i])
+		if q < best:
+			best = q
+			bi = i
+	var by := cy[bi]
 	var dist := sqrt(best)
-	var hills := noise.get_noise_2d(x, z) * 16.0 * smoothstep(25.0, 90.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 1.6
+	var hills := noise.get_noise_2d(x, z) * 9.0 * smoothstep(40.0, 120.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 0.8
 	var far := sy / sw + hills - maxf(0.0, dist - 95.0) * 0.45
-	return lerpf(by - 3.2, far, smoothstep(17.0, 34.0, dist))
+	return lerpf(by - 5.0, far, smoothstep(17.0, 58.0, dist))
 
 # ---------------------------------------------------------------- rendu
 
@@ -238,7 +329,7 @@ func _strip(i0: int, i1: int, mat: Material, extra: bool) -> MeshInstance3D:
 			var p := c + r * d
 			p.y = _flat_height(s, d)
 			st.set_uv(Vector2(d, s))
-			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, 0.0, ice(s, d)))
+			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, absf(bank_at(s)), ice(s, d)))
 			st.add_vertex(p)
 	for i in i1 - i0:
 		if extra and i + i0 == int(RAMP_B):
@@ -262,7 +353,7 @@ func _on_kicker(s: float, d: float) -> bool:
 func _kick_h(s: float, d: float) -> float:
 	for q in KICKERS:
 		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
-			return q[2] * pow((s - q[0]) / (q[1] - q[0]), 1.35)
+			return q[2] * pow((s - q[0]) / (q[1] - q[0]), KICK_POW)
 	return 0.0
 
 func _flat_height(s: float, d: float) -> float:
@@ -272,7 +363,7 @@ func _kicker(q: Array, mat: Material) -> Node3D:
 	var root := Node3D.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 10
+	var rows := 18
 	var cols := 8
 	var kit := MeshKit.new()
 	for i in rows + 1:
@@ -301,6 +392,25 @@ func _kicker(q: Array, mat: Material) -> Node3D:
 			var bot := top
 			bot.y = _flat_height(s, dd) - 0.3
 			kit.cyl(bot, top, 0.12, 0.12, 5, wood.darkened(0.25))
+	# flancs pleins : le tremplin se lit de loin comme une vraie rampe
+	for d in [q[3] + 0.03, q[4] - 0.03]:
+		for i in 12:
+			var sa := lerpf(q[0] + 0.02, q[1] - 0.02, i / 12.0)
+			var sb := lerpf(q[0] + 0.02, q[1] - 0.02, (i + 1) / 12.0)
+			var ta := point(sa, d, 0.04)
+			var tb := point(sb, d, 0.04)
+			var ga := ta
+			var gb := tb
+			ga.y = _flat_height(sa, d) - 0.4
+			gb.y = _flat_height(sb, d) - 0.4
+			kit.quad(ga, gb, tb, ta, Color("f07a24") if i % 2 == 0 else Color("f6f3ec"), (ga + tb) * 0.5 - right(sa) * signf(d))
+	# fanions aux coins de la lèvre
+	for d in [q[3] + 0.1, q[4] - 0.1]:
+		var f0 := point(q[1] - 0.1, d)
+		kit.cyl(f0, f0 + Vector3(0, 2.6, 0), 0.06, 0.05, 5, Color("f6f3ec"))
+		var fl := f0 + Vector3(0, 2.2, 0)
+		kit.tri(fl + Vector3(0, 0.38, 0), fl - Vector3(0, 0.38, 0), fl + right(q[1]) * signf(d) * 1.1, Color("e5322d"), fl - forward(q[1]))
+		kit.tri(fl + Vector3(0, 0.38, 0), fl - Vector3(0, 0.38, 0), fl + right(q[1]) * signf(d) * 1.1, Color("e5322d"), fl + forward(q[1]))
 	# bordures orangées bien visibles
 	for d in [q[3] + 0.08, q[4] - 0.08]:
 		var path := []
@@ -325,11 +435,19 @@ func _walls() -> void:
 		for i in range(0, length - 1 - step, step):
 			var s0 := float(i)
 			var s1 := float(i + step)
-			var top := 1.25 + rng.randf() * 0.35
+			var open := smoothstep(0.15, 0.6, bank_at(s0) * side)   # paroi : lèvre de neige dégagée, comme un quarter-pipe
+			var open1 := smoothstep(0.15, 0.6, bank_at(s1) * side)
+			var top := lerpf(1.25 + rng.randf() * 0.35, 0.03, open1)
+			var m0h := lerpf(0.62, 0.0, open)
+			var m1h := lerpf(0.62, 0.0, open1)
+			var cap0 := lerpf(0.28, 0.02, open)
+			var cap1 := lerpf(0.28, 0.02, open1)
 			var P := func(s: float, off: float, up: float) -> Vector3:
 				var w := half_width(s) if side < 0 else right_edge(s)
 				var p: Vector3 = center(s) + right(s) * float(side) * (w + off)
 				p.y = height(s, side * w) + up
+				if off > 9.0:   # le talus rejoint toujours le terrain, même derrière une paroi haute
+					p.y = center_y(s) - 8.0
 				return p
 			var ref: Vector3 = P.call((s0 + s1) * 0.5, 0.9, -2.0)
 			var rampart: bool = side > 0 and s0 >= RAMP_A - 2 and s1 <= RAMP_B + 1
@@ -350,10 +468,10 @@ func _walls() -> void:
 				k.quad(m1, o1, o1 + u, m1 + u, stone, rr)
 				k.quad(m0 + u, m1 + u, o1 + u, o0 + u, snow, rr)
 			else:
-				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, 0.62), P.call(s0, 0.12, 0.62), deep, ref)
-				k.quad(P.call(s0, 0.12, 0.62), P.call(s1, 0.12, 0.62), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
-				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + 0.28), P.call(s0, 0.9, top_prev + 0.28), snow, ref)
-				k.quad(P.call(s0, 0.9, top_prev + 0.28), P.call(s1, 0.9, top + 0.28), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
+				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, m1h), P.call(s0, 0.12, m0h), deep, ref)
+				k.quad(P.call(s0, 0.12, m0h), P.call(s1, 0.12, m1h), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
+				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + cap1), P.call(s0, 0.9, top_prev + cap0), snow, ref)
+				k.quad(P.call(s0, 0.9, top_prev + cap0), P.call(s1, 0.9, top + cap1), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
 				k.quad(P.call(s0, 3.2, top_prev - 0.3), P.call(s1, 3.2, top - 0.3), P.call(s1, 9.5, -5.0), P.call(s0, 9.5, -5.0), snow.darkened(0.03), ref)
 			top_prev = top
 	# parement de pierre entre la piste et le raccourci
@@ -394,9 +512,10 @@ func _terrain() -> void:
 	for i in length:
 		lo = lo.min(Vector2(cx[i], cz[i]))
 		hi = hi.max(Vector2(cx[i], cz[i]))
+	bounds = Rect2(lo, hi - lo)
 	lo -= Vector2(230, 230)
 	hi += Vector2(230, 230)
-	var g := 9.0
+	var g := 10.0
 	var nx := int((hi.x - lo.x) / g)
 	var nz := int((hi.y - lo.y) / g)
 	var pts := PackedVector3Array()
@@ -416,5 +535,5 @@ func _terrain() -> void:
 			var e := pts[(j + 1) * (nx + 1) + i + 1]
 			for t in [[a, b, d], [b, e, d]]:
 				var nn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
-				k.tri(t[0], t[1], t[2], rock if absf(nn.y) < 0.74 else snow, (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
+				k.tri(t[0], t[1], t[2], snow if absf(nn.y) > 0.80 else snow.lerp(rock, clampf((0.80 - absf(nn.y)) * 1.6, 0.0, 0.55)), (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
 	add_child(k.node(false, false))

@@ -21,6 +21,13 @@ func label() -> String:
 func just(a: String) -> bool:
 	return _now.get(a, false) and not _prev.get(a, false)
 
+func held(a: String) -> bool:
+	return _now.get(a, false)
+
+## Nom de la touche de figure, pour l'aide à l'écran.
+func trick_key() -> String:
+	return "W" if dev == KB1 else ("MAJ DROITE" if dev == KB2 else "Y")
+
 func update() -> void:
 	_prev = _now
 	_now = {}
@@ -42,6 +49,7 @@ func update() -> void:
 			jump = Input.is_joy_button_pressed(dev, JOY_BUTTON_A),
 			item = Input.is_joy_button_pressed(dev, JOY_BUTTON_X) or Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER),
 			pause = Input.is_joy_button_pressed(dev, JOY_BUTTON_START),
+			trick = Input.is_joy_button_pressed(dev, JOY_BUTTON_Y),
 		}
 		return
 	var one := dev == KB1
@@ -57,6 +65,7 @@ func update() -> void:
 		jump = _k(KEY_SPACE) if one else _k(KEY_UP),
 		item = _k(KEY_E) if one else _k(KEY_ENTER),
 		pause = _k(KEY_ESCAPE) if one else false,
+		trick = _k(KEY_W) if one else _k(KEY_SHIFT, KEY_LOCATION_RIGHT),
 	}
 
 func _k(key: Key, loc := KEY_LOCATION_UNSPECIFIED) -> bool:

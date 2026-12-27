@@ -3,7 +3,7 @@
 ## 1. Vision & Résumé
 * **Titre de travail :** *Toboggan Turbo* (ou *Glissade Extrême : La Course des Tuques*)
 * **Genre :** Course d'arcade hivernale en descente pure (Point A à Point B, **sans tours**).
-* **Durée d'une descente :** ~20 secondes (rythme frénétique, revanche immédiate).
+* **Durée d'une descente :** 30 à 45 secondes (rythme frénétique, revanche immédiate).
 * **Plateforme & Multijoueur :** PC, **écran partagé local jusqu'à 4 joueurs**.
 * **Direction artistique :** **Low-Poly moderne et artistique (Indy)** inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux).
 * **Effets visuels :** Uniquement naturels et hivernaux — gros nuages de neige poudreuse et éclats de glace (aucun feu, aucune étincelle ni flamme de fusée).
@@ -16,8 +16,8 @@
 | :--- | :--- | :--- |
 | **Direction** | **Left Stick** (Gauche/Droite) | Dirige le traîneau avec l'inertie propre au véhicule. |
 | **Drift / Dérapage** | **Right Stick** (Gauche/Droite) | Dérapage contrôlé dans les courbes. Maintenir le drift charge une jauge de **Drift Boost** (relâcher pour accélérer). |
-| **Saut** | **A / Croix** | Saut pour franchir les bosses, éviter les obstacles ou prendre de la hauteur sur les tremplins. |
-| **Truc aérien spécial** | **Y / Triangle** *(Phase 2)* | Exécute une figure en plein vol (*Method*, *Kickflip*, *Superman Indian Air*). Un atterrissage réussi donne un boost de vitesse. |
+| **Saut** | **A / Croix** | Grand saut juste avant une lèvre (crête, paroi). Les tremplins lancent seuls ; ailleurs, sans A, le saut reste petit. |
+| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
 | **Utiliser un Bonus** | **X / Carré** ou **RB / R1** | Active l'objet arcade ramassé sur la piste. |
 
 ### Mécaniques clés
@@ -50,7 +50,7 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 ---
 
 ## 5. Structure des Parties : Mode « Coupe »
-* Une coupe enchaîne **4 descentes distinctes (~20 secondes chacune)**.
+* Une coupe enchaîne **4 descentes distinctes (30 à 45 secondes chacune)**.
 * **Points par manche :** `1er = 10 pts`, `2e = 6 pts`, `3e = 4 pts`, `4e = 2 pts`.
 * **Rythme rapide :** Tableau des scores bref entre chaque piste et bouton **Revanche** instantané à la fin de la coupe.
 

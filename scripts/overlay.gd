@@ -100,7 +100,17 @@ func _select(u: float) -> void:
 	for i in 9:   # crêtes stylisées
 		var x := size.x * (i / 8.0)
 		draw_colored_polygon([Vector2(x - 260 * u, size.y), Vector2(x, size.y - (230 + 90 * sin(i * 2.4)) * u), Vector2(x + 260 * u, size.y)], Color("b7d5ea") if i % 2 == 0 else Color("c1dcee"))
-	_txt(Vector2(size.x * 0.5, 92 * u), "CHOISIS TON TRAÎNEAU", 72 * u, Color.WHITE, 1, 20 * u)
+	_txt(Vector2(size.x * 0.5, 64 * u), "CHOISIS TON TRAÎNEAU", 58 * u, Color.WHITE, 1, 17 * u)
+	# difficulté des adversaires (haut / bas)
+	if main.slots.size() < 4:
+		var c0 := size.x * 0.5
+		_txt(Vector2(c0 - 330 * u, 112 * u), "ADVERSAIRES CPU", 25 * u, NAVY, 1, 0.0, true)
+		for i in 3:
+			var b := Rect2(c0 + (-200 + i * 172) * u, 84 * u, 160 * u, 40 * u)
+			var sel: bool = i == main.level
+			Hud.rbox(self, b, [Color("35b04a"), Color("ff9a1f"), Color("e5322d")][i] if sel else Color(1, 1, 1, 0.6), 9 * u, 0.12)
+			_txt(b.get_center() + Vector2(0, 10) * u, AiDriver.LEVELS[i], 27 * u, Color.WHITE if sel else Color("7f97ad"), 1, 6 * u if sel else 0.0)
+		_txt(Vector2(c0 + 405 * u, 112 * u), "Haut / Bas", 23 * u, Color("5d7690"), 1, 0.0, true)
 	var cw := 366 * u
 	var gap := 20 * u
 	var x0 := (size.x - cw * 4 - gap * 3) * 0.5
@@ -115,7 +125,7 @@ func _select(u: float) -> void:
 		if not on:
 			_txt(Vector2(cx, r.position.y + 290 * u), "REJOINDRE", 44 * u, Color("5d7690"))
 			_txt(Vector2(cx, r.position.y + 335 * u), "A  •  Espace  •  Entrée", 25 * u, Color("5d7690"), 1, 0.0, true)
-			_txt(Vector2(cx, r.position.y + 372 * u), "sinon : adversaire CPU", 21 * u, Color("7f97ad"), 1, 0.0, true)
+			_txt(Vector2(cx, r.position.y + 372 * u), "sinon : CPU " + AiDriver.LEVELS[main.level].to_lower(), 21 * u, Color("7f97ad"), 1, 0.0, true)
 			continue
 		var sl: Dictionary = main.slots[i]
 		_txt(Vector2(r.end.x - 18 * u, r.position.y + 48 * u), sl.input.label(), 21 * u, Color("5d7690"), 2, 0.0, true)
@@ -126,21 +136,23 @@ func _select(u: float) -> void:
 			for sd in [-1.0, 1.0]:
 				var a := Vector2(cx + sd * (cw * 0.44 + b), r.position.y + 235 * u)
 				draw_colored_polygon([a + Vector2(sd * 12, 0) * u, a + Vector2(-sd * 10, -20) * u, a + Vector2(-sd * 10, 20) * u], col)
-		_txt(Vector2(cx, r.position.y + 418 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
-		_txt(Vector2(cx, r.position.y + 447 * u), SledModels.TAGLINES[sl.kind], 23 * u, col.darkened(0.2), 1, 0.0, true)
-		for q in 4:
-			var y := r.position.y + (482 + q * 27) * u
-			_txt(Vector2(r.position.x + 32 * u, y), ["Vitesse", "Maniabilité", "Poids", "Drift"][q], 21 * u, NAVY, 0, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 402 * u), SledModels.NAMES[sl.kind], 37 * u, NAVY)
+		_txt(Vector2(cx, r.position.y + 428 * u), SledModels.TAGLINES[sl.kind], 22 * u, col.darkened(0.2), 1, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 453 * u), "+  " + SledModels.PLUS[sl.kind], 19 * u, Color("2f8f4e"), 1, 0.0, true)
+		_txt(Vector2(cx, r.position.y + 475 * u), "–  " + SledModels.MINUS[sl.kind], 19 * u, Color("c4433a"), 1, 0.0, true)
+		for q in 5:
+			var y := r.position.y + (499 + q * 19) * u
+			_txt(Vector2(r.position.x + 32 * u, y), ["Vitesse", "Accélération", "Maniabilité", "Poids", "Drift"][q], 18 * u, NAVY, 0, 0.0, true)
 			for z in 5:
-				Hud.rbox(self, Rect2(r.position.x + (152 + z * 38) * u, y - 14 * u, 33 * u, 13 * u), col if z < SledModels.BARS[sl.kind][q] else Color("dbe6ef"), 3 * u, 0.2)
+				Hud.rbox(self, Rect2(r.position.x + (152 + z * 38) * u, y - 12 * u, 33 * u, 11 * u), col if z < SledModels.BARS[sl.kind][q] else Color("dbe6ef"), 3 * u, 0.2)
 		if sl.ready:
 			Hud.rbox(self, Rect2(r.position.x + 20 * u, r.end.y - 58 * u, cw - 40 * u, 46 * u), col, 10 * u)
 			_txt(Vector2(cx, r.end.y - 23 * u), "PRÊT !", 34 * u)
 		else:
 			_txt(Vector2(cx, r.end.y - 26 * u), "A / Espace / Entrée : prêt", 22 * u, NAVY, 1, 0.0, true)
 	draw_rect(Rect2(0, size.y - 98 * u, size.x, 98 * u), Color(NAVY, 0.9))
-	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : saut    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
-	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut, E : bonus          FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : grand saut    Y : figure    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : grand saut, W : figure, E : bonus      FLÈCHES   Gauche/Droite, Bas : drift, Haut : grand saut, Maj D : figure, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
 
 func _results(u: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.62))
@@ -156,9 +168,22 @@ func _results(u: float) -> void:
 		_txt(r.position + Vector2(68, 72) * u, Race.ORD[i], 60 * u)
 		_txt(r.position + Vector2(172, 50) * u, q.name, 42 * u, NAVY, 0)
 		_txt(r.position + Vector2(172, 82) * u, SledModels.NAMES[q.kind], 24 * u, Color("5d7690"), 0, 0.0, true)
-		_txt(r.position + Vector2(560, 66) * u, Hud.fmt(q.time) if q.time > 0 else "—", 42 * u, NAVY)
-		_txt(r.position + Vector2(730, 66) * u, "+%d" % q.pts, 42 * u, Color("2f9e55"))
+		_txt(r.position + Vector2(520, 66) * u, Hud.fmt(q.time) if q.time > 0 else "—", 42 * u, NAVY)
+		_txt(r.position + Vector2(790, 66) * u, "+%d" % q.pts, 42 * u, Color("2f9e55"))
+		_txt(r.position + Vector2(660, 62) * u, "%d" % q.style, 38 * u, Color("c98a00") if q.style > 0 else Color("a9b8c6"))
+		_txt(r.position + Vector2(660, 86) * u, "style", 18 * u, Color("5d7690"), 1, 0.0, true)
+		if q.prize:   # distinction du meilleur styliste
+			var bd := Rect2(r.position + Vector2(292, 20) * u, Vector2(158, 34) * u)
+			Hud.rbox(self, bd, GOLD, 8 * u, 0.2, 3 * u, NAVY)
+			_txt(bd.get_center() + Vector2(0, 8) * u, "PRIX DU STYLE", 22 * u, NAVY)
 		_txt(r.position + Vector2(925, 62) * u, "%d" % q.total, 52 * u, NAVY, 2)
 		_txt(r.position + Vector2(925, 86) * u, "cumul", 18 * u, Color("5d7690"), 2, 0.0, true)
-	_txt(Vector2(size.x * 0.5, 750 * u), "A / Espace / Entrée : REVANCHE", 44 * u, Color.WHITE, 1, 14 * u)
-	_txt(Vector2(size.x * 0.5, 800 * u), "B / Q / Retour : changer de traîneau", 28 * u, Color("cfe5f4"), 1, 8 * u, true)
+	# classement de style, distinct de la course
+	var sb := Rect2(size.x * 0.5 - 480 * u, 680 * u, 960 * u, 46 * u)
+	Hud.rbox(self, sb, GOLD, 12 * u)
+	_txt(sb.position + Vector2(20, 33) * u, "STYLE", 32 * u, NAVY, 0)
+	for i in main.style_results.size():
+		var q: Dictionary = main.style_results[i]
+		_txt(sb.position + Vector2(220 + i * 212, 32) * u, "%s  %s  %d" % [Race.ORD[i], q.name, q.style], 26 * u, NAVY if i == 0 else Color(NAVY, 0.75), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, 772 * u), "A / Espace / Entrée : REVANCHE", 44 * u, Color.WHITE, 1, 14 * u)
+	_txt(Vector2(size.x * 0.5, 816 * u), "B / Q / Retour : changer de traîneau", 28 * u, Color("cfe5f4"), 1, 8 * u, true)
