@@ -1,13 +1,17 @@
 extends Node
-## Flux du jeu : titre -> choix des traîneaux -> descente -> pointage -> revanche.
+## Flux du jeu : titre -> choix de la piste -> choix des traîneaux -> descente -> pointage -> revanche.
 
 const POINTS := [10, 6, 4, 2]
 
-enum { TITLE, SELECT, RACE, RESULTS }
+enum { TITLE, SELECT, RACE, RESULTS, COURSE }
 
 var state := TITLE
 var world: Node3D
 var track: Track
+var piste := 0            # piste chargée (Courses.IDS)
+var pick := 0             # piste survolée à l'écran de choix
+var sets := {}            # pistes déjà construites : numéro -> {root, track}
+var _load_wait := 0       # images à attendre avant de construire (le temps d'afficher « Chargement »)
 var race: Race
 var devices := {}          # dev -> PlayerInput
 var slots := []            # joueurs inscrits : {input, kind, ready}
@@ -32,10 +36,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	world = Node3D.new()
 	add_child(world)
-	track = Track.new()
-	world.add_child(track)
-	track.build_meshes()
-	Decor.build_world(world, track)
+	if "--sim" in " ".join(OS.get_cmdline_user_args()):   # réglage : la piste seule, sans décor
+		track = Track.new(Courses.make(maxi(0, Courses.from_args())))
+		world.add_child(track)
+	else:
+		load_piste(maxi(0, Courses.from_args()))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	grid = Control.new()
@@ -67,6 +72,10 @@ func _ready() -> void:
 			page = a.get_slice("=", 1)
 	if _auto > 0:
 		start_race()
+	elif page == "course":
+		_goto_title()
+		slots.append({input = PlayerInput.new(-1), kind = 0, ready = false})
+		_goto_course()
 	elif page == "select" or page == "results":
 		_goto_title()
 		for i in 3:
@@ -114,6 +123,7 @@ func _process(dt: float) -> void:
 		return
 	match state:
 		TITLE: _title()
+		COURSE: _course()
 		SELECT: _select()
 		RACE: _race()
 		RESULTS: _on_results()
@@ -157,9 +167,61 @@ func _title() -> void:
 	if p:
 		Sfx.play("ui")
 		slots.append({input = p, kind = 0, ready = false})
-		_goto_select()
+		_goto_course()
 	elif devices[PlayerInput.KB1].just("pause"):
 		get_tree().quit()
+
+## Met une piste en scène ; chacune n'est construite qu'une fois.
+func load_piste(i: int) -> void:
+	if track and piste == i:
+		return
+	if sets.has(piste):
+		world.remove_child(sets[piste].root)
+	piste = i
+	if not sets.has(i):
+		var r := Node3D.new()
+		var t := Track.new(Courses.make(i))
+		r.add_child(t)
+		t.build_meshes()
+		t.course.build(r, t)
+		sets[i] = {root = r, track = t}
+	world.add_child(sets[i].root)
+	track = sets[i].track
+
+func _goto_course() -> void:
+	state = COURSE
+	pick = piste
+	_load_wait = 0
+	_clear_race()
+	overlay.drop_previews()
+	overlay.t0 = 0.0
+	Sfx.music(true)
+
+func _course() -> void:
+	if _load_wait > 0:
+		_load_wait -= 1
+		if _load_wait == 0:
+			load_piste(pick)
+			_goto_select()
+		return
+	for d in devices:
+		var p: PlayerInput = devices[d]
+		if p.just("left") or p.just("right"):
+			pick = posmod(pick + (1 if p.just("right") else -1), Courses.IDS.size())
+			Sfx.play("ui")
+		elif p.just("ok"):
+			Sfx.play("pickup")
+			if _slot_of(p) < 0 and slots.size() < 4:
+				slots.append({input = p, kind = slots.size() % 4, ready = false})
+			_load_wait = 3
+			return
+		elif p.just("back"):
+			Sfx.play("drop")
+			_goto_title()
+			return
+
+func loading() -> bool:
+	return _load_wait > 0
 
 func _goto_select() -> void:
 	state = SELECT
@@ -196,8 +258,9 @@ func _select() -> void:
 			elif p.just("back"):
 				slots.remove_at(i)
 				Sfx.play("drop")
-				if slots.is_empty():
-					_goto_title()
+				if slots.is_empty():   # J1 recule : on revient au choix de la piste
+					slots.append({input = p, kind = sl.kind, ready = false})
+					_goto_course()
 				return
 		elif p.just("back"):
 			sl.ready = false
@@ -322,7 +385,7 @@ func _on_over(res: Array) -> void:
 		totals[r.index] += POINTS[r.place - 1]
 		style_totals[r.index] += r.style
 		last_results.append({name = "J%d" % (r.index + 1) if r.is_human else "CPU %d" % (r.index + 1), color = r.color, kind = r.kind,
-			place = r.place, time = r.finish_time if r.finished else -1.0, pts = POINTS[r.place - 1], total = totals[r.index], style = r.style, style_total = style_totals[r.index], prize = false})
+			place = r.place, time = r.finish_time if r.finished and not r.out else -1.0, out = r.out, pts = POINTS[r.place - 1], total = totals[r.index], style = r.style, style_total = style_totals[r.index], prize = false})
 	# classement de style, distinct de la course : le premier reçoit le Prix du style
 	style_results = last_results.duplicate()
 	style_results.sort_custom(func(a, b): return a.style > b.style or (a.style == b.style and a.place < b.place))
@@ -337,6 +400,11 @@ func _on_results() -> void:
 	if _any("ok"):
 		Sfx.play("ui")
 		start_race()
+	elif _any("trick") and not slots.is_empty():
+		Sfx.play("ui")
+		for sl in slots:
+			sl.ready = false
+		_goto_course()
 	elif _any("back"):
 		Sfx.play("ui")
 		for sl in slots:
@@ -410,7 +478,7 @@ func _simulate(n: int) -> void:
 					m[r][2] += 1.0 / 60.0
 				elif track.grade_at(r.s) > 0.4 and not r.finished:
 					m[r][3] += 1.0 / 60.0
-				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
+				if r.s > track.course.ramp_a + 65.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
 				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < track.length - 40:
 					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
@@ -419,15 +487,15 @@ func _simulate(n: int) -> void:
 			for i in 4:
 				prof[r.kind][i] += m[r][i]
 			runs[r.kind] += 1
-			sums[r.kind] += r.finish_time if r.finished else 60.0
+			sums[r.kind] += r.finish_time if r.finished and not r.out else 60.0
 			if r.place == 1:
 				wins[r.kind] += 1
-			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL", "SNOWR", "TROTT", "TUBE", "BOB", "LUGE"][r.kind], r.place, r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
+			line += "[%s %de %.2f %s] " % [["TROIS", "SOUC", "TRAINE", "SKEL", "SNOWR", "TROTT", "TUBE", "BOB", "LUGE"][r.kind], r.place, -1.0 if r.out else r.finish_time, str(log[r]).replace("\"", "").replace(" ", "")]
 		if lv >= 0:
 			var hero := race.racers[q % 4]
 			var best := 99.0
 			for r in race.racers:
-				if r != hero and r.finished:
+				if r != hero and r.finished and not r.out:
 					best = minf(best, r.finish_time)
 			ref[0] += 1 if hero.place == 1 else 0
 			ref[1] += (best - hero.finish_time) / n

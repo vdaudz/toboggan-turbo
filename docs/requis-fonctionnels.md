@@ -56,16 +56,26 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 
 ---
 
-## 5. Structure des Parties : Mode « Coupe »
+## 5. Structure des Parties : Mode « Coupe » (à venir)
 * Une coupe enchaîne **4 descentes distinctes (30 à 45 secondes chacune)**.
 * **Points par manche :** `1er = 10 pts`, `2e = 6 pts`, `3e = 4 pts`, `4e = 2 pts`.
 * **Rythme rapide :** Tableau des scores bref entre chaque piste et bouton **Revanche** instantané à la fin de la coupe.
 
-### Les 4 Pistes (Décors québécois)
+### Choix de la piste
+* Titre → **piste** → traîneaux → course. Vignette, description, difficulté en étoiles, tracé vu du ciel.
+* Après la course : revanche, autre traîneau ou autre piste.
+
+### Les pistes
 1. **Vieux-Québec & Le Carnaval** (≈ 45 s, fin de journée rosée) : murs de la haute-ville et porte Saint-Louis, arches lumineuses et raccourci sur les remparts, glissade de la Terrasse à quatre couloirs fermés (2e tiers), faux plat sur la promenade Dufferin au pied du Château Frontenac, virages serrés du Petit-Champlain, funiculaire, chute Montmorency, Place Royale.
-2. **Charlevoix — Descente Sauvage** : Forêt de conifères, vue sur le fleuve glacé, bosses naturelles et saut secret.
-3. **Parc Jean-Drapeau (Montréal)** : Couloirs parallèles, barrières orange, silhouette de la Biosphère et de la Grande Roue, section étroite en chicane.
-4. **Les Gorges de Glace** : Canyon gelé façon bobsleigh, bermes très relevées, tunnel de glace et longues zones de glace bleue.
+2. **Montréal** : mont Royal, centre-ville, Grande Roue du Vieux-Port, ruelles étroites de Rosemont et leurs triplex à escaliers. Faux plat où l'élan s'épuise : chacun repart en poussant, comme au départ. Plongeon final vers le Stade olympique.
+3. **Charlevoix** : le Massif, large et rapide, face au fleuve glacé : baleines, traversier, cargos. Skieurs décoratifs. Saut secret. Arrivée dans un petit village au bord de la plage gelée.
+4. **Tremblant** : sommet semi-alpin, forêt, snowpark (trois lignes de sauts, boîtes à glisser), village coloré en bas.
+5. **Whistler** : la plus difficile. Bol très large, sillons dans la poudreuse, falaises, couloir exposé en entonnoir, rochers et sapins.
+6. **Les Gorges de Glace** (à venir) : canyon gelé façon bobsleigh, bermes très relevées, tunnel de glace et longues zones de glace bleue.
+
+### Avalanche (Whistler)
+* Elle suit la course. Le pilote rattrapé est **éliminé** : classé dernier, il regarde le meneur jusqu'à la fin.
+* Alerte à l'écran et tremblement quand elle approche.
 
 ---
 

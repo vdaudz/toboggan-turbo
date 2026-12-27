@@ -84,6 +84,8 @@ var pace := 1.0          # rythme général selon la difficulté des CPU
 var locked := true
 var bump_cd := 0.0
 var crashed := false
+var out := false         # emporté par l'avalanche
+var warned := false      # déjà prévenu que l'avalanche approche
 var steer_smooth := 0.0
 var shake := 0.0
 var line_t := 0.0      # temps passé sur la bonne ligne dans le virage
@@ -129,12 +131,19 @@ var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
 var _wall_cd := 0.0
 var _t := 0.0
 
+var dive := 1.0         # élan dans les plongeons, selon le traîneau et la piste
+var soft := 1.0         # vitesse gardée dans la poudreuse, selon le traîneau et la piste
+var trail: Trail       # sillon dans la poudreuse (pistes « trails »)
+
 func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
+	add_to_group("racers")
 	track = t
 	index = idx
 	kind = k
 	is_human = human
 	stats = STATS[k]
+	soft = stats.powder if t.course.soft == 1.0 else lerpf(0.78, stats.powder, t.course.soft)
+	dive = stats.dive if t.course.dive == 1.0 else lerpf(1.0, stats.dive, t.course.dive)
 	color = COLORS[idx]
 	model = SledModels.make(k, color)
 	_tilt = Node3D.new()
@@ -159,6 +168,11 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	add_child(tag)
 	_snow = Fx.powder_trail()
 	add_child(_snow)
+	if t.course.trails and DisplayServer.get_name() != "headless":
+		trail = Trail.new()
+		trail.top_level = true
+		trail.setup(t)
+		add_child(trail)
 	_chips = Fx.ice_chips()
 	add_child(_chips)
 	_shield = MeshInstance3D.new()
@@ -242,7 +256,7 @@ func hit(sev: float) -> bool:
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
-	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf"]:
+	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf", "push_t"]:
 		set(q, maxf(0.0, get(q) - dt))
 	shake = maxf(0.0, shake - dt * 2.5)
 	if boost_t <= 0.0:
@@ -316,13 +330,13 @@ func tick(dt: float, lead_s: float) -> void:
 			ice_t = 1.0
 		var pw := track.powder(s, d)
 		in_powder = pw > 0.5
-		var vt: float = stats.vmax * skill * lerpf(1.0, stats.powder, pw if boost_t <= 0.0 else pw * 0.4)
+		var vt: float = stats.vmax * skill * lerpf(1.0, soft, pw if boost_t <= 0.0 else pw * 0.4)
 		# montagnes russes : la pente donne la vitesse, l'élan se conserve ensuite
 		var gr := track.grade_at(s)
 		var drag := track.drag_at(s)   # neige foulée, virages serrés : l'élan s'y perd pour tous
 		vt -= stats.scrub * absf(track.bank_at(s)) * (1.0 - 1.1 * drag) + 6.0 * drag
 		# (le plat ne pénalise pas : seules les montées ralentissent)
-		vt += clampf((gr - 0.15) * 50.0, 0.0, 24.0) * stats.dive + clampf(gr * 35.0, -5.0, 0.0)
+		vt += clampf((gr - 0.15) * 50.0, 0.0, 24.0) * dive + clampf(gr * 35.0, -5.0, 0.0)
 		if gr > 0.40 and not diving:
 			event.emit("dive", self, 1.0)
 		diving = gr > 0.40
@@ -341,10 +355,17 @@ func tick(dt: float, lead_s: float) -> void:
 			vt *= 0.45
 		if slow_t > 0.0:
 			vt *= 0.6
+		var tired := track.course.push_a > 0.0 and not finished and s > track.course.push_a and s < track.course.push_b
+		if tired:
+			vt = _push_zone(vt)
+			if vf > vt and not _pushed:
+				vf -= (vf - vt) * 1.5 * dt
+		else:
+			_pushed = false
 		if finished:
 			vt *= clampf((track.length - 8.0 - s) / 60.0, 0.34, 0.9)   # encore assez d'élan pour une vraie culbute
 		if vf < vt:
-			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
+			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 or push_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
 		else:
 			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30 + 0.75 * drag)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
 		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
@@ -354,7 +375,7 @@ func tick(dt: float, lead_s: float) -> void:
 	else:   # en vol au-dessus d'un plongeon, la gravité continue de lancer le traîneau
 		var gr := track.grade_at(s)
 		if gr > 0.25 and stun_t <= 0.0:
-			vf += minf(26.0, 15.0 * stats.dive * stats.dive) * gr * dt * clampf(((stats.vmax * skill + 24.0 * stats.dive) * pace - vf) / 6.0, 0.0, 1.0)
+			vf += minf(26.0, 15.0 * dive * dive) * gr * dt * clampf(((stats.vmax * skill + 24.0 * dive) * pace - vf) / 6.0, 0.0, 1.0)
 	vel = f * vf + side * vs
 	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
 		var tr := track.right(s)
@@ -383,7 +404,7 @@ func tick(dt: float, lead_s: float) -> void:
 		if lane < 0:
 			lane = track.lane_of(nd)
 		var mid := track.lane_center(lane)
-		var room := lerpf(Track.LANE_W * 0.5, Track.LANE_W * 0.5 - RADIUS, smoothstep(0.0, 16.0, ns - Track.LANE_A))
+		var room := lerpf(Track.LANE_W * 0.5, Track.LANE_W * 0.5 - RADIUS, smoothstep(0.0, 16.0, ns - track.course.lane_a))
 		if absf(nd - mid) > room:
 			nd = clampf(nd, mid - room, mid + room)
 			var tr := track.right(ns)
@@ -425,7 +446,8 @@ func tick(dt: float, lead_s: float) -> void:
 	if grounded:
 		var ball := pos.y + vy * dt - 0.5 * GRAVITY * dt * dt
 		var crest := _crest_lift(ns, nd, v)
-		var stuck := _stick_t > 0.0 or (ns > Track.SLIDE_A - 40.0 and ns < Track.SLIDE_B)   # la glissade se prend au sol
+		var on_box := track.on_box(ns, nd)
+		var stuck := _stick_t > 0.0 or on_box or (ns > track.course.slide_a - 40.0 and ns < track.course.slide_b)   # la glissade se prend au sol
 		if not stuck and (ball > g + 0.05 or crest):
 			if crest:
 				_air_cd = 1.0   # il garde sa vitesse verticale réelle : aucune poussée
@@ -456,13 +478,43 @@ func tick(dt: float, lead_s: float) -> void:
 	s = ns
 	d = nd
 	_tricks(dt)
+	_slide_box(dt)
+
+## Module de snowpark : le glisser presque d'un bout à l'autre donne du style et un petit élan.
+var _box_t := 0.0
+func _slide_box(dt: float) -> void:
+	if grounded and stun_t <= 0.0 and track.on_box(s, d):
+		_box_t += dt * speed()
+	elif _box_t > 0.0:
+		if _box_t > 9.0 and stun_t <= 0.0 and not finished:
+			style += 60
+			add_boost(0.45, 4.0)
+			event.emit("box", self, 60.0)
+		_box_t = 0.0
+
+## Faux plat : l'élan s'épuise, le pilote descend et repart en poussant, comme au départ.
+const PUSH_V := 11.0         # vitesse à laquelle le bolide s'essouffle, m/s
+const PUSH_GO := 19.0        # vitesse atteinte en poussant
+var push_t := 0.0
+var _pushed := false
+
+func _push_zone(vt: float) -> float:
+	var c := track.course
+	if not _pushed:
+		if grounded and stun_t <= 0.0 and (speed() < PUSH_V + 3.0 or s > c.push_b - 36.0):
+			_pushed = true
+			push_t = RiderRig.START
+			ready_start(true)
+			event.emit("push", self, 1.0)
+		return minf(vt, PUSH_V)
+	return minf(vt, PUSH_GO + boost_power * 0.4) if push_t > 0.0 else vt
 
 ## Une crête nous lâche-t-elle ici ? Le traîneau épouse d'abord l'arrondi, puis
 ## s'envole dès que la pente restante correspond à ce que sa vitesse peut franchir.
 func _crest_lift(ns: float, nd: float, v: float) -> bool:
 	if finished or _air_cd > 0.0 or v * v * -track.vcurv_at(ns) < AIR_G * 1.3:
 		return false
-	for q in Track.KICKERS:   # un tremplin arrive : c'est lui qui lancera
+	for q in track.course.kickers:   # un tremplin arrive : c'est lui qui lancera
 		if ns > q[0] - 35.0 and ns < q[1] and nd > q[3] and nd < q[4]:
 			return false
 	var here := track.grade_at(ns)
@@ -480,7 +532,7 @@ func _along(at: float) -> Vector3:
 ## si le relief donnerait un vol plus long qu'AIR_MAX.
 ## Sur la lèvre d'un tremplin ?
 func on_kicker(ns: float, nd: float) -> bool:
-	for q in Track.KICKERS:
+	for q in track.course.kickers:
 		if ns > q[0] and ns < q[1] + 4.0 and nd > q[3] - 0.5 and nd < q[4] + 0.5:
 			return true
 	return false
@@ -659,7 +711,21 @@ func _surface_basis() -> Basis:
 func surface_up() -> Vector3:
 	return _basis.y
 
+## Emporté par l'avalanche : la descente s'arrête là.
+func bury() -> void:
+	out = true
+	finished = true   # plus rien ne l'atteint
+	crashed = true
+	_trick_stop()
+	vel = Vector3.ZERO
+	drift_dir = 0
+	visible = false
+	_snow.emitting = false
+	_chips.emitting = false
+
 func visual(dt: float) -> void:
+	if out:
+		return
 	if not crashed:
 		_basis = _basis.slerp(_surface_basis(), 1.0 - exp(-(14.0 if grounded else 5.0) * dt)).orthonormalized()
 	_apply_visual(dt)
@@ -670,6 +736,8 @@ func visual(dt: float) -> void:
 	_snow.scale_amount_min = 0.7 if strong else 0.25
 	_snow.initial_velocity_max = 5.0 if strong else 2.0
 	_chips.emitting = grounded and v > 8.0 and on_ice
+	if trail:
+		trail.push(s, d, grounded and not crashed and track.powder(s, d) > 0.3)
 	_shield.visible = shield_t > 0.0 and (shield_t > 1.0 or fmod(shield_t, 0.2) > 0.08)
 	_shield.rotation.y += dt * 2.0
 
@@ -742,8 +810,11 @@ func _saucer(dt: float) -> float:
 var _start_t := RiderRig.START
 var _mate: RiderRig
 
-func ready_start() -> void:
+var _again := false   # relance en pleine course : on part de la position assise
+
+func ready_start(again := false) -> void:
 	_start_t = 0.0
+	_again = again
 	if kind == 7 and _mate == null:
 		_mate = RiderRig.new()
 		model.add_child(_mate)
@@ -764,14 +835,15 @@ func _pose_start(rider: Node3D, sled: Node3D, dt: float) -> void:
 	rider.visible = not on
 	if on:
 		_rig.position = Vector3.ZERO
-		_rig.show_pose(RiderRig.start_pose(kind, _start_t, _t + index * 0.7))
-		sled.transform = RiderRig.start_sled(kind, _start_t)
+		var blend := smoothstep(0.0, 0.35, _start_t) if _again else 1.0
+		_rig.show_pose(RiderRig._mix(RiderRig.seated_pose(kind), RiderRig.start_pose(kind, _start_t, _t + index * 0.7), blend))
+		sled.transform = Transform3D.IDENTITY.interpolate_with(RiderRig.start_sled(kind, _start_t), blend)
 		_sauc_wait = maxf(_sauc_wait, 0.4)   # la soucoupe pivotera après
 	if _mate:
 		(sled.get_node("Mate") as Node3D).visible = not on
 		_mate.visible = on
 		if on:
-			_mate.show_pose(RiderRig.start_pose(kind, _start_t, _t + 0.4, true))
+			_mate.show_pose(RiderRig._mix(RiderRig.mate_pose(), RiderRig.start_pose(kind, _start_t, _t + 0.4, true), smoothstep(0.0, 0.35, _start_t) if _again else 1.0))
 		else:
 			_mate.queue_free()
 			_mate = null

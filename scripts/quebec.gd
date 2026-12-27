@@ -1,34 +1,14 @@
 class_name Quebec
-extends RefCounted
+extends Scenery
 ## Vieux-Québec, ambiance fin de journée : murs et porte de la haute-ville, glissade de la
 ## Terrasse, promenade Dufferin et Château, Petit-Champlain, funiculaire, Place Royale.
-## Repère local des objets : x vers la droite de la piste, y en haut, +z vers le départ
-## (une façade tournée vers +z regarde donc les pilotes qui arrivent).
-
-const SNOW := Color("f1f7fc")
-const STONE := Color("90929a")
-const BRICK := Color("a0604a")
-const COPPER := Color("5f9c86")
-const IRON := Color("26332f")
-const LIT := Color("ffce73")
-const WARM := Color("ffb347")
-const TRIM := Color("dccfb8")
-
-var t: Track
-var root: Node3D
-var k: MeshKit      # matière
-var g: MeshKit      # lumière
-var halos := []     # [position, rayon, couleur]
-var firs := []      # sapins illuminés
-var folk := []      # promeneurs : [position, cap]
-var rng := RandomNumberGenerator.new()
-
-func _init(track: Track, to: Node3D) -> void:
-	t = track
-	root = to
-	rng.seed = 1608
 
 func build() -> void:
+	Decor.sky(root)
+	_river(root, t)
+	root.add_child(_structures(t))
+	Decor.start_deck(root, t)
+	Decor.finish_arch(root, t)
 	for f in [_haute_ville, _bastion, _slide, _terrace, _chateau, _rink, _petit_champlain, _funicular, _place_royale]:
 		k = MeshKit.new(0.03)
 		g = MeshKit.new(0.0)
@@ -38,127 +18,42 @@ func build() -> void:
 			root.add_child(g.node(true, false))
 	_lit_firs()
 	_halos()
+	_montmorency(root, t)
+	_tunnel(root, t)
+	_lights(root, t)
+	_woods()
+	Decor.crowd(root, t, folk, [[14, 58, 44], [120, 235, 50], [250, 345, 60], [355, 460, 40], [612, 690, 40], [735, 850, 40], [866, 960, 44], [1064, 1200, 50], [1210, 1330, 46],
+			[1345, 1520, 90], [1536, 1660, 40], [1668, 1790, 44], [1838, 1920, 40], [1975, 2095, 34], [2162, 2222, 30], [2262, 2428, 130]])
+	_signs(root, t)
+	Decor.chevrons(root, t, [[156, 240, -1.0], [356, 462, 1.0], [740, 842, -1.0], [1670, 1724, 1.0], [1732, 1788, -1.0], [1980, 2096, 1.0], [2164, 2214, -1.0]])
+
+func _woods() -> void:
+	var va := CourseQuebec.VILLAGE_A - 20.0
+	var vb := CourseQuebec.VILLAGE_B + 8.0
+	Decor.forest(root, t, {
+		out = keep_out(t),
+		back = func(s: float, side: float) -> float:
+			var b := 15.0 if s < 122.0 or (s > 145.0 and s < 345.0) or (s > va and s < vb) or s > 2246.0 else 0.0   # murs et maisons
+			return b + (6.0 if side > 0 and s > CourseQuebec.RAMP_A - 30 and s < CourseQuebec.RAMP_B + 40 else 0.0),
+		ok = func(s: float, _side: float, far: float, _p: Vector3) -> bool: return not (s > CourseQuebec.FALL_A and s < CourseQuebec.FALL_A + 110.0 and far < 46.0),
+		rock_ok = func(s: float, _p: Vector3) -> bool: return s > 125.0 and (s < va or s > vb) and s < 2244.0,
+	})
 
 ## Zones où la forêt et les rochers n'ont pas leur place.
 static func keep_out(t: Track) -> Array:
 	var out := []
-	for z in [[Track.CHATEAU_S, -56.0, 74.0], [Track.CHATEAU_S, 30.0, 24.0], [2165.0, 0.0, 0.0]]:
+	for z in [[CourseQuebec.CHATEAU_S, -56.0, 74.0], [CourseQuebec.CHATEAU_S, 30.0, 24.0], [2165.0, 0.0, 0.0]]:
 		if z[2] > 0.0:
 			out.append([t.center(z[0]) + t.right(z[0]) * z[1], z[2]])
 	out.append([_ahead(t, 2166.0, 82.0), 34.0])
 	out.append([_bastion_at(t), 24.0])
-	for i in range(int(Track.TERRACE_A), int(Track.TERRACE_B), 14):
+	for i in range(int(CourseQuebec.TERRACE_A), int(CourseQuebec.TERRACE_B), 14):
 		out.append([t.center(i) + t.right(i) * -26.0, 17.0])
 	return out
-
-static func _ahead(t: Track, s: float, m: float) -> Vector3:
-	return t.center(s) + t.forward(s) * m
 
 static func _bastion_at(t: Track) -> Vector3:   # centre de la grande épingle
 	var p := t.center(790.0) + t.right(790.0) * 38.0
 	return p
-
-func _at(s: float, d := 0.0, up := 0.0) -> Transform3D:
-	var c := t.center(s) + t.right(s) * d
-	return Transform3D(Basis(Vector3.UP, t.yaw_at(s)), c + Vector3.UP * up)
-
-func _use(xf: Transform3D) -> void:
-	k.xf = xf
-	g.xf = xf
-
-func _facing(xf: Transform3D, a: float) -> Transform3D:
-	return xf * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
-
-func _halo(p: Vector3, r: float, c := WARM) -> void:
-	halos.append([g.xf * p, r, c])
-
-func _edge(s: float, side: float) -> float:
-	return t.half_width(s) if side < 0.0 else t.right_edge(s)
-
-func _edge_y(s: float, side: float) -> float:   # neige au bord de la piste, par rapport à l'axe
-	return t.height(s, side * _edge(s, side)) - t.center_y(s)
-
-# ------------------------------------------------------------ pièces détachées
-
-## Mur de fortification qui suit la piste, avec créneaux et neige sur le dessus.
-func _wall(s0: float, s1: float, side: float, off: float, h: float, deep := 12.0) -> void:
-	_use(Transform3D.IDENTITY)
-	var n := maxi(1, int((s1 - s0) / 5.0))
-	var th := 2.4
-	var P := func(s: float, o: float, y: float) -> Vector3:
-		return t.center(s) + t.right(s) * side * (_edge(s, side) + off + o) + Vector3.UP * (_edge_y(s, side) + y)
-	for i in n:
-		var a := lerpf(s0, s1, float(i) / n)
-		var b := lerpf(s0, s1, float(i + 1) / n)
-		var mid: Vector3 = P.call((a + b) * 0.5, th * 0.5, h * 0.5)
-		var rows := 5
-		for r in rows:   # assises ; le pied du mur est un peu plus large
-			var y0 := lerpf(-3.0, h, float(r) / rows)
-			var y1 := lerpf(-3.0, h, float(r + 1) / rows)
-			var o0 := -0.7 * (1.0 - float(r) / rows)
-			var o1 := -0.7 * (1.0 - float(r + 1) / rows)
-			var c := STONE.darkened(0.12).lerp(STONE.lightened(0.10), rng.randf())
-			k.quad(P.call(a, o0, y0), P.call(b, o0, y0), P.call(b, o1, y1), P.call(a, o1, y1), c, mid)
-		k.quad(P.call(a, -0.2, h), P.call(b, -0.2, h), P.call(b, th, h), P.call(a, th, h), SNOW, mid)
-		k.quad(P.call(a, th, h), P.call(b, th, h), P.call(b, th + 1.0, -deep), P.call(a, th + 1.0, -deep), STONE.darkened(0.12), mid)
-		for m in 2:   # créneaux
-			var c0 := lerpf(a, b, 0.5 * m + 0.08)
-			var c1 := lerpf(a, b, 0.5 * m + 0.36)
-			var f0: Vector3 = P.call(c0, -0.2, h)
-			var f1: Vector3 = P.call(c1, -0.2, h)
-			var b0: Vector3 = P.call(c0, 0.7, h)
-			var b1: Vector3 = P.call(c1, 0.7, h)
-			var u := Vector3.UP * 1.25
-			var q := (f0 + b1) * 0.5 + u * 0.5
-			for e in [[f0, f1], [f1, b1], [b1, b0], [b0, f0]]:
-				k.quad(e[0], e[1], e[1] + u, e[0] + u, STONE.lightened(0.06), q)
-			k.quad(f0 + u, f1 + u, b1 + u, b0 + u, SNOW, q)
-	for e in [[s0, s0 + 3.0], [s1, s1 - 3.0]]:   # bouts
-		var q: Vector3 = P.call(e[1], th * 0.5, 0.0)
-		k.quad(P.call(e[0], -0.7, -3.0), P.call(e[0], th + 1.0, -3.0), P.call(e[0], th, h), P.call(e[0], -0.2, h), STONE, q)
-
-## Tour ronde en pierre, toit conique vert-de-gris enneigé.
-func _tower(p: Vector3, r: float, h: float, roof: float, foot := 14.0) -> void:
-	k.cyl(p - Vector3.UP * foot, p + Vector3.UP * h * 0.35, r * 1.10, r, 12, STONE.darkened(0.08))
-	k.cyl(p + Vector3.UP * h * 0.35, p + Vector3.UP * h, r, r, 12, STONE)
-	k.cyl(p + Vector3.UP * h, p + Vector3.UP * (h + 1.3), r * 1.16, r * 1.16, 12, STONE.lightened(0.08))
-	k.cyl(p + Vector3.UP * (h + 1.3), p + Vector3.UP * (h + 1.3 + roof), r * 1.22, 0.05, 12, COPPER)
-	k.cyl(p + Vector3.UP * (h + 1.25), p + Vector3.UP * (h + 1.3 + roof * 0.24), r * 1.26, r * 0.96, 12, SNOW)
-	k.cyl(p + Vector3.UP * (h + roof), p + Vector3.UP * (h + roof + 3.4), 0.10, 0.06, 4, Color("e8c55a"))
-	for a in 4:
-		var d := Vector3(sin(a * TAU / 4 + 0.4), 0, cos(a * TAU / 4 + 0.4))
-		g.xf = k.xf * Transform3D(Basis(Vector3.UP, a * TAU / 4 + 0.4), p + d * r * 1.0 + Vector3.UP * h * 0.62)
-		g.box(Vector3.ZERO, Vector3(0.55, 1.7, 0.16), LIT)
-	g.xf = k.xf
-
-func _flag(p: Vector3, h: float, kind: String, s := 1.0) -> void:
-	k.cyl(p, p + Vector3.UP * h, 0.09 * s, 0.06 * s, 5, Color("e8e8ea"))
-	var w := 3.0 * s
-	var hh := 1.8 * s
-	var o := p + Vector3(w * 0.5, h - hh * 0.6, 0)
-	if kind == "canada":
-		k.box(o, Vector3(w, hh, 0.07), Color.WHITE)
-		for x in [-0.375, 0.375]:
-			k.box(o + Vector3(x * w, 0, 0), Vector3(w * 0.25, hh, 0.10), Color("d8262e"))
-		k.box(o + Vector3(0, 0.05, 0), Vector3(w * 0.24, w * 0.24, 0.10), Color("d8262e"), Vector2(0.15, 1.0))
-	else:   # fleurdelisé
-		k.box(o, Vector3(w, hh, 0.07), Color("1f56b0"))
-		k.box(o, Vector3(w, hh * 0.18, 0.10), Color.WHITE)
-		k.box(o, Vector3(w * 0.12, hh, 0.10), Color.WHITE)
-		for x in [-0.28, 0.28]:
-			for y in [-0.3, 0.3]:
-				k.box(o + Vector3(x * w, y * hh, 0), Vector3(0.22, 0.40, 0.11) * s, Color.WHITE, Vector2(0.2, 1.0))
-
-func _lamp(p: Vector3, h := 4.6) -> void:   # lampadaire de fonte à trois globes
-	k.cyl(p - Vector3.UP * 2.0, p + Vector3.UP * 0.7, 0.20, 0.15, 6, IRON)
-	k.cyl(p + Vector3.UP * 0.7, p + Vector3.UP * h, 0.08, 0.06, 5, IRON)
-	k.box(p + Vector3.UP * (h - 0.35), Vector3(1.3, 0.08, 0.08), IRON)
-	for q in [Vector3(-0.62, h - 0.05, 0), Vector3(0.62, h - 0.05, 0), Vector3(0, h + 0.3, 0)]:
-		g.ball(p + q, Vector3.ONE * 0.25, Color("ffe6b0"), 3, 7)
-	_halo(p + Vector3.UP * h, 2.6)
-
-func _fir(p: Vector3, s := 1.0) -> void:
-	firs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), k.xf * p))
 
 ## Pavillon octogonal de la Terrasse, toit pointu.
 func _kiosk(p: Vector3, col: Color, r := 3.4) -> void:
@@ -178,33 +73,6 @@ func _kiosk(p: Vector3, col: Color, r := 3.4) -> void:
 	k.ball(p + Vector3.UP * 8.0, Vector3.ONE * 0.22, Color("e8c55a"), 3, 6)
 	g.ball(p + Vector3.UP * 3.2, Vector3.ONE * 0.32, Color("ffe6b0"), 3, 7)
 	_halo(p + Vector3.UP * 3.0, 3.6)
-
-## Ampoules sur un fil entre deux points.
-func _string(a: Vector3, b: Vector3, sag: float, n: int, cols: Array) -> void:
-	var path := []
-	for i in n + 1:
-		var q := float(i) / n
-		var p := a.lerp(b, q) - Vector3.UP * sag * 4.0 * q * (1.0 - q)
-		path.append(p)
-		if i > 0 and i < n:
-			g.ball(p - Vector3.UP * 0.2, Vector3.ONE * 0.17, cols[i % cols.size()], 2, 5)
-	k.tube(path, 0.03, Color("20242b"), 3)
-
-func _roofed(p: Vector3, sz: Vector3, roof: float, wall: Color, rc: Color, top := Vector2(0.55, 0.12)) -> void:
-	k.box(p + Vector3(0, sz.y * 0.5, 0), sz, wall)
-	k.box(p + Vector3(0, sz.y + 0.35, 0), Vector3(sz.x + 1.0, 0.7, sz.z + 1.0), TRIM)
-	k.box(p + Vector3(0, sz.y + 0.7 + roof * 0.5, 0), Vector3(sz.x + 0.6, roof, sz.z + 0.6), rc, top)
-	k.box(p + Vector3(0, sz.y + 0.72 + roof, 0), Vector3((sz.x + 0.6) * top.x + 0.5, 0.4, (sz.z + 0.6) * top.y + 0.5), SNOW)
-
-func _windows(p: Vector3, w: float, h: float, z: float, cols: int, rows: int, share := 0.55) -> void:
-	for i in cols:
-		for j in rows:
-			var q := p + Vector3((i + 0.5) / cols * w - w * 0.5, (j + 0.6) / rows * h, z)
-			k.box(q, Vector3(1.2, 2.0, 0.3), TRIM)
-			if rng.randf() < share:
-				g.box(q + Vector3(0, 0, 0.12), Vector3(0.8, 1.55, 0.2), LIT.lerp(Color("ff9a4a"), rng.randf() * 0.5))
-			else:
-				k.box(q + Vector3(0, 0, 0.12), Vector3(0.8, 1.55, 0.2), Color("39465f"))
 
 # ------------------------------------------------------------ haute-ville
 
@@ -321,11 +189,11 @@ func _slide() -> void:
 	# bourrelets de neige entre les couloirs
 	for l in Track.LANES - 1:
 		var d := (l + 1 - Track.LANES * 0.5) * Track.LANE_W
-		var s := Track.LANE_A
-		while s < Track.LANE_B:
-			var e := minf(s + 3.5, Track.LANE_B)
+		var s := CourseQuebec.LANE_A
+		while s < CourseQuebec.LANE_B:
+			var e := minf(s + 3.5, CourseQuebec.LANE_B)
 			var P := func(q: float, x: float, y: float) -> Vector3:
-				var f := smoothstep(0.0, 6.0, q - Track.LANE_A) * smoothstep(0.0, 6.0, Track.LANE_B - q)
+				var f := smoothstep(0.0, 6.0, q - CourseQuebec.LANE_A) * smoothstep(0.0, 6.0, CourseQuebec.LANE_B - q)
 				return t.point(q, d + x, y * f + 0.01)
 			var ref := t.point((s + e) * 0.5, d, -1.0)
 			var prof := [Vector2(-0.42, 0.0), Vector2(-0.18, 0.46), Vector2(0.18, 0.46), Vector2(0.42, 0.0)]
@@ -336,8 +204,8 @@ func _slide() -> void:
 			s = e
 	# clôtures de bois à trois lisses
 	for side in [-1.0, 1.0]:
-		var s := Track.SLIDE_A - 26.0
-		while s < Track.TERRACE_B - 24.0:
+		var s := CourseQuebec.SLIDE_A - 26.0
+		while s < CourseQuebec.TERRACE_B - 24.0:
 			var n := s + 4.0
 			var A: Vector3 = t.center(s) + t.right(s) * side * (_edge(s, side) + 1.5) + Vector3.UP * _edge_y(s, side)
 			var B: Vector3 = t.center(n) + t.right(n) * side * (_edge(n, side) + 1.5) + Vector3.UP * _edge_y(n, side)
@@ -347,7 +215,7 @@ func _slide() -> void:
 			s = n
 	# grandes arches d'acier gris, une lampe rouge ou orange de chaque côté
 	for i in 10:
-		var s := Track.SLIDE_A + 14.0 + i * 17.0
+		var s := CourseQuebec.SLIDE_A + 14.0 + i * 17.0
 		_use(_at(s))
 		var w := t.half_width(s) + 1.7
 		for z in [0.0, 1.5]:
@@ -363,7 +231,7 @@ func _slide() -> void:
 			g.ball(p + Vector3(0, -0.32, -0.7), Vector3.ONE * 0.24, Color("ff5a3a") if (i + j / 2) % 2 == 0 else Color("ffb347"), 3, 6)
 		_halo(Vector3(0, 7.2, -0.7), 3.0, Color("ff9a4a"))
 	# cabane de départ, à cheval sur les quatre couloirs
-	var s0 := Track.SLIDE_A - 4.0
+	var s0 := CourseQuebec.SLIDE_A - 4.0
 	_use(_at(s0))
 	var w0 := t.half_width(s0) + 2.4
 	for x in [-w0, w0]:
@@ -389,9 +257,9 @@ func _slide() -> void:
 func _terrace() -> void:
 	_use(Transform3D.IDENTITY)
 	var wood := Color("9a7a58")
-	var s := Track.TERRACE_A + 2.0
-	while s < Track.TERRACE_B - 10.0:
-		var e := minf(s + 5.0, Track.TERRACE_B - 10.0)
+	var s := CourseQuebec.TERRACE_A + 2.0
+	while s < CourseQuebec.TERRACE_B - 10.0:
+		var e := minf(s + 5.0, CourseQuebec.TERRACE_B - 10.0)
 		for q in [[-1.0, 3.4, 27.0], [1.0, 3.4, 14.0]]:   # tablier de bois : large côté Château, étroit côté ville
 			var P := func(x: float, o: float, y: float) -> Vector3:
 				return t.center(x) + t.right(x) * q[0] * (_edge(x, q[0]) + o) + Vector3.UP * (1.9 + y)
@@ -402,9 +270,9 @@ func _terrace() -> void:
 			k.quad(P.call(s, q[2], 0.0), P.call(e, q[2], 0.0), P.call(e, q[2] + 1.0, -16.0), P.call(s, q[2] + 1.0, -16.0), STONE.darkened(0.1), P.call(s, 0.0, -8.0))
 		s = e
 	# garde-corps de fonte côté ville
-	s = Track.TERRACE_A + 4.0
-	while s < Track.TERRACE_B - 16.0:
-		if absf(s + 2.0 - Track.CHATEAU_S) > 20.0:
+	s = CourseQuebec.TERRACE_A + 4.0
+	while s < CourseQuebec.TERRACE_B - 16.0:
+		if absf(s + 2.0 - CourseQuebec.CHATEAU_S) > 20.0:
 			var a := t.center(s) + t.right(s) * (_edge(s, 1.0) + 13.4) + Vector3.UP * 1.9
 			var b := t.center(s + 4.0) + t.right(s + 4.0) * (_edge(s + 4.0, 1.0) + 13.4) + Vector3.UP * 1.9
 			k.cyl(a, a + Vector3.UP * 1.3, 0.09, 0.09, 4, Color("3f7f6c"))
@@ -415,30 +283,30 @@ func _terrace() -> void:
 		_use(_at(q[0], q[1] * (_edge(q[0], q[1]) + 8.4), 1.9))
 		_kiosk(Vector3.ZERO, [Color("3f8a6e"), Color("c23b30")][q[2]])
 	for i in 11:
-		var x := Track.TERRACE_A + 14.0 + i * 24.0
+		var x := CourseQuebec.TERRACE_A + 14.0 + i * 24.0
 		for side in [-1.0, 1.0]:
-			if side > 0.0 and absf(x - Track.CHATEAU_S) < 20.0:
+			if side > 0.0 and absf(x - CourseQuebec.CHATEAU_S) < 20.0:
 				continue
 			_use(_at(x, side * (_edge(x, side) + 4.2), 1.9))
 			_lamp(Vector3.ZERO)
 	for i in 12:
-		var x := Track.TERRACE_A + 26.0 + i * 22.0
+		var x := CourseQuebec.TERRACE_A + 26.0 + i * 22.0
 		_use(_at(x, -(_edge(x, -1.0) + 13.5 + (i % 2) * 5.0), 1.7))
 		_fir(Vector3.ZERO, 0.9 + 0.3 * (i % 3) * 0.5)
 	for i in 6:
-		var x := Track.TERRACE_A + 30.0 + i * 40.0
+		var x := CourseQuebec.TERRACE_A + 30.0 + i * 40.0
 		_use(_at(x, -(_edge(x, -1.0) + 6.2), 1.9))
 		_flag(Vector3.ZERO, 7.5, "canada" if i % 2 == 0 else "quebec")
 	for i in 90:   # promeneurs
-		var x := rng.randf_range(Track.TERRACE_A + 10.0, Track.TERRACE_B - 16.0)
+		var x := rng.randf_range(CourseQuebec.TERRACE_A + 10.0, CourseQuebec.TERRACE_B - 16.0)
 		var side := -1.0 if rng.randf() < 0.7 else 1.0
-		if side > 0.0 and absf(x - Track.CHATEAU_S) < 20.0:
+		if side > 0.0 and absf(x - CourseQuebec.CHATEAU_S) < 20.0:
 			continue
 		var p := t.center(x) + t.right(x) * side * (_edge(x, side) + rng.randf_range(4.0, 12.0 if side > 0.0 else 22.0)) + Vector3.UP * 1.9
 		folk.append([p, rng.randf() * TAU])
 
 func _chateau() -> void:
-	var s := Track.CHATEAU_S
+	var s := CourseQuebec.CHATEAU_S
 	var xf := _facing(_at(s, -58.0, 1.4), PI / 2)   # façade vers la promenade
 	_use(xf)
 	var b := BRICK
@@ -509,7 +377,7 @@ func _dormer(p: Vector3, w: float, h: float) -> void:
 
 ## Patinoire de la place, au bord du faux plat.
 func _rink() -> void:
-	var s := Track.CHATEAU_S
+	var s := CourseQuebec.CHATEAU_S
 	var c := _at(s, t.half_width(s) + 20.0, 1.7)
 	_use(c)
 	k.cyl(Vector3(0, -22, 0), Vector3(0, -0.02, 0), 17.0, 15.6, 24, STONE.darkened(0.05))
@@ -544,106 +412,25 @@ class Skaters extends Node3D:
 	func _process(dt: float) -> void:
 		rotate_y(-dt * 0.45)
 
-# ------------------------------------------------------------ basse-ville
-
-## Rangée de maisons le long de la piste ; l'écart tient compte du rayon des virages.
-func _row(s0: float, s1: float, side: float, old: bool, front := 4.4) -> void:
-	var s := s0
-	while s < s1:
-		var w := rng.randf_range(7.0, 9.5)
-		var dep := 8.0
-		var off := _edge(s, side) + front
-		var stretch := clampf(1.0 + t.curv_at(s) * off * side, 0.45, 2.0)
-		var m := s + w * 0.5 / stretch
-		off = _edge(m, side) + front
-		_house(_facing(_at(m, side * (off + dep * 0.5), maxf(0.0, _edge_y(m, side) - 1.0)), -side * PI / 2), w, dep, old)
-		s += (w + rng.randf_range(0.1, 0.9)) / stretch
-
-func _house(xf: Transform3D, w: float, dep: float, old: bool) -> void:
-	_use(xf)
-	var walls := [Color("5f86ad"), Color("a8a49c"), Color("c86f4e"), Color("e6d6b4"), Color("b5523e"), Color("d9a94f"), Color("8b9a86")]
-	var roofs := [Color("c23b30"), Color("3f7f6c"), Color("2f5f94"), Color("7a4a34"), Color("d1572f")]
-	var paint := [Color("c8322b"), Color("1f56b0"), Color("2f7d4f"), Color("f0b429"), Color("26282e"), Color("7d3c98")]
-	var h := rng.randf_range(7.5, 11.0)
-	var wc: Color = STONE.lightened(rng.randf_range(0.05, 0.25)).lerp(Color("cbbfa9"), 0.35) if old else walls[rng.randi() % walls.size()]
-	var rc: Color = roofs[rng.randi() % roofs.size()]
-	var pc: Color = paint[rng.randi() % paint.size()]
-	var z := dep * 0.5
-	k.box(Vector3(0, h * 0.5 - 8, 0), Vector3(w, h + 16, dep), wc)
-	var rh := rng.randf_range(3.8, 5.4)
-	k.box(Vector3(0, h + rh * 0.5, 0), Vector3(w + 0.5, rh, dep + 1.1), rc, Vector2(0.97, 0.02))
-	k.box(Vector3(0, h + rh * 0.76, 0), Vector3(w + 0.6, rh * 0.56, (dep + 1.1) * 0.6), SNOW, Vector2(0.97, 0.03))
-	k.box(Vector3(w * 0.36, h + rh * 0.8, -1.2), Vector3(1.0, 3.6, 1.2), STONE, Vector2.ONE, SNOW)
-	# vitrine éclairée, porte et auvent rayé
-	k.box(Vector3(0, 1.8, z), Vector3(w * 0.9, 3.7, 0.25), pc.darkened(0.15))
-	g.box(Vector3(-w * 0.17, 1.9, z + 0.1), Vector3(w * 0.44, 2.1, 0.2), Color("ffc873"))
-	k.box(Vector3(-w * 0.17, 1.9, z + 0.16), Vector3(0.12, 2.1, 0.16), pc.darkened(0.15))
-	k.box(Vector3(w * 0.27, 1.5, z + 0.12), Vector3(1.4, 2.9, 0.2), pc.darkened(0.45))
-	g.box(Vector3(w * 0.27, 2.2, z + 0.2), Vector3(0.8, 1.0, 0.1), LIT)
-	if rng.randf() < 0.65:
-		for i in 6:
-			var x0 := (i - 3) * w * 0.15
-			var c := pc if i % 2 == 0 else Color("f6f3ec")
-			k.quad(Vector3(x0, 4.2, z), Vector3(x0 + w * 0.15, 4.2, z), Vector3(x0 + w * 0.15, 3.4, z + 1.5), Vector3(x0, 3.4, z + 1.5), c, Vector3(x0, 0, z))
-			k.quad(Vector3(x0, 3.4, z + 1.5), Vector3(x0 + w * 0.15, 3.4, z + 1.5), Vector3(x0 + w * 0.15, 3.05, z + 1.5), Vector3(x0, 3.05, z + 1.5), c, Vector3(x0, 3.2, z))
-	# étages
-	for i in 3:
-		for j in 1 + int(h > 9.0):
-			var p := Vector3((i - 1) * w * 0.29, 5.6 + j * 2.9, z)
-			k.box(p, Vector3(1.4, 1.8, 0.18), Color.WHITE)
-			if rng.randf() < 0.7:
-				g.box(p + Vector3(0, 0, 0.06), Vector3(1.0, 1.4, 0.18), LIT.lerp(Color("ff9a4a"), rng.randf() * 0.4))
-			else:
-				k.box(p + Vector3(0, 0, 0.06), Vector3(1.0, 1.4, 0.18), Color("39465f"))
-			for x in [-0.92, 0.92]:
-				k.box(p + Vector3(x, 0, 0.02), Vector3(0.38, 1.8, 0.16), pc)
-	if rng.randf() < 0.4:   # balcon de bois
-		k.box(Vector3(0, 4.45, z + 0.8), Vector3(w * 0.86, 0.18, 1.6), Color("6b4a30"), Vector2.ONE, SNOW)
-		k.tube([Vector3(-w * 0.42, 5.4, z + 1.5), Vector3(w * 0.42, 5.4, z + 1.5)], 0.07, Color("f6f3ec"), 4)
-		for i in 7:
-			k.box(Vector3((i - 3) * w * 0.14, 4.95, z + 1.5), Vector3(0.08, 0.9, 0.08), Color("f6f3ec"))
-	else:   # enseigne suspendue, perpendiculaire à la façade
-		var sx := w * 0.44 * (1.0 if rng.randf() < 0.5 else -1.0)
-		var sc: Color = paint[rng.randi() % paint.size()]
-		k.tube([Vector3(sx, 5.5, z), Vector3(sx, 5.5, z + 2.3)], 0.06, IRON, 4)
-		k.tube([Vector3(sx, 6.4, z), Vector3(sx, 5.5, z + 1.6)], 0.04, IRON, 3)
-		if rng.randf() < 0.5:
-			k.box(Vector3(sx, 4.65, z + 1.4), Vector3(0.14, 1.3, 1.6), sc)
-			for q in [-0.1, 0.1]:
-				k.box(Vector3(sx + q, 4.65, z + 1.4), Vector3(0.05, 0.5, 1.1), Color("fff3d6"))
-		else:
-			k.cyl(Vector3(sx - 0.08, 4.6, z + 1.4), Vector3(sx + 0.08, 4.6, z + 1.4), 0.8, 0.8, 10, sc)
-			k.cyl(Vector3(sx - 0.12, 4.6, z + 1.4), Vector3(sx + 0.12, 4.6, z + 1.4), 0.42, 0.42, 8, Color("fff3d6"))
-	for x in [-1.0, 1.0]:   # lucarnes
-		k.box(Vector3(x * w * 0.22, h + 1.3, z * 0.66), Vector3(1.5, 1.9, 2.2), wc)
-		k.box(Vector3(x * w * 0.22, h + 2.7, z * 0.66), Vector3(1.9, 1.0, 2.5), SNOW, Vector2(0.0, 1.0))
-		g.box(Vector3(x * w * 0.22, h + 1.3, z * 0.66 + 1.1), Vector3(0.8, 1.1, 0.12), LIT)
-	# lanterne de façade
-	var lx := w * 0.05
-	k.box(Vector3(lx, 4.55, z + 0.3), Vector3(0.45, 0.2, 0.45), IRON, Vector2(0.2, 0.2))
-	g.box(Vector3(lx, 4.15, z + 0.3), Vector3(0.32, 0.55, 0.32), Color("ffe6b0"))
-	if rng.randf() < 0.6:
-		_halo(Vector3(-w * 0.1, 2.4, z + 0.9), 3.4)
-
 func _petit_champlain() -> void:
 	for side in [-1.0, 1.0]:
-		_row(Track.VILLAGE_A - 14.0, Track.VILLAGE_B - 4.0, side, false)
+		_row(CourseQuebec.VILLAGE_A - 14.0, CourseQuebec.VILLAGE_B - 4.0, side, false)
 	var cols := [Color("ffd23c"), Color("ffb347"), Color("fff0c0")]
 	for i in 11:   # guirlandes d'une façade à l'autre
-		var s := Track.VILLAGE_A - 8.0 + i * 15.0
+		var s := CourseQuebec.VILLAGE_A - 8.0 + i * 15.0
 		_use(Transform3D.IDENTITY)
 		var a := t.center(s) - t.right(s) * (_edge(s, -1.0) + 4.6) + Vector3.UP * (9.0 + maxf(0.0, _edge_y(s, -1.0) - 1.0))
 		var b := t.center(s) + t.right(s) * (_edge(s, 1.0) + 4.6) + Vector3.UP * (9.0 + maxf(0.0, _edge_y(s, 1.0) - 1.0))
 		_string(a, b, 1.0, 16, cols)
 	for i in 14:   # petits sapins illuminés devant les boutiques
-		var s := Track.VILLAGE_A - 6.0 + i * 12.0
+		var s := CourseQuebec.VILLAGE_A - 6.0 + i * 12.0
 		var side := -1.0 if i % 2 == 0 else 1.0
 		if t.bank_at(s) * side > 0.12:
 			side = -side
 		_use(_at(s, side * (_edge(s, side) + 2.2), _edge_y(s, side) + 0.4))
 		_fir(Vector3.ZERO, 0.55)
 	# portail de la rue
-	var s0 := Track.VILLAGE_A - 18.0
+	var s0 := CourseQuebec.VILLAGE_A - 18.0
 	_use(_at(s0))
 	var w := t.half_width(s0) + 1.6
 	for x in [-w, w]:
@@ -722,58 +509,151 @@ func _place_royale() -> void:
 		_string(t.center(s) - t.right(s) * (_edge(s, -1.0) + 5.2) + Vector3.UP * 10.0, t.center(s) + t.right(s) * (_edge(s, 1.0) + 5.2) + Vector3.UP * 10.0, 1.2, 14,
 			[Color("ffd23c"), Color("5fd4ff"), Color("ffffff")])
 
-# ------------------------------------------------------------ lumières
+# ------------------------------------------------------------ fleuve, porte, chute, tunnel, arches
 
-func _lit_firs() -> void:
-	var m := Decor._fir_mesh(true)
-	var b := MeshKit.new(0.0)
-	for i in 34:   # ampoules en spirale
-		var q := i / 34.0
-		var y := lerpf(1.5, 6.9, q)
-		var r := lerpf(2.0, 0.35, q)
-		b.ball(Vector3(cos(i * 2.4) * r, y, sin(i * 2.4) * r), Vector3.ONE * 0.13, [Color("ffd98a"), Color("ffb347"), Color("ff6a4a")][i % 3], 2, 4)
-	var a := Decor._multi(root, m, firs)
-	a.visibility_range_end = 260.0
-	var l := Decor._multi(root, b.build(), firs)
-	l.material_override = MeshKit.glow_material()
-	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	l.visibility_range_end = 200.0
-	for f in firs:
-		halos.append([f * Vector3(0, 3.4, 0), 3.4 * f.basis.get_scale().x, WARM])
+static func _river(root: Node3D, t: Track) -> void:
+	var y := t.cy[t.length - 1] - 26.0
+	var mid := Vector3(t.bounds.get_center().x, y, t.bounds.get_center().y)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(9000, 9000)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("8a86ad")
+	m.roughness = 0.25
+	mi.material_override = m
+	mi.position = mid
+	root.add_child(mi)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var k := MeshKit.new(0.02)
+	for i in 260:   # glaces à la dérive
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(620, 1500)
+		var p := mid + Vector3(cos(a) * r, 0.3, sin(a) * r)
+		k.cyl(p, p + Vector3.UP * 0.8, rng.randf_range(6, 26), 5.0, rng.randi_range(5, 7), SNOW)
+	# Laurentides : longues collines arrondies, loin à l'horizon
+	for ring in [[2300.0, 34, 90.0, 190.0, Color("a596bd")], [2900.0, 30, 170.0, 300.0, Color("c9a5b8")]]:
+		for i in ring[1]:
+			var a: float = TAU * (i + rng.randf() * 0.5) / ring[1]
+			var h := rng.randf_range(ring[2], ring[3])
+			var p: Vector3 = mid + Vector3(cos(a), 0, sin(a)) * (ring[0] + rng.randf_range(-120, 120))
+			var wide := rng.randf_range(330, 520)
+			k.ball(p, Vector3(wide, h, wide), ring[4], 8, 16)
+	root.add_child(k.node(false, false))
 
-## Halos doux autour des lampes : de simples disques additifs tournés vers la caméra.
-func _halos() -> void:
-	var gr := Gradient.new()
-	gr.set_color(0, Color(1, 1, 1, 0.55))
-	gr.set_color(1, Color(1, 1, 1, 0))
-	gr.add_point(0.25, Color(1, 1, 1, 0.20))
-	var tex := GradientTexture2D.new()
-	tex.gradient = gr
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 64
-	tex.height = 64
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = tex
-	mat.disable_fog = true
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2, 2)
-	var groups := {}   # par quartier, pour ne dessiner que ce qui est proche
-	for h in halos:
-		var key := "%d_%d" % [floori(h[0].x / 160.0), floori(h[0].z / 160.0)]
-		if not groups.has(key):
-			groups[key] = [[], []]
-		groups[key][0].append(Transform3D(Basis().scaled(Vector3.ONE * h[1]), h[0]))
-		groups[key][1].append(h[2])
-	for key in groups:
-		var mi := Decor._multi(root, quad, groups[key][0], groups[key][1])
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = 420.0
+static func _structures(t: Track) -> Node3D:
+	var root := Node3D.new()
+	var k := MeshKit.new()
+	# --- Porte fortifiée au-dessus de la piste
+	k.xf = Decor._frame(t, 565.0).translated(Vector3.UP * 4.5)
+	var w := t.half_width(565.0)
+	var rx := w + Track.RAMP_W + 3.4
+	for q in [[-w - 3.4, 4.6], [rx, 4.0]]:
+		k.box(Vector3(q[0], -3.0, 0), Vector3(q[1], 32, 7.5), STONE, Vector2(0.96, 0.96))
+		k.box(Vector3(q[0], 13.3, 0), Vector3(q[1] + 0.9, 0.7, 8.4), STONE.lightened(0.15))
+		k.box(Vector3(q[0], 17.2, 0), Vector3(q[1] + 0.7, 7.2, 8.2), COPPER, Vector2(0.05, 0.12))
+		k.box(Vector3(q[0], 5.5, 3.72), Vector3(0.8, 2.2, 0.3), Color("ffd98a"))
+	var span: float = rx + w + 3.4
+	var mx: float = (rx - w - 3.4) * 0.5
+	k.box(Vector3(mx, 10.9, 0), Vector3(span - 3, 2.6, 5.6), STONE.darkened(0.05))
+	k.box(Vector3(mx, 12.3, 0), Vector3(span - 3, 0.3, 5.8), SNOW)
+	for i in 9:
+		k.box(Vector3(mx - span * 0.42 + i * span * 0.105, 12.9, 2.4), Vector3(1.3, 1.1, 0.8), STONE.lightened(0.08), Vector2.ONE, SNOW)
+	for x in [-w - 1.0, rx - 2.0]:   # coins de l'arche
+		k.box(Vector3(x + (0.9 if x < 0 else -0.9), 8.9, 0), Vector3(2.2, 1.6, 5.4), STONE.darkened(0.05), Vector2(1, 1))
+	root.add_child(k.node())
+	return root
+
+## Chute Montmorency gelée : orgues de glace de chaque côté du méga plongeon.
+static func _montmorency(root: Node3D, t: Track) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var k := MeshKit.new(0.05)
+	var cols := [Color("7cc8ea"), Color("a5def3"), Color("5fb2de"), Color("cfeffa")]
+	for i in 150:
+		var s := rng.randf_range(CourseQuebec.FALL_A + 4.0, CourseQuebec.FALL_A + 104.0)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var off := t.half_width(s) + rng.randf_range(6.0, 34.0)
+		var p := t.center(s) + t.right(s) * side * off
+		var r := rng.randf_range(1.2, 3.4)
+		var h := rng.randf_range(5.0, 13.0) + (off - 14.0) * 0.55
+		var c: Color = cols[rng.randi() % 4]
+		k.cyl(p + Vector3(0, -14, 0), p + Vector3(0, h * 0.55, 0), r * 1.25, r, 6, c)
+		k.cyl(p + Vector3(0, h * 0.55, 0), p + Vector3(rng.randf_range(-0.6, 0.6), h, 0), r, r * 0.12, 6, c.lightened(0.25))
+	# portique d'entrée
+	k.xf = Decor._frame(t, CourseQuebec.FALL_A - 14.0)
+	var w := t.half_width(CourseQuebec.FALL_A - 14.0) + 1.6
+	for x in [-w, w]:
+		k.box(Vector3(x, 1.0, 0), Vector3(1.1, 16, 1.1), SledModels.WOOD.darkened(0.15))
+	k.box(Vector3(0, 8.2, 0), Vector3(w * 2.0 + 1.6, 2.2, 0.7), Color("2468c9"))
+	k.box(Vector3(0, 9.45, 0), Vector3(w * 2.0 + 2.0, 0.4, 1.0), SNOW)
+	Decor._label(root, k.xf * Transform3D(Basis(), Vector3(0, 8.2, 0.38)), "CHUTE MONTMORENCY", 1.55, Color.WHITE)
+	root.add_child(k.node())
+
+## Tunnel de glace, éclairé par des anneaux lumineux.
+static func _tunnel(root: Node3D, t: Track) -> void:
+	var k := MeshKit.new(0.06)
+	var g := MeshKit.new(0.0)
+	var n := 12
+	var P := func(s: float, i: int, grow: float) -> Vector3:
+		var a := PI * i / n
+		var w := t.half_width(s) + 1.0 + grow
+		return t.center(s) + t.right(s) * (-cos(a) * w) + Vector3.UP * (sin(a) * (9.0 + grow) - 1.0)
+	var s := CourseQuebec.TUNNEL_A
+	while s < CourseQuebec.TUNNEL_B - 0.1:
+		var mid := t.center(s + 2.0)
+		for i in n:
+			var c := Color("6fc0e6").lerp(Color("b9e8f7"), float((i * 5 + int(s)) % 7) / 6.0)
+			var a: Vector3 = P.call(s, i, 0.0)
+			var b: Vector3 = P.call(s, i + 1, 0.0)
+			var d: Vector3 = P.call(s + 4.0, i + 1, 0.0)
+			var e: Vector3 = P.call(s + 4.0, i, 0.0)
+			k.quad(a, b, d, e, c, (a + d) * 0.5 + ((a + d) * 0.5 - mid) * 2.0)
+			k.quad(P.call(s, i, 1.6), P.call(s, i + 1, 1.6), P.call(s + 4.0, i + 1, 1.6), P.call(s + 4.0, i, 1.6), SNOW, mid)
+			if s == CourseQuebec.TUNNEL_A or s + 4.0 >= CourseQuebec.TUNNEL_B:
+				var q := s if s == CourseQuebec.TUNNEL_A else s + 4.0
+				var back := t.forward(s) * (6.0 if s == CourseQuebec.TUNNEL_A else -6.0)
+				k.quad(P.call(q, i, 0.0), P.call(q, i + 1, 0.0), P.call(q, i + 1, 1.6), P.call(q, i, 1.6), Color("d8f1fa"), t.center(q) + Vector3.UP * 4.0 + back)
+		s += 4.0
+	var cols := [Color("8fe4ff"), Color("ffd23c"), Color("ff8fd0"), Color("8be36b")]
+	for q in 7:
+		var ring := []
+		for i in n + 1:
+			ring.append(P.call(CourseQuebec.TUNNEL_A + 4.0 + q * 8.0, i, -0.25))
+		g.tube(ring, 0.13, cols[q % 4], 5)
+	root.add_child(k.node())
+	root.add_child(g.node(true, false))
+
+static func _lights(root: Node3D, t: Track) -> void:
+	var g := MeshKit.new(0.0)
+	var k := MeshKit.new()
+	var cols := [Color("ffd23c"), Color("ff5a4a"), Color("5fd4ff"), Color("8be36b"), Color("ff8fd0")]
+	# arches lumineuses du Carnaval
+	for a in 6:
+		var s := 256.0 + a * 13.0
+		var w := t.half_width(s) + 1.2
+		k.xf = Decor._frame(t, s)
+		g.xf = k.xf
+		var path := []
+		for i in 13:
+			var q := PI * i / 12.0
+			path.append(Vector3(-cos(q) * w, sin(q) * 8.2 - 0.5, 0))
+		k.tube(path, 0.22, Color("e9f2fa"), 6)
+		for i in 25:
+			var q := PI * i / 24.0
+			g.ball(Vector3(-cos(q) * (w - 0.35), sin(q) * 7.85 - 0.5, 0.0), Vector3.ONE * 0.24, cols[(i + a) % 5], 3, 6)
+	root.add_child(g.node(true, false))
+	root.add_child(k.node())
+
+static func _signs(root: Node3D, t: Track) -> void:
+	Decor._label(root, Decor._frame(t, CourseQuebec.TUNNEL_A) * Transform3D(Basis(), Vector3(0, 9.35, 0.6)), "HÔTEL DE GLACE", 1.5, Color("1d3a63"))
+	Decor._label(root, Decor._frame(t, 565.0) * Transform3D(Basis(), Vector3(0, 15.4, 2.85)), "PORTE SAINT-JEAN", 1.3, Color("2b2f36"))
+	# panneau du raccourci
+	var k := MeshKit.new()
+	var s := CourseQuebec.RAMP_A - 6.0
+	k.xf = Decor._frame(t, s, t.right_edge(s) + 1.6)
+	k.box(Vector3(0, 2.6, 0), Vector3(0.25, 5, 0.25), SledModels.WOOD.darkened(0.2))
+	k.box(Vector3(0, 4.6, 0.15), Vector3(4.6, 1.5, 0.2), Color("ff7a1f"))
+	root.add_child(k.node())
+	Decor._label(root, k.xf * Transform3D(Basis(), Vector3(0, 4.6, 0.28)), "REMPARTS", 0.95, Color.WHITE)

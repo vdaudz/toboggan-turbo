@@ -2,7 +2,7 @@ extends Node3D
 ## Photos de repérage de la piste, sans course. À lancer avec un affichage :
 ##   godot --resolution 960x540 --windowed res://tools/vues.tscn -- --out=dossier --at=20,300,900
 ## Chaque vue : s, ou s:d:hauteur:lacet°:site° pour une caméra libre (lacet 0 = vers l'aval).
-## --stats : affiche aussi le nombre de triangles et d'appels de dessin.
+## --piste=whistler : autre piste. --stats : affiche aussi le nombre de triangles et d'appels de dessin.
 
 func _ready() -> void:
 	var out := "."
@@ -15,10 +15,10 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	var w := Node3D.new()
 	add_child(w)
-	var t := Track.new()
+	var t := Track.new(Courses.make(maxi(0, Courses.from_args())))
 	w.add_child(t)
 	t.build_meshes()
-	Decor.build_world(w, t)
+	t.course.build(w, t)
 	var cam := Camera3D.new()
 	cam.far = 5000.0
 	add_child(cam)

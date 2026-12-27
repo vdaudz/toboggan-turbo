@@ -75,20 +75,32 @@ func _draw() -> void:
 	var bw := minf(400 * u, W - 330 * u)
 	var x0 := (W - bw) * 0.5
 	var y := 38 * u
-	text(self, F, Vector2(W * 0.5, 24 * u), "SPRINT DESCENTE", 18 * u, Color.WHITE, 1, 6 * u)
+	text(self, F, Vector2(W * 0.5, 24 * u), race.track.course.title, 18 * u, Color.WHITE, 1, 6 * u)
 	draw_rect(Rect2(x0 - 3 * u, y - 7 * u, bw + 6 * u, 14 * u), NAVY)
-	var span := Track.FINISH_S - Track.START_S
-	var prog := clampf((r.s - Track.START_S) / span, 0, 1)
+	var span := r.track.course.finish_s - r.track.course.start_s
+	var prog := clampf((r.s - r.track.course.start_s) / span, 0, 1)
 	draw_rect(Rect2(x0, y - 4 * u, bw * prog, 8 * u), GOLD)
 	for o in race.racers:
 		if o != r:
-			draw_circle(Vector2(x0 + bw * clampf((o.s - Track.START_S) / span, 0, 1), y), 5 * u, o.color)
+			draw_circle(Vector2(x0 + bw * clampf((o.s - r.track.course.start_s) / span, 0, 1), y), 5 * u, o.color)
 	draw_circle(Vector2(x0 + bw * prog, y), 10 * u, Color.WHITE)
 	draw_circle(Vector2(x0 + bw * prog, y), 7.5 * u, r.color)
 	_flag(Vector2(x0 + bw + 8 * u, y - 18 * u), u)
 	rbox(self, Rect2(W * 0.5 - 84 * u, y + 10 * u, 168 * u, 32 * u), Color(NAVY, 0.92), 7 * u)
-	var tm := r.finish_time if r.finished else race.time
+	if race.avalanche and race.avalanche.s > 0.0:   # l'avalanche remonte la barre de progression
+		var ax := x0 + bw * clampf((race.avalanche.s - r.track.course.start_s) / span, 0, 1)
+		draw_rect(Rect2(x0, y - 4 * u, ax - x0, 8 * u), Color("eef6ff"))
+		for i in 3:
+			draw_circle(Vector2(ax - i * 5 * u, y - (3 if i == 1 else 0) * u), (8 - i) * u, Color("eef6ff"))
+	var tm := r.finish_time if r.finished and not r.out else (race.time if not r.out else r.finish_time)
 	text(self, FB, Vector2(W * 0.5, y + 34 * u), "%d%%  •  %s" % [int(prog * 100), fmt(tm)], 22 * u, Color.WHITE, 1)
+	_danger(u)
+	if r.out:
+		rbox(self, Rect2(W * 0.5 - 190 * u, H - 74 * u, 380 * u, 48 * u), Color(NAVY, 0.9), 9 * u)
+		var l := race._leader()
+		text(self, F, Vector2(W * 0.5, H - 41 * u), "ÉLIMINÉ" + ("  •  tu suis %s" % ("J%d" % (l.index + 1) if l.is_human else "CPU %d" % (l.index + 1)) if l else ""), 25 * u, Color("ff8b7a"), 1)
+		_announce(u)
+		return
 	# compteur de vitesse
 	var c := Vector2(82 * u, H - 78 * u)
 	var a0 := deg_to_rad(140)
@@ -139,7 +151,25 @@ func _draw() -> void:
 	if r.item != "":
 		rbox(self, ib, Color(NAVY, 0.85), 12 * u, 0.0, 3 * u, Color.WHITE)
 		icon(self, r.item, ib.get_center(), 24 * u * (1.0 + 0.06 * sin(_t * 8.0)))
-	# annonces
+	_announce(u)
+
+## Avalanche sur les talons : bords blancs et distance.
+func _danger(u: float) -> void:
+	if race.avalanche == null or r.finished or race.avalanche.s <= 0.0:
+		return
+	var gap := r.s - race.avalanche.s
+	if gap > 60.0:
+		return
+	var k := 1.0 - gap / 60.0
+	for i in 6:
+		var m := size.y * 0.035 * i * k
+		draw_rect(Rect2(Vector2(m, m), size - Vector2(m, m) * 2.0), Color(1, 1, 1, 0.34 * k * (1.0 - i / 6.0)), false, size.y * 0.036)
+	if gap < 45.0 and fmod(_t, 0.4) < 0.28:
+		text(self, F, Vector2(size.x * 0.5, size.y * 0.24), "AVALANCHE À %d M" % maxi(1, int(gap)), 34 * u, Color("ff5a4a"), 1, 9 * u)
+
+func _announce(u: float) -> void:
+	var W := size.x
+	var H := size.y
 	for p in _pops:
 		var q: float = p.t / p.dur
 		var sc := 1.0 + 0.5 * maxf(0.0, 1.0 - p.t * 9.0)
