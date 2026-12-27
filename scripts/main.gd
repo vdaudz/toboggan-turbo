@@ -333,15 +333,17 @@ func _simulate(n: int) -> void:
 			r.event.connect(func(k, rr, _x): log[rr][k] = log[rr].get(k, 0) + 1)
 			if "--cut" in OS.get_cmdline_user_args():
 				race.drivers[r].shortcut = true
+		if "--passive" in OS.get_cmdline_user_args():
+			race.drivers[race.racers[0]].passive = true
 		var guard := 0
 		while race.state != "over" and guard < 60 * 60:
 			race.step(1.0 / 60.0)
 			guard += 1
 			for r in race.racers:
-				if r.s > 440.0 and track.on_shortcut(r.s, r.d):
+				if r.s > 560.0 and track.on_shortcut(r.s, r.d):
 					log[r]["REMPART"] = 1
-				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 300 and r.s < 480:
-					print("s %.0f d %.1f w %.1f edge %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
+				if "--trace" in OS.get_cmdline_user_args() and r.index == 0 and guard % 6 == 0 and r.s > 40 and r.s < 950:
+					print("s %.0f d %.1f w %.1f edge %.1f bal %.1f y-g %.1f steer %.1f v %.0f" % [r.s, r.d, track.half_width(r.s), track.right_edge(r.s), track.balance_d(r.s, r.speed()), r.pos.y - track.height(r.s, r.d), r.in_steer, r.speed()])
 		var line := "course %d : " % q
 		for r in race.racers:
 			sums[r.kind] += r.finish_time if r.finished else 40.0

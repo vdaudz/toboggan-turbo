@@ -27,41 +27,38 @@ static func snowman() -> Node3D:
 		k.tube([Vector3(x * 0.45, 1.5, 0), Vector3(x * 1.05, 1.9, 0)], 0.035, Color("5a3b22"), 4)
 	return k.node()
 
-static func item_box() -> Node3D:
+## Bonus posé dans le décor : l'objet lui-même, dans un anneau de glace.
+static func pickup(kind: String) -> Node3D:
 	var root := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3.ONE * 1.15
-	root.scale = Vector3.ONE * 1.2
-	mi.mesh = b
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.45, 0.82, 1.0, 0.55)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.1
-	m.emission_enabled = true
-	m.emission = Color(0.15, 0.4, 0.6)
-	mi.material_override = m
-	root.add_child(mi)
-	var k := MeshKit.new()
-	for x in [-1.0, 1.0]:
-		for y in [-1.0, 1.0]:
-			k.box(Vector3(x * 0.58, y * 0.58, 0), Vector3(0.1, 0.1, 1.26), Color.WHITE)
-			k.box(Vector3(x * 0.58, 0, y * 0.58), Vector3(0.1, 1.26, 0.1), Color.WHITE)
-			k.box(Vector3(0, x * 0.58, y * 0.58), Vector3(1.26, 0.1, 0.1), Color.WHITE)
-	root.add_child(k.node())
-	var l := Label3D.new()
-	l.text = "?"
-	l.font = load(FONT)
-	l.font_size = 128
-	l.outline_size = 30
-	l.pixel_size = 0.0075
-	l.modulate = Color("ffc93c")
-	l.outline_modulate = Color("1d2a3d")
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = false
-	l.render_priority = 2
-	l.outline_render_priority = 1
-	root.add_child(l)
+	var n: Node3D
+	match kind:
+		"ball": n = snowball()
+		"cone":
+			n = cone()
+			n.position.y = -0.55
+		"shield":
+			var k := MeshKit.new()
+			k.ball(Vector3(0, 0.05, 0), Vector3(0.52, 0.62, 0.52), Color("2f7fe0"), 5, 10, 0.0)
+			k.cyl(Vector3(0, -0.22, 0), Vector3(0, 0.12, 0), 0.58, 0.55, 10, Color.WHITE)
+			k.cyl(Vector3(0, 0.24, 0), Vector3(0, 0.36, 0), 0.51, 0.46, 10, Color("ffd23c"))
+			k.ball(Vector3(0, 0.76, 0), Vector3.ONE * 0.2, Color.WHITE, 4, 7)
+			n = k.node()
+		_:
+			var k := MeshKit.new()
+			k.cyl(Vector3(0, -0.5, 0), Vector3(0, 0.4, 0), 0.42, 0.52, 12, Color("e5322d"))
+			k.cyl(Vector3(0, 0.38, 0), Vector3(0, 0.43, 0), 0.46, 0.46, 12, Color("6b3a1e"))
+			k.tube([Vector3(0.48, 0.22, 0), Vector3(0.82, 0.16, 0), Vector3(0.82, -0.22, 0), Vector3(0.45, -0.3, 0)], 0.08, Color("e5322d"))
+			for p in [Vector3(-0.15, 0.47, 0.1), Vector3(0.14, 0.48, -0.1), Vector3(0.05, 0.47, 0.22)]:
+				k.box(p, Vector3.ONE * 0.2, Color.WHITE)
+			n = k.node()
+	root.add_child(n)
+	var g := MeshKit.new(0.0)
+	var ring := []
+	for i in 17:
+		var a := TAU * i / 16.0
+		ring.append(Vector3(cos(a), sin(a), 0) * 1.05)
+	g.tube(ring, 0.055, Color("8fe4ff"), 5)
+	root.add_child(g.node(true, false))
 	return root
 
 static func cone() -> Node3D:
@@ -152,7 +149,7 @@ static func _river(root: Node3D, t: Track) -> void:
 	for i in 46:    # Laurentides / rive sud
 		var a := TAU * i / 46.0 + rng.randf() * 0.1
 		var r := rng.randf_range(1150, 1350)
-		var h := rng.randf_range(60, 190)
+		var h := rng.randf_range(120, 330)
 		var p := mid + Vector3(cos(a) * r, -10, sin(a) * r)
 		k.cyl(p, p + Vector3.UP * h * 0.6, rng.randf_range(150, 230), 90, 7, Color("a9bfd2"))
 		k.cyl(p + Vector3.UP * h * 0.6, p + Vector3.UP * h, 90, 12, 7, SNOW)
@@ -160,9 +157,9 @@ static func _river(root: Node3D, t: Track) -> void:
 
 static func _chateau_spot(t: Track) -> Transform3D:
 	# à l'extérieur du virage du Château, dans l'axe de la ligne des arches
-	var s := 232.0
+	var s := 350.0
 	var p := t.center(s) + t.forward(s) * 185.0 + t.right(s) * 26.0
-	p.y = t.cy[232] + 2.0
+	p.y = t.cy[350] + 2.0
 	return Transform3D(Basis(Vector3.UP, t.yaw_at(s) + 0.22), p)
 
 static func _roofed(k: MeshKit, p: Vector3, sz: Vector3, roof: float, wall: Color, rc: Color, top := Vector2(0.55, 0.12)) -> void:
@@ -249,8 +246,8 @@ static func _structures(t: Track) -> Node3D:
 		for x in [-10.6, 10.6]:
 			k.cyl(Vector3(x, -12, 0), Vector3(x * 0.98, 0.2, 0), 0.35, 0.3, 5, wood.darkened(0.25))
 	# --- Porte fortifiée au-dessus de la piste
-	k.xf = _frame(t, 420.0)
-	var w := t.half_width(420.0)
+	k.xf = _frame(t, 565.0)
+	var w := t.half_width(565.0)
 	var rx := w + Track.RAMP_W + 3.4
 	for q in [[-w - 3.4, 4.6], [rx, 4.0]]:
 		k.box(Vector3(q[0], 0.5, 0), Vector3(q[1], 25, 7.5), STONE, Vector2(0.96, 0.96))
@@ -281,7 +278,7 @@ static func _structures(t: Track) -> Node3D:
 		k.box(Vector3(0, y + 0.9, 0), Vector3(2.2, 2.4, 0.9), Color("e5322d") if i % 2 == 0 else Color("2f7fe0"), Vector2(0.96, 0.85))
 	# --- garde-neige orange dans la première berme
 	for i in 26:
-		var s := 78.0 + i * 3.0
+		var s := 160.0 + i * 3.0
 		k.xf = _frame(t, s, -t.half_width(s) - 1.4)
 		var y := t.height(s, -t.half_width(s)) - t.cy[int(s)] + 1.4
 		k.cyl(Vector3(0, y - 0.6, 0), Vector3(0, y + 1.5, 0), 0.07, 0.07, 4, wood.darkened(0.2))
@@ -296,16 +293,17 @@ static func _houses(t: Track) -> Node3D:
 	var walls := [Color("d9cdb8"), Color("b9b3a8"), Color("c86f4e"), Color("e9dfc9"), Color("8fa9b8"), Color("e0b45c")]
 	var roofs := [Color("c23b30"), Color("3f7f6c"), Color("2f5f94"), Color("7a4a34"), Color("d1572f")]
 	for side in [-1.0, 1.0]:
-		var s := 514.0
-		while s < 668.0:
+		var s := 700.0
+		while s < 905.0:
 			var w := rng.randf_range(7.5, 10.5)
 			var h := rng.randf_range(6.5, 10.0)
 			var dep := 8.0
 			var off := t.half_width(s) + 4.6 + dep * 0.5
-			k.xf = _frame(t, s, side * off) * Transform3D(Basis(Vector3.UP, -side * PI / 2), Vector3.ZERO)
+			var lift := t.height(s, side * t.half_width(s)) - t.center_y(s)
+			k.xf = _frame(t, s, side * off).translated(Vector3.UP * maxf(0.0, lift - 1.0)) * Transform3D(Basis(Vector3.UP, -side * PI / 2), Vector3.ZERO)
 			var wc: Color = walls[rng.randi() % walls.size()]
 			var rc: Color = roofs[rng.randi() % roofs.size()]
-			k.box(Vector3(0, h * 0.5 - 4, 0), Vector3(w, h + 8, dep), wc)
+			k.box(Vector3(0, h * 0.5 - 8, 0), Vector3(w, h + 16, dep), wc)
 			var rh := rng.randf_range(3.6, 5.0)
 			k.box(Vector3(0, h + rh * 0.5, 0), Vector3(w + 0.7, rh, dep + 1.1), rc, Vector2(0.96, 0.02))
 			k.box(Vector3(0, h + rh * 0.78, 0), Vector3(w + 0.8, rh * 0.52, (dep + 1.1) * 0.56), SNOW, Vector2(0.97, 0.03))
@@ -333,7 +331,7 @@ static func _lights(root: Node3D, t: Track) -> void:
 	var cols := [Color("ffd23c"), Color("ff5a4a"), Color("5fd4ff"), Color("8be36b"), Color("ff8fd0")]
 	# arches lumineuses du Carnaval
 	for a in 6:
-		var s := 162.0 + a * 13.0
+		var s := 256.0 + a * 13.0
 		var w := t.half_width(s) + 1.2
 		k.xf = _frame(t, s)
 		g.xf = k.xf
@@ -346,17 +344,17 @@ static func _lights(root: Node3D, t: Track) -> void:
 			var q := PI * i / 24.0
 			g.ball(Vector3(-cos(q) * (w - 0.35), sin(q) * 7.85 - 0.5, 0.0), Vector3.ONE * 0.24, cols[(i + a) % 5], 3, 6)
 	# guirlandes entre les maisons
-	for a in 11:
-		var s := 522.0 + a * 13.0
+	for a in 12:
+		var s := 704.0 + a * 17.0
 		var w := t.half_width(s) + 4.8
 		k.xf = _frame(t, s)
 		g.xf = k.xf
 		var path := []
 		for i in 13:
 			var x := i / 6.0 - 1.0
-			path.append(Vector3(x * w, 6.4 + 1.9 * x * x, 0))
+			path.append(Vector3(x * w, 9.0 + 2.6 * x * x, 0))
 			if i > 0 and i < 12:
-				g.ball(Vector3(x * w, 6.15 + 1.9 * x * x, 0), Vector3.ONE * 0.2, cols[(i + a) % 5], 3, 6)
+				g.ball(Vector3(x * w, 8.75 + 2.6 * x * x, 0), Vector3.ONE * 0.2, cols[(i + a) % 5], 3, 6)
 		k.tube(path, 0.035, Color("20242b"), 3)
 	root.add_child(g.node(true, false))
 	root.add_child(k.node())
@@ -397,7 +395,7 @@ static func _forest(root: Node3D, t: Track, ch: Vector3) -> void:
 		var s := rng.randf_range(0, t.length - 1)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var far := rng.randf_range(20.0, 120.0) if rng.randf() < 0.6 else rng.randf_range(17.0, 34.0)
-		if s > 505 and s < 680:
+		if s > 690 and s < 918:
 			far += 14.0
 		if side > 0 and s > Track.RAMP_A - 30 and s < Track.RAMP_B + 40:
 			far += 6.0
@@ -421,7 +419,7 @@ static func _forest(root: Node3D, t: Track, ch: Vector3) -> void:
 	for i in 150:
 		var s := rng.randf_range(0, t.length - 1)
 		var p := t.center(s) + t.right(s) * (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(19.0, 60.0)
-		var ok := s < 500.0
+		var ok := s < 680.0
 		for j in range(0, t.length, 8):
 			if Vector2(p.x - t.cx[j], p.z - t.cz[j]).length() < 18.5:
 				ok = false
@@ -454,7 +452,7 @@ static func _crowd(root: Node3D, t: Track) -> void:
 	var pal := [Color("e5322d"), Color("2f7fe0"), Color("ffc93c"), Color("35b04a"), Color("ff7a1f"), Color("9a5fd0"), Color("26a5a5"), Color("f27aa8")]
 	var xfs := []
 	var cols := []
-	for z in [[14, 60, 46], [150, 226, 70], [476, 510, 26], [515, 610, 60], [625, 745, 130]]:
+	for z in [[14, 58, 40], [120, 235, 60], [250, 345, 70], [355, 460, 40], [612, 690, 40], [700, 850, 80], [880, 1025, 130]]:
 		for i in z[2]:
 			var s := rng.randf_range(z[0], z[1])
 			var side := 1.0 if rng.randf() < 0.5 else -1.0
@@ -486,7 +484,7 @@ static func _label(root: Node3D, xf: Transform3D, text: String, size: float, col
 static func _signs(root: Node3D, t: Track) -> void:
 	_label(root, _frame(t, 20.0) * Transform3D(Basis(), Vector3(0, 6.2, 0.43)), "VIEUX-QUÉBEC", 1.9, Color.WHITE)
 	_label(root, _frame(t, Track.FINISH_S) * Transform3D(Basis(), Vector3(0, 8.5, 1.18)), "ARRIVÉE", 2.1, Color("1d2a3d"))
-	_label(root, _frame(t, 420.0) * Transform3D(Basis(), Vector3(0, 10.9, 2.85)), "PORTE SAINT-LOUIS", 1.3, Color("2b2f36"))
+	_label(root, _frame(t, 565.0) * Transform3D(Basis(), Vector3(0, 10.9, 2.85)), "PORTE SAINT-LOUIS", 1.3, Color("2b2f36"))
 	# panneau du raccourci
 	var k := MeshKit.new()
 	var s := Track.RAMP_A - 6.0
@@ -497,12 +495,12 @@ static func _signs(root: Node3D, t: Track) -> void:
 	_label(root, k.xf * Transform3D(Basis(), Vector3(0, 4.6, 0.28)), "REMPARTS", 0.95, Color.WHITE)
 	# chevrons de virage
 	var c := MeshKit.new(0.0)
-	for z in [[88, 150, -1.0], [244, 322, 1.0]]:
+	for z in [[156, 240, -1.0], [356, 462, 1.0], [700, 748, 1.0], [755, 802, -1.0]]:
 		var q: int = z[0]
 		while q < z[1]:
 			var side: float = z[2]
 			var ss := float(q)
-			c.xf = _frame(t, ss, side * (t.half_width(ss) + 1.6)) * Transform3D(Basis(Vector3.UP, -side * 0.9), Vector3(0, t.height(ss, side * t.half_width(ss)) - t.cy[q] + 2.6, 0))
+			c.xf = _frame(t, ss, side * (t.half_width(ss) + 1.6)) * Transform3D(Basis(Vector3.UP, -side * 0.9), Vector3(0, t.height(ss, side * t.half_width(ss)) - t.center_y(ss) + 2.2, 0))
 			c.box(Vector3.ZERO, Vector3(2.4, 1.5, 0.12), Color("ffc93c"))
 			for e in 2:
 				var x := (e - 0.5) * 0.9

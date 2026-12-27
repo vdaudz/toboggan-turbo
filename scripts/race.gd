@@ -5,6 +5,7 @@ extends Node3D
 signal over(results: Array)
 
 const ITEMS := ["choco", "ball", "cone", "shield"]
+const NAMES := {choco = "CHOCOLAT CHAUD !", ball = "BOULE DE NEIGE !", cone = "CÔNE ORANGE !", shield = "TUQUE-BOUCLIER !"}
 const ORD := ["1er", "2e", "3e", "4e"]
 
 var track: Track
@@ -13,7 +14,7 @@ var drivers := {}      # Racer -> AiDriver
 var inputs := {}       # Racer -> PlayerInput
 var huds := {}         # Racer -> Hud
 var cams := []         # {cam, racer, pos, yaw}
-var boxes := []
+var pickups := []
 var cones := []
 var balls := []
 var snowmen := []
@@ -48,9 +49,10 @@ func setup(t: Track, entries: Array, sd: int) -> void:
 			inputs[r] = e.input
 		else:
 			drivers[r] = AiDriver.new(r, self, sd * 7 + i * 13 + 1)
-	for row in Track.BOX_ROWS:
-		for d in row[1]:
-			_add_box(row[0], d)
+	for q in Track.PICKUPS:
+		var n := Decor.pickup(q[0])
+		add_child(n)
+		pickups.append({kind = q[0], s = q[1], d = q[2], up = q[3], node = n, base = track.point(q[1], q[2], q[3])})
 	for m in Track.SNOWMEN:
 		var n := Decor.snowman()
 		add_child(n)
@@ -66,7 +68,7 @@ func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	cam.current = true
 	cam.set_cull_mask_value(r.index + 2, false)
 	cam.add_child(Fx.snowfall())
-	cams.append({cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true})
+	cams.append({cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP})
 	if hud:
 		huds[r] = hud
 		hud.setup(r, self)
@@ -254,11 +256,6 @@ func _collide() -> void:
 
 # ------------------------------------------------------------ bonus
 
-func _add_box(s: float, d: float) -> void:
-	var n := Decor.item_box()
-	add_child(n)
-	boxes.append({s = s, d = d, node = n, cool = 0.0, base = track.point(s, d, 1.0)})
-
 func use_item(r: Racer) -> void:
 	var it := r.item
 	if it == "" or r.finished or r.stun_t > 0.0:
@@ -271,7 +268,7 @@ func use_item(r: Racer) -> void:
 			_sound_for(r, "boost")
 		"shield":
 			r.shield_t = 5.0
-			_popup(r, "TUQUE-BOUCLIER !", Color("9fe4ff"), 1.0)
+			_popup(r, "PROTÉGÉ !", Color("9fe4ff"), 1.0)
 			_sound_for(r, "shield")
 		"cone":
 			var n := Decor.cone()
@@ -287,36 +284,18 @@ func use_item(r: Racer) -> void:
 			balls.append({s = r.s + 2.0, d = r.d, v = r.speed() + 26.0, node = n, owner = r, age = 0.0, y = r.pos.y + 0.7})
 			_sound_for(r, "throw")
 
-func _give(r: Racer) -> void:
-	# les poursuivants reçoivent plus d'attaque, le meneur plus de défense
-	var w := [1.0, 0.25, 1.4, 1.2] if r.place == 1 else ([1.0 + 0.4 * r.place, 1.6, 0.6, 0.8])
-	var t := 0.0
-	for x in w:
-		t += x
-	var q := _rng.randf() * t
-	for i in 4:
-		q -= w[i]
-		if q <= 0.0:
-			r.item = ITEMS[i]
-			break
-	if r.item == "":
-		r.item = "choco"
-	_sound_for(r, "pickup")
-
 func _items(dt: float) -> void:
-	for b in boxes:
-		b.cool = maxf(0.0, b.cool - dt)
-		b.node.visible = b.cool <= 0.0
-		b.node.position = b.base + Vector3.UP * sin(clock * 3.0 + b.d) * 0.15
-		b.node.rotation.y += dt * 2.0
-		if b.cool > 0.0:
-			continue
+	for b in pickups.duplicate():
+		b.node.position = b.base + Vector3.UP * sin(clock * 3.0) * 0.12
+		b.node.rotation.y += dt * 2.2
 		for r in racers:
-			if not r.finished and absf(r.s - b.s) < 1.7 and absf(r.d - b.d) < 1.6 and r.pos.y < b.base.y + 1.6:
-				b.cool = 1.4
-				Fx.burst(self, b.base, 4, 10, 0.8)
-				if r.item == "":
-					_give(r)
+			if r.item == "" and not r.finished and absf(r.s - b.s) < 1.8 and absf(r.d - b.d) < 1.5 and absf(r.pos.y + 0.6 - b.base.y) < 1.6:
+				r.item = b.kind
+				_popup(r, NAMES[b.kind], Color("ffd23c"), 1.2)
+				_sound_for(r, "pickup")
+				Fx.burst(self, b.base, 6, 10, 0.8)
+				b.node.queue_free()
+				pickups.erase(b)
 				break
 	for m in snowmen:
 		if not m.up:
@@ -382,6 +361,12 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 		"ice":
 			_popup(r, "GLACE BLEUE !", Color("7fdcff"), 0.6)
 			_sound_for(r, "ice")
+		"dive":
+			_popup(r, "MÉGA PLONGEON !", Color("ffffff"), 0.9)
+			_sound_for(r, "boost")
+		"line":
+			_popup(r, "BELLE LIGNE !", Color("8be36b"), 0.9)
+			_sound_for(r, "ice")
 		"jump": _sound_for(r, "jump")
 		"land":
 			_sound_for(r, "land")
@@ -438,21 +423,23 @@ func _cameras(dt: float) -> void:
 		c.first = false
 		var f := Vector3(-sin(c.yaw), 0, -cos(c.yaw))
 		var slope := track.height(minf(r.s + 6.0, track.length - 2.0), r.d) - track.height(r.s, r.d)
-		slope = clampf(slope / 6.0, -0.35, 0.1)
+		slope = clampf(slope / 6.0, -0.62, 0.15)
 		var focus := Vector3(r.pos.x, c.y, r.pos.z)
-		var p := focus - f * 5.3 + Vector3.UP * (2.45 - slope * 2.6)
+		var up_w := Vector3.UP.lerp(r.surface_up(), 0.55).normalized() if r.grounded else Vector3.UP
+		c.up = c.up.lerp(up_w, 1.0 - exp(-7.0 * dt)).normalized()
+		var p: Vector3 = focus - f * (5.1 + v * 0.018) + c.up * (2.45 - slope * 2.6)
 		if r.crashed:
 			p += Vector3.UP * 0.8 - f * 1.5
 		var cs := track.locate(p, r.s)
 		p.y = maxf(p.y, track.height(cs.x, clampf(cs.y, -track.half_width(cs.x), track.right_edge(cs.x))) + 1.2)
 		var cam: Camera3D = c.cam
-		var look := focus + f * 6.0 + Vector3.UP * (1.0 + slope * 5.0)
+		var look: Vector3 = focus + f * 6.0 + c.up * (1.0 + slope * 5.0)
 		cam.global_position = p
-		cam.look_at(look)
+		cam.look_at(look, c.up)
 		if r.shake > 0.0:
 			var q := r.shake * r.shake * 0.05
 			cam.rotate_object_local(Vector3.FORWARD, sin(clock * 47.0) * q)
 			cam.rotate_object_local(Vector3.RIGHT, cos(clock * 39.0) * q)
-		var fov := 64.0 + clampf(v / 34.0, 0.0, 1.0) * 10.0 + (9.0 if r.boost_t > 0.0 else 0.0)
+		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 else 0.0)
 		c.fov = lerpf(c.fov, fov, 1.0 - exp(-5.0 * dt))
 		cam.fov = c.fov

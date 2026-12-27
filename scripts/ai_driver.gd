@@ -6,6 +6,8 @@ var r: Racer
 var race: Race
 var lane := 0.0
 var shortcut := false
+var passive := false
+var hunter := false    # tente d'attraper les bonus cachés
 var _rng := RandomNumberGenerator.new()
 var _use_t := 0.0
 var _jumped := -1.0
@@ -16,6 +18,7 @@ func _init(racer: Racer, rc: Race, sd: int) -> void:
 	_rng.seed = sd
 	lane = _rng.randf_range(-2.0, 2.0)
 	shortcut = _rng.randf() < 0.4
+	hunter = _rng.randf() < 0.35
 	r.skill = _rng.randf_range(0.955, 0.995)
 
 func think(dt: float) -> void:
@@ -25,37 +28,43 @@ func think(dt: float) -> void:
 	var ts := r.s + look
 	var w := t.half_width(ts)
 	var k := t.curv_at(r.s + 14.0)
-	var target := clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
-	var near_box := false
-	if r.item == "":
-		for b in race.boxes:
-			if b.cool <= 0.0 and b.s > r.s + 6.0 and b.s < r.s + 45.0 and absf(b.d - r.d) < 4.0 and b.d < w:
+	var target := lane
+	if absf(t.bank_at(ts)) > 0.25:
+		target = t.balance_d(ts, v) + lane * 0.4
+	elif absf(k) > 0.004:
+		target = clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
+	var hunting := false
+	var cut_now := t.on_shortcut(r.s, r.d)
+	if r.item == "" and hunter:
+		for b in race.pickups:
+			if b.s > r.s + 4.0 and b.s < r.s + 55.0 and (b.d < w or cut_now):
 				target = b.d
-				near_box = true
+				hunting = true
+				if b.up > 2.5 and b.s - r.s < v * 0.62:
+					r.press_jump()
 				break
 	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
 	if cut:
-		target = w + 2.7 if r.s > Track.RAMP_A - 34.0 else w - 2.0
+		target = (target if hunting and cut_now else w + 2.7) if r.s > Track.RAMP_A - 34.0 else w - 2.0
 		if r.s > Track.RAMP_A + 24.0 and not t.on_shortcut(r.s, r.d):
 			cut = false
 			shortcut = false
 	if not cut:
-		target = clampf(target, -w + 2.8, w - 2.8)
+		if not hunting:
+			target = clampf(target, -w + 2.2, w - 2.2)
 		for o in race.hazards():
 			var ds: float = o.x - r.s
 			if ds > 0.0 and ds < 26.0 and absf(o.y - target) < 1.9:
 				target = o.y + (2.4 if target >= o.y else -2.4)
 				if absf(target) > w - 1.8:
 					target = o.y - signf(target - o.y) * 2.4
-	var p := t.center(ts) + t.right(ts) * target
-	var dir := p - r.pos
-	var want := atan2(-dir.x, -dir.z)
-	var err := wrapf(want - r.heading, -PI, PI)
-	# compense l'assistance de courbe déjà appliquée par la physique
+	# angle voulu par rapport à l'axe de la piste ; la paroi se charge de la courbe
+	var want := t.yaw_at(r.s) - clampf(atan2((target - r.d) * 1.3, look), -0.6, 0.6)
+	var err := wrapf(want - atan2(-r.vel.x, -r.vel.z), -PI, PI)
 	r.in_steer = clampf(-(err * 2.8), -1, 1)
 	r.in_drift_axis = 0.0
 	var kk := t.curv_at(r.s + 8.0)
-	if absf(kk) > 0.012 and not cut and not near_box and v > 20.0:
+	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4):
 		if r.drift_dir != 0 or (_rng.randf() < dt * 3.0 and absf(r.d) < w - 2.5):
 			var dd := -signf(kk)
 			if signf(r.in_steer) == dd or absf(r.in_steer) < 0.75:
@@ -65,6 +74,9 @@ func think(dt: float) -> void:
 			_jumped = q[0]
 			if _rng.randf() < 0.5:
 				r.press_jump()
+	if passive:
+		r.in_steer = 0.0
+		r.in_drift_axis = 0.0
 	if r.item != "":
 		_use_t += dt
 		if _use_t > 0.7 and _should_use():

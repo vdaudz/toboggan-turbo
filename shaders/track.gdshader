@@ -21,11 +21,14 @@ void fragment() {
 	vec3 snow = mix(vec3(0.70, 0.82, 0.93), vec3(0.93, 0.965, 0.99), smoothstep(0.2, 0.7, grooves * 0.7 + big * 0.5));
 	vec3 powder = vec3(0.96, 0.975, 1.0) - 0.05 * noise(p * 2.5);
 	vec3 col = mix(snow, powder, clamp(mask.r, 0.0, 1.0));
+	// parois de virage : glace pâle striée dans le sens de la course
+	float stria = noise(vec2(p.x * 3.0, p.y * 0.05)) * 0.6 + noise(vec2(p.x * 9.0, p.y * 0.1)) * 0.4;
+	col = mix(col, mix(vec3(0.50, 0.76, 0.90), vec3(0.84, 0.94, 0.985), stria), smoothstep(0.15, 0.8, mask.b) * 0.85);
 	float ice = smoothstep(0.42, 0.55, mask.a + (noise(p * vec2(1.1, 0.5)) - 0.5) * 0.35);
 	vec3 icec = mix(vec3(0.09, 0.50, 0.80), vec3(0.32, 0.76, 0.93), noise(p * vec2(0.6, 0.25)));
 	icec = mix(icec, vec3(0.85, 0.97, 1.0), crack(p * vec2(0.55, 0.35)) * 0.7);
 	col = mix(col, icec, ice);
-	float rough = mix(0.85, 0.16, ice);
+	float rough = mix(mix(0.85, 0.45, mask.b), 0.16, ice);
 	float wood = step(0.5, mask.g);
 	float plank = floor(p.y * 2.5);
 	vec3 wc = mix(vec3(0.62, 0.42, 0.24), vec3(0.78, 0.55, 0.32), hash(vec2(plank, 3.0)));

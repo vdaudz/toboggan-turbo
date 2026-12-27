@@ -1,6 +1,6 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval**.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé. Démo jouable : piste **Vieux-Québec & Le Carnaval** : plongeons façon montagnes russes et virages relevés façon luge olympique.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
 ## Contrôles
@@ -18,7 +18,7 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 | Quoi | Fichier |
 | :-- | :-- |
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
-| Tracé, tremplins, glace, boîtes, obstacles | `scripts/track.gd` → constantes du haut |
+| Tracé, plongeons, parois (`BANK_H`), glace, bonus cachés, obstacles | `scripts/track.gd` → constantes du haut |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
 | Adversaires CPU | `scripts/ai_driver.gd` |
 | Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |
@@ -28,6 +28,7 @@ Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` p
 
 ## Vérifications
 ```sh
+tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
 tools/sim.sh 16                                                # équilibre : temps moyens et victoires sur 16 courses
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
