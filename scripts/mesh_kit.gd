@@ -123,6 +123,152 @@ func ribbon(path: Array, x: float, width: float, th: float, col: Color) -> void:
 		if i == path.size() - 2:
 			quad(b - w + up, b + w + up, b + w - up, b - w - up, col, m)
 
+# --- formes fines (pilotes et traîneaux) : l'orientation des faces vient du parcours, pas d'un point de référence
+
+## Triangle dont le sens est déjà connu ; suit les miroirs de `xf`.
+func tri_raw(a: Vector3, b: Vector3, d: Vector3, col: Color) -> void:
+	a = xf * a
+	b = xf * b
+	d = xf * d
+	if xf.basis.determinant() < 0.0:
+		var t := b
+		b = d
+		d = t
+	var nn := (a - d).cross(a - b)
+	if nn.length_squared() < 1e-13:
+		return
+	nn = nn.normalized()
+	var k := _rng.randf_range(-jitter, jitter)
+	var cc := Color(clampf(col.r + k, 0, 1), clampf(col.g + k, 0, 1), clampf(col.b + k, 0, 1))
+	v.append(a); v.append(b); v.append(d)
+	for i in 3:
+		n.append(nn)
+		c.append(cc)
+
+## Volume tendu entre des anneaux elliptiques. `rad[i]` = demi-largeurs (côté, dessus) ;
+## `up` = direction du dessus ; `axis` impose l'axe (bols, rebords repliés).
+## `col` : une couleur, une par bande, ou Callable(bande, segment). `sq` < 1 = section plus carrée.
+func loft(pts: Array, rad: Array, segs: int, col, up := Vector3.FORWARD, sq := 1.0, axis := Vector3.ZERO) -> void:
+	var rings := []
+	for i in pts.size():
+		var t := axis
+		if t == Vector3.ZERO:
+			var a: Vector3 = pts[maxi(i - 1, 0)]
+			var b: Vector3 = pts[mini(i + 1, pts.size() - 1)]
+			t = b - a
+		t = t.normalized()
+		var side := up.cross(t).normalized()
+		var top := t.cross(side)
+		var r: Vector2 = rad[i] if rad[i] is Vector2 else Vector2.ONE * float(rad[i])
+		var ring := PackedVector3Array()
+		for j in segs + 1:
+			var g := TAU * (j % segs + 0.5) / segs
+			var x := signf(cos(g)) * pow(absf(cos(g)), sq)
+			var y := signf(sin(g)) * pow(absf(sin(g)), sq)
+			ring.append(pts[i] + side * x * r.x + top * y * r.y)
+		rings.append(ring)
+	for i in pts.size() - 1:
+		for j in segs:
+			var cc: Color = col if col is Color else (col.call(i, j) if col is Callable else col[mini(i, col.size() - 1)])
+			var p: PackedVector3Array = rings[i]
+			var q: PackedVector3Array = rings[i + 1]
+			tri_raw(p[j], q[j], q[j + 1], cc)
+			tri_raw(p[j], q[j + 1], p[j + 1], cc)
+	var l := pts.size() - 1
+	for j in segs:
+		var c0: Color = col if col is Color else (col.call(0, j) if col is Callable else col[0])
+		var c1: Color = col if col is Color else (col.call(l - 1, j) if col is Callable else col[mini(l - 1, col.size() - 1)])
+		tri_raw(pts[0], rings[0][j], rings[0][j + 1], c0)
+		tri_raw(pts[l], rings[l][j + 1], rings[l][j], c1)
+
+## Tube continu, adouci aux coudes.
+func sweep(path: Array, r: float, col: Color, sides := 7, steps := 3) -> void:
+	var p := smooth(path, steps)
+	var d: Vector3 = p[p.size() - 1] - p[0]
+	for i in p.size() - 1:   # un « dessus » jamais parallèle au tube
+		if absf((p[i + 1] - p[i]).normalized().x) > 0.75:
+			d = Vector3.RIGHT
+	var up := Vector3.RIGHT if absf(d.normalized().x) < 0.5 else Vector3(0, 0.6, 0.8)
+	var rad := []
+	rad.resize(p.size())
+	rad.fill(r)
+	loft(p, rad, sides, col, up)
+
+## Courbe passant par tous les points donnés.
+static func smooth(path: Array, steps := 3) -> Array:
+	if steps < 2 or path.size() < 3:
+		return path
+	var o := []
+	for i in path.size() - 1:
+		var a = path[maxi(i - 1, 0)]
+		var d = path[mini(i + 2, path.size() - 1)]
+		for k in steps:
+			o.append(path[i].cubic_interpolate(path[i + 1], a, d, float(k) / steps))
+	o.append(path[path.size() - 1])
+	return o
+
+## Coque de casque : ellipsoïde dont les pôles sont aux oreilles, donc les bandes de latitude
+## courent du front à la nuque. `lon` : 0 = devant, 90 = dessus, 180 = nuque, 270 = menton (degrés).
+## `shape(dir)` place le point ; `col` = couleur ou Callable(lat, lon) renvoyant null pour un trou.
+func shell(lats: Array, lons: Array, shape: Callable, col) -> void:
+	var g := []
+	for a in lats:
+		var row := []
+		for o in lons:
+			var u := deg_to_rad(a)
+			var w := deg_to_rad(o)
+			row.append(shape.call(Vector3(sin(u), cos(u) * sin(w), -cos(u) * cos(w))))
+		g.append(row)
+	for i in lats.size() - 1:
+		for j in lons.size() - 1:
+			var a0: float = lats[i]
+			var a1: float = lats[i + 1]
+			var o0: float = lons[j]
+			var o1: float = lons[j + 1]
+			var c0 = col if col is Color else col.call((a0 + 2.0 * a1) / 3.0, (2.0 * o0 + o1) / 3.0)
+			var c1 = col if col is Color else col.call((2.0 * a0 + a1) / 3.0, (o0 + 2.0 * o1) / 3.0)
+			if c0 != null:
+				tri_raw(g[i][j], g[i + 1][j], g[i + 1][j + 1], c0)
+			if c1 != null:
+				tri_raw(g[i][j], g[i + 1][j + 1], g[i][j + 1], c1)
+
+## Plaque épaisse tendue sur une grille de points [ligne][colonne] : colonnes vers +X, lignes vers -Z.
+func sheet(g: Array, th: float, col, under = null) -> void:
+	var dn := Vector3(0, -th, 0)
+	var rows := g.size() - 1
+	var cols: int = g[0].size() - 1
+	for i in rows:
+		for j in cols:
+			var cc: Color = col if col is Color else col.call(i, j)
+			var uc: Color = under if under != null else cc
+			var a: Vector3 = g[i][j]
+			var b: Vector3 = g[i][j + 1]
+			var d: Vector3 = g[i + 1][j + 1]
+			var e: Vector3 = g[i + 1][j]
+			tri_raw(a, e, d, cc)
+			tri_raw(a, d, b, cc)
+			tri_raw(a + dn, d + dn, e + dn, uc)
+			tri_raw(a + dn, b + dn, d + dn, uc)
+			if j == 0:
+				_side(e, a, dn, uc)
+			if j == cols - 1:
+				_side(b, d, dn, uc)
+			if i == 0:
+				_side(a, b, dn, uc)
+			if i == rows - 1:
+				_side(d, e, dn, uc)
+
+func _side(a: Vector3, b: Vector3, dn: Vector3, col: Color) -> void:
+	tri_raw(a, b, b + dn, col)
+	tri_raw(a, b + dn, a + dn, col)
+
+## Boîte aux arêtes adoucies, allongée selon Z.
+func soft_box(p: Vector3, size: Vector3, col: Color, sq := 0.45, segs := 12) -> void:
+	var h := size * 0.5
+	var b := minf(h.x, minf(h.y, h.z)) * 0.6
+	loft([p + Vector3(0, 0, h.z), p + Vector3(0, 0, h.z - b), p + Vector3(0, 0, b - h.z), p + Vector3(0, 0, -h.z)],
+		[Vector2(h.x - b, h.y - b), Vector2(h.x, h.y), Vector2(h.x, h.y), Vector2(h.x - b, h.y - b)], segs, col, Vector3.UP, sq)
+
 func build() -> ArrayMesh:
 	var m := ArrayMesh.new()
 	if v.is_empty():
@@ -136,8 +282,11 @@ func build() -> ArrayMesh:
 	return m
 
 func node(glow := false, shadow := true) -> MeshInstance3D:
+	return wrap_mesh(build(), glow, shadow)
+
+static func wrap_mesh(mesh: Mesh, glow := false, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = build()
+	mi.mesh = mesh
 	mi.material_override = glow_material() if glow else material()
 	if not shadow:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

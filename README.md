@@ -45,6 +45,10 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Traîne Sauvage | Poudreuse, défonce les bonshommes de neige | Départ, virages serrés |
 | Skeleton | Plongeons, vitesse de pointe, glace bleue | Poudreuse, virages |
 
+Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres à chaque pilote.
+
+![Les pilotes et leurs traîneaux](docs/captures/persos.jpg)
+
 ## Où régler quoi
 | Quoi | Fichier |
 | :-- | :-- |
@@ -56,7 +60,8 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
 | Adversaires CPU, niveaux de difficulté | `scripts/ai_driver.gd` → `TUNING` |
 | Petits sauts sans A, aide en virage | `scripts/racer.gd` → `HOP_T`, `HOP_UP`, `TURN_ASSIST` |
-| Modèles des traîneaux et pilotes | `scripts/sled_models.gd` |
+| Modèles des traîneaux | `scripts/sled_models.gd` |
+| Pilotes : casques, manteaux, gants, bottes, couleurs | `scripts/rider_parts.gd` |
 | Décor | `scripts/decor.gd` |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Sons et musique (synthétisés) | `tools/gen_audio.py` |
@@ -66,6 +71,7 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
 tools/check.sh                                                 # tout vérifier d'un coup (~20 s)
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
+godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos
 tools/balance.sh 8                                             # équilibre des traîneaux sur 32 courses
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe

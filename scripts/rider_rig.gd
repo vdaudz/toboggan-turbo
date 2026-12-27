@@ -2,16 +2,17 @@ class_name RiderRig
 extends Node3D
 ## Pilote articulé, affiché seulement pendant une figure : ses articulations passent
 ## de la pose assise (identique au modèle normal) à la pose de la figure.
+## Les pièces viennent de RiderParts ; layout() dit où chacune se place pour une pose donnée.
 
 ## Pose assise : hip, neck, puis épaule, coude, main, hanche, genou, pied, botte (côté droit).
 const BASE := [
 	[Vector3(0, 0.62, 0.25), Vector3(0, 1.17, -0.02), [Vector3(0.22, 1.07, 0.0), Vector3(0.42, 0.90, -0.12), Vector3(0.38, 0.95, -0.42), Vector3(0.14, 0.62, 0.18), Vector3(0.28, 0.60, -0.28), Vector3(0.33, 0.24, -0.16)]],
-	[Vector3(0, 0.22, 0.26), Vector3(0, 0.80, 0.20), [Vector3(0.23, 0.69, 0.2), Vector3(0.52, 0.55, 0.12), Vector3(0.82, 0.48, -0.02), Vector3(0.14, 0.20, 0.12), Vector3(0.24, 0.42, -0.26), Vector3(0.24, 0.30, -0.62)]],
+	[Vector3(0, 0.22, 0.26), Vector3(0, 0.80, 0.20), [Vector3(0.23, 0.69, 0.2), Vector3(0.52, 0.55, 0.12), Vector3(0.82, 0.48, -0.02), Vector3(0.14, 0.20, 0.12), Vector3(0.26, 0.46, -0.22), Vector3(0.25, 0.43, -0.57)]],
 	[Vector3(0, 0.30, 0.42), Vector3(0, 0.88, 0.32), [Vector3(0.24, 0.77, 0.32), Vector3(0.40, 0.55, 0.12), Vector3(0.28, 0.56, -0.38), Vector3(0.14, 0.28, 0.28), Vector3(0.23, 0.50, -0.14), Vector3(0.22, 0.26, -0.56)]],
 	[Vector3(0, 0.27, 0.32), Vector3(0, 0.36, -0.36), [Vector3(0.24, 0.36, -0.28), Vector3(0.52, 0.32, -0.34), Vector3(0.40, 0.17, -0.66), Vector3(0.13, 0.26, 0.38), Vector3(0.19, 0.22, 0.85), Vector3(0.21, 0.36, 1.25)]],
 ]
 const BOOT := [0.0, 1.1, 1.1, -1.9]
-const HEAD := [Vector3(0, 0.27, -0.05), Vector3(0, 0.27, -0.03), Vector3(0, 0.29, -0.03), Vector3(0, 0.20, -0.26)]
+const HEAD := [Vector3(0, 0.31, -0.05), Vector3(0, 0.31, -0.03), Vector3(0, 0.33, -0.03), Vector3(0, 0.21, -0.27)]
 ## Pose de la figure : hip, neck, tête (décalage), rotation de la tête, bras+jambe droits, bras+jambe gauches, bottes (droite, gauche).
 const POSE := [
 	# Superman seat grab Indian air : allongé derrière, une main au guidon, l'autre au siège, jambes en ciseaux
@@ -63,43 +64,48 @@ var kind := 0
 var cur := []      # pose affichée, même format que POSE
 var head_turn := Vector2.ZERO   # lacet et roulis de la tête
 var head_aim := Quaternion.IDENTITY   # orientation de la tête quand le corps est couché
-var _torso: MeshInstance3D
-var _head: MeshInstance3D
-var _bars := []    # segments : [bras haut D, avant-bras D, cuisse D, tibia D, idem G]
-var _balls := []   # coude, main, genou, pied (D puis G)
-var _boots := []
+var _parts := []   # torse, tête, puis 8 pièces par côté (voir SIDE)
+
+## Pièces d'un côté : [nom, articulation de départ, d'arrivée] ; égales = pièce posée sur l'articulation.
+const SIDE := [["arm", 0, 1], ["fore", 1, 2], ["elbow", 1, 1], ["hand", 2, 2], ["thigh", 3, 4], ["shin", 4, 5], ["knee", 4, 4], ["boot", 5, 5]]
 
 func setup(k: int, col: Color) -> void:
 	kind = k
-	var limb: Array = [[col, SledModels.DARK, SledModels.DARK.lightened(0.1), 0.085, 0.10, 0.11], [col, Color("2f6fb5"), SledModels.DARK.lightened(0.1), 0.085, 0.10, 0.11],
-		[col, Color("7a5230"), Color("6a5038"), 0.09, 0.11, 0.115], [col, SledModels.DARK, col.darkened(0.35), 0.085, 0.10, 0.11]][k]
-	var t := MeshKit.new()
-	SledModels._torso(t, BASE[k][0], BASE[k][1], col)
-	SledModels.extras(k, t, BASE[k][1])
-	_torso = _add(t)
-	_head = _add(SledModels._helmet(k, col))
-	for side in 2:
-		for q in [[limb[0], limb[3]], [limb[2], limb[5]]]:
-			for j in 2:
-				var m := MeshKit.new()
-				m.cyl(Vector3.ZERO, Vector3.UP, q[1] * (1.1 if j == 0 else 1.0), q[1] * (1.0 if j == 0 else 0.85), 6, q[0])
-				_bars.append(_add(m))
-		for q in [[limb[0], limb[3]], [limb[1], limb[4]], [limb[2], limb[5]], [SledModels.DARK, 0.09]]:
-			var m := MeshKit.new()
-			m.ball(Vector3.ZERO, Vector3.ONE * q[1], q[0], 4, 6)
-			_balls.append(_add(m))
-		var b := MeshKit.new()
-		SledModels._boot(b, Vector3.ZERO, 0.0)
-		_boots.append(_add(b))
+	for m in meshes(k, col):
+		var mi := MeshKit.wrap_mesh(m)
+		add_child(mi)
+		_parts.append(mi)
 	apply(0.0)
 
-func _add(k: MeshKit) -> MeshInstance3D:
-	var mi := k.node()
-	add_child(mi)
-	return mi
+## Toutes les pièces d'un pilote, dans l'ordre de layout().
+static func meshes(k: int, col: Color) -> Array:
+	var b: Array = BASE[k]
+	var o := [RiderParts.mesh("torso", k, col, false, (b[1] - b[0]).length()), RiderParts.mesh("head", k, col)]
+	for side in 2:
+		for q in SIDE:
+			o.append(RiderParts.mesh(q[0], k, col, side == 1, maxf((b[2][q[2]] - b[2][q[1]]).length(), 0.01)))
+	return o
+
+## Pilote assis d'un seul bloc, sans la tête (un seul draw call).
+static func seated_mesh(k: int, col: Color) -> ArrayMesh:
+	var key := [k, col]
+	if not _seated.has(key):
+		var st := SurfaceTool.new()
+		var ms := meshes(k, col)
+		var at := layout(k, seated_pose(k))
+		for i in ms.size():
+			if i != 1:
+				st.append_from(ms[i], 0, at[i])
+		_seated[key] = st.commit()
+	return _seated[key]
+
+static var _seated := {}
 
 ## Pose assise normale au format de POSE.
 func seated() -> Array:
+	return seated_pose(kind)
+
+static func seated_pose(kind: int) -> Array:
 	var b: Array = BASE[kind]
 	var l := []
 	for v in b[2]:
@@ -175,32 +181,48 @@ func center() -> Vector3:
 	return cur[0].lerp(cur[1], 0.4)
 
 func _show() -> void:
-	var hip: Vector3 = cur[0]
-	var neck: Vector3 = cur[1]
+	var at := layout(kind, cur)
+	at[1].basis = Basis(head_aim) * Basis.from_euler(Vector3(cur[3], head_turn.x, head_turn.y))
+	for i in at.size():
+		_parts[i].transform = at[i]
+
+## Place de chaque pièce pour la pose `p`.
+static func layout(kind: int, p: Array) -> Array:
+	var hip: Vector3 = p[0]
+	var neck: Vector3 = p[1]
 	var b: Array = BASE[kind]
 	# le torse suit la colonne ET la ligne des épaules (il peut donc vriller)
 	var long := clampf((neck - hip).length() / (b[1] - b[0]).length(), 1.0, 1.25) if kind == 0 else 1.0   # corps étiré
-	var turn := _frame(neck - hip, cur[4][0] - cur[5][0]) * Basis.from_scale(Vector3(1, long, 1)) * _frame(b[1] - b[0], Vector3.RIGHT).transposed()
-	_torso.transform = Transform3D(turn, hip) * Transform3D(Basis(), -b[0])
-	_head.position = neck + cur[2]
-	_head.basis = Basis(head_aim) * Basis.from_euler(Vector3(cur[3], head_turn.x, head_turn.y))
+	var o := [Transform3D(_frame(neck - hip, p[4][0] - p[5][0]) * Basis.from_scale(Vector3(1, long, 1)), hip),
+		Transform3D(Basis(Vector3.RIGHT, p[3]), neck + p[2])]
 	for side in 2:
-		var j: Array = cur[4 + side]
-		for i in 4:
-			var m: int = [0, 1, 3, 4][i]
-			_bar(_bars[side * 4 + i], j[m], j[m + 1])
-			_balls[side * 4 + i].position = j[m + 1]
-		_boots[side].position = j[5] + Vector3(0, -0.05, -0.05)
-		_boots[side].rotation.x = cur[6 + side]
+		var j: Array = p[4 + side]
+		for q in SIDE:
+			if q[0] == "boot":
+				o.append(Transform3D(Basis(Vector3.RIGHT, p[6 + side]), j[5] + Vector3(0, -0.05, -0.05)))
+			elif q[0] == "hand":
+				o.append(Transform3D(_aim(kind, side, 1, 2, j[2] - j[1]), j[2]))
+			elif q[1] == q[2]:
+				o.append(Transform3D(Basis(), j[q[1]]))
+			else:
+				var v: Vector3 = j[q[2]] - j[q[1]]
+				var rest: float = (b[2][q[2]] - b[2][q[1]]).length()
+				o.append(Transform3D(_aim(kind, side, q[1], q[2], v) * Basis.from_scale(Vector3(1, maxf(v.length(), 0.01) / rest, 1)), j[q[1]]))
+	return o
+
+## Orientation d'un membre dirigé selon `v` : celle de la pose assise, basculée au plus court.
+static func _aim(kind: int, side: int, a: int, e: int, v: Vector3) -> Basis:
+	var r: Vector3 = BASE[kind][2][e] - BASE[kind][2][a]
+	# ligne des jointures : le long du guidon, ou de la poignée de la soucoupe
+	var f := _frame(r, Vector3.BACK if kind == 1 and e == 2 else Vector3.RIGHT)
+	if side == 1:   # miroir
+		var m := Basis.from_scale(Vector3(-1, 1, 1))
+		f = m * f * m
+	if v.length_squared() < 1e-6:
+		return f
+	return Basis(Quaternion(f.y, v.normalized())) * f
 
 static func _frame(spine: Vector3, across: Vector3) -> Basis:
 	var y := spine.normalized()
 	var x := (across - y * across.dot(y)).normalized()
 	return Basis(x, y, x.cross(y))
-
-func _bar(n: MeshInstance3D, a: Vector3, e: Vector3) -> void:
-	var v := e - a
-	var l := maxf(v.length(), 0.01)
-	var y := v / l
-	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	n.transform = Transform3D(Basis(x, y * l, x.cross(y)), a)

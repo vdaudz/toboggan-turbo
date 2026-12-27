@@ -5,7 +5,7 @@
 * **Genre :** Course d'arcade hivernale en descente pure (Point A à Point B, **sans tours**).
 * **Durée d'une descente :** 30 à 45 secondes (rythme frénétique, revanche immédiate).
 * **Plateforme & Multijoueur :** PC, **écran partagé local jusqu'à 4 joueurs**.
-* **Direction artistique :** **Low-Poly moderne et artistique (Indy)** inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux).
+* **Direction artistique :** **Low-Poly moderne et artistique (Indy)** inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux). Les pilotes et traîneaux ont des facettes plus fines et plus de détails que le décor, d'après la planche de concepts.
 * **Effets visuels :** Uniquement naturels et hivernaux — gros nuages de neige poudreuse et éclats de glace (aucun feu, aucune étincelle ni flamme de fusée).
 
 ---
