@@ -89,6 +89,7 @@ tools/check.sh                                                 # tout vérifier 
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
 tools/balance.sh 32                                            # équilibre des 9 bolides sur 128 courses
+tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
