@@ -45,7 +45,7 @@ Une figure réussie donne un élan **et** des points de style. Le classement de 
 | Trottinette | Tailwhip : le plateau tourne autour du guidon |
 | Tube | Vrille à plat, 360° et plus tant que `Y` est tenu |
 | Bobsleigh | Barrel roll à deux |
-| Luge olympique | Airwalk : la luge tenue par le bout, grands pas dans le vide |
+| Luge olympique | Can can : la luge tenue par le bout des patins, les deux jambes lancées d'un côté puis de l'autre tant que `Y` est tenu |
 
 ## Quel traîneau choisir
 | Traîneau | Imbattable | Souffre |

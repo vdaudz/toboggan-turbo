@@ -13,7 +13,7 @@ const MINUS := ["Vitesse de pointe modeste", "Poids plume : se fait éjecter", "
 const BARS := [[2, 3, 5, 3, 5], [3, 5, 4, 1, 3], [3, 1, 1, 5, 1], [5, 2, 2, 2, 2], [3, 3, 3, 3, 3], [2, 4, 4, 2, 4], [3, 4, 2, 2, 4], [4, 1, 1, 5, 1], [4, 2, 3, 2, 2]]
 
 ## Figures aériennes (bouton Y). TURN = durée d'un tour complet ; 0 = pose à tenir.
-const TRICKS := ["SUPERMAN INDIAN AIR", "PÉRILLEUX ARQUÉ", "METHOD TWEAK", "KICKFLIP", "LE TROPHÉE", "TAILWHIP", "VRILLE", "BARREL ROLL", "AIRWALK"]
+const TRICKS := ["SUPERMAN INDIAN AIR", "PÉRILLEUX ARQUÉ", "METHOD TWEAK", "KICKFLIP", "LE TROPHÉE", "TAILWHIP", "VRILLE", "BARREL ROLL", "CAN CAN"]
 const TURN := [0.0, 0.72, 0.0, 0.52, 0.0, 0.50, 0.48, 0.62, 0.0]
 
 ## Nom affiché : la vrille annonce ses degrés, les autres tours multiples leur nombre.
@@ -85,19 +85,24 @@ static func trick(kind: int, w: float, t: float, rot: float) -> Dictionary:
 			o.body = Basis(Vector3.RIGHT, 0.22 * w) * Basis(Vector3.UP, rot * TAU)
 		7:
 			o.body = Basis(Vector3.BACK, -rot * TAU)
-		8:   # la luge pend à droite, nez en l'air, tenue par le bout
-			var r := Basis.from_euler(Vector3(0.80 + 0.10 * sin(t * 6.0), -0.12, -0.30))
-			o.sled = Transform3D.IDENTITY.interpolate_with(Transform3D(r, Vector3(0.44, 1.05, -0.46) - r * LUGE_GRIP), w)
-			o.body = Basis.from_euler(Vector3(0.05, 0.35, 0.0) * w)
+		8:   # la luge pend nez en l'air, tenue par les deux bouts comme un guidon ; l'arrière suit les jambes
+			var k := can_can(t)
+			var r := Basis(Vector3.BACK, 0.42 * k) * Basis.from_euler(Vector3(0.98, 0.0, 0.0))
+			o.sled = Transform3D.IDENTITY.interpolate_with(Transform3D(r, Vector3(0, 1.06, -0.50) - r * LUGE_GRIP), w)
+			o.body = Basis(Vector3.BACK, 0.10 * k * w)
 	return o
 
 ## Bras qui pompent pendant le Trophée.
 static func pump(t: float) -> float:
 	return 0.05 * sin(t * 8.0)
 
+## Can can : côté où partent les deux jambes, +1 à droite, -1 à gauche ; elles marquent un temps de chaque côté.
+static func can_can(t: float) -> float:
+	return sin(PI / 2.0 * sin(t * TAU * 1.1))
+
 const COLUMN := Vector3(0, 0.12, -0.68)                    # un point de la colonne de direction
 const COLUMN_DIR := Vector3(0.0, 0.97817, 0.20781)         # et son axe
-const LUGE_GRIP := Vector3(-0.235, 0.36, -0.97)            # bout du patin gauche
+const LUGE_GRIP := Vector3(0, 0.36, -0.97)                 # entre les bouts des deux patins (x = ±0,235)
 
 static var _sleds := {}
 

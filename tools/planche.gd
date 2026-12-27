@@ -1,7 +1,7 @@
 extends Node3D
 ## Planche de contrôle des persos, même mise en page que la planche de concepts
 ## (3/4, profil, face), avec le dos vu en course et la figure en prime. À lancer avec un affichage :
-##   godot --resolution 2000x1600 --windowed res://tools/planche.tscn -- --out=planche.png [--color=0..3] [--kind=N | --from=N] [--start | --tricks]
+##   godot --resolution 2000x1600 --windowed res://tools/planche.tscn -- --out=planche.png [--color=0..3] [--kind=N | --from=N] [--start | --tricks] [--yaw=180]
 
 func _ready() -> void:
 	var out := "planche.png"
@@ -10,6 +10,7 @@ func _ready() -> void:
 	var first := 0
 	var start := false
 	var trick := false
+	var yaw := -128.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
@@ -24,6 +25,8 @@ func _ready() -> void:
 		elif a == "--tricks":   # figures : une ligne par bolide, image par image
 			start = true
 			trick = true
+		elif a.begins_with("--yaw="):   # angle de vue des départs et figures : 180 = de face, 0 = de dos
+			yaw = float(a.get_slice("=", 1))
 	var bg := CanvasLayer.new()
 	bg.layer = -1
 	add_child(bg)
@@ -56,7 +59,7 @@ func _ready() -> void:
 			var m := SledModels.make(kind, col)
 			turn.add_child(m)
 			var sled := m.get_node("Sled") as Node3D
-			turn.rotation.y = -PI * 0.71 if start else [-PI * 0.71, -PI / 2.0, PI, -0.12, -PI * 0.71][view]
+			turn.rotation.y = deg_to_rad(yaw) if start else [-PI * 0.71, -PI / 2.0, PI, -0.12, -PI * 0.71][view]
 			var aim := Vector3(0, 0.78, 0)
 			if trick:
 				var t: float = [0.08, 0.16, 0.24, 0.32, 0.40, 0.50, 0.65, 0.85][view]

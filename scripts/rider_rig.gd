@@ -65,11 +65,10 @@ const POSE := [
 	[Vector3(0, 0.28, 0.02), Vector3(0, 0.80, -0.08), Vector3(0, 0.27, -0.13), -0.25,
 		[Vector3(0.23, 0.70, -0.06), Vector3(0.27, 0.53, -0.14), Vector3(0.14, 0.52, -0.36), Vector3(0.13, 0.28, -0.12), Vector3(0.16, 0.42, -0.48), Vector3(0.14, 0.30, -0.84)],
 		[Vector3(-0.23, 0.70, -0.06), Vector3(-0.27, 0.53, -0.14), Vector3(-0.14, 0.52, -0.36), Vector3(-0.13, 0.28, -0.12), Vector3(-0.16, 0.42, -0.48), Vector3(-0.14, 0.30, -0.84)], 1.1, 1.1],
-	# Airwalk : la main droite tient le bout de la luge, l'autre bras au vent ; il marche dans le vide
-	# (main droite et jambes : voir posed())
-	[Vector3(0, 0.98, 0.22), Vector3(0, 1.54, 0.10), Vector3(0, 0.31, -0.06), -0.10,
-		[Vector3(0.22, 1.43, 0.10), Vector3(0.46, 1.24, -0.14), Vector3(0.40, 1.05, -0.50), Vector3(0.13, 0.96, 0.20), Vector3(0.14, 0.90, -0.18), Vector3(0.15, 0.70, -0.50)],
-		[Vector3(-0.22, 1.45, 0.14), Vector3(-0.52, 1.56, 0.26), Vector3(-0.80, 1.80, 0.30), Vector3(-0.13, 0.96, 0.24), Vector3(-0.14, 0.72, 0.52), Vector3(-0.15, 0.66, 0.92)], 0.2, -0.9],
+	# Can can : les deux mains aux bouts des patins, bassin haut ; mains, bassin et jambes : voir posed()
+	[Vector3(0, 1.10, 0.24), Vector3(0, 1.62, 0.02), Vector3(0, 0.31, -0.08), -0.20,
+		[Vector3(0.22, 1.51, 0.02), Vector3(0.45, 1.32, -0.20), Vector3(0.235, 1.06, -0.50), Vector3(0.12, 1.08, 0.20), Vector3(0.14, 1.16, -0.22), Vector3(0.12, 0.84, -0.02)],
+		[Vector3(-0.22, 1.51, 0.02), Vector3(-0.45, 1.32, -0.20), Vector3(-0.235, 1.06, -0.50), Vector3(-0.12, 1.08, 0.20), Vector3(-0.14, 1.16, -0.22), Vector3(-0.12, 0.84, -0.02)], -0.3, -0.3],
 ]
 
 ## Rotation du corps entier pendant la figure : de côté sur la planche pour le Method.
@@ -183,17 +182,30 @@ func posed(t: float) -> Array:
 			p[4 + side][2].y += up
 	elif kind == 6:   # le bras libre fait tourner un lasso
 		p[4][2] += Vector3(0.10 * cos(t * 9.0), 0.0, 0.10 * sin(t * 9.0))
-	elif kind == 8:   # airwalk : grands pas opposés dans le vide
-		p[4][2] = SledModels.trick(8, 1.0, t, 0.0).sled * SledModels.LUGE_GRIP
-		var f := t * TAU * 0.95 + 1.1
+	elif kind == 8:   # les jambes, parallèles, claquent d'un côté puis de l'autre ; genoux groupés pour passer au-dessus de la luge
+		var k := SledModels.can_can(t)
+		var out := smoothstep(0.15, 0.95, absf(k))
+		var sled: Transform3D = SledModels.trick(8, 1.0, t, 0.0).sled
+		var way := _can_way(k)
+		p[0] += Vector3(0.12 * k, 0.03 * out, 0)
+		p[1].x -= 0.10 * k
 		for side in 2:
-			var a := sin(f + PI * side)
-			var hip: Vector3 = p[4 + side][3]
-			var knee := hip + Vector3((0.02 - 0.04 * side), -0.30 + 0.06 * absf(a), -0.34 * a)
-			p[4 + side][4] = knee
-			p[4 + side][5] = knee + Vector3(0, -0.20 + 0.10 * a, 0.10 - 0.36 * a)
-			p[6 + side] = 0.55 * a - 0.35
+			var x := 1.0 - 2.0 * side
+			var j: Array = p[4 + side]
+			j[0] += Vector3(-0.10 * k, 0.05 * k * x, 0)
+			j[1] += Vector3(-0.06 * k, 0.04 * k * x, 0)
+			j[2] = sled * (SledModels.LUGE_GRIP + Vector3(0.235 * x, 0, 0))
+			# bassin basculé : la jambe qui passe par-dessus est en haut, l'autre dessous
+			j[3] += Vector3(0.12 * k, 0.03 * out - 0.09 * k * x, 0)
+			var gap := Vector3(0, -0.02 * k * x, 0)
+			var knee: Vector3 = j[3] + way * 0.46 + gap
+			j[4] = j[4].lerp(knee, out)
+			j[5] = j[5].lerp(knee + way * 0.50 + gap, out)
 	return p
+
+## Direction des jambes tendues du can can : sur le côté, un peu vers l'avant et vers le bas.
+static func _can_way(k: float) -> Vector3:
+	return Vector3(0.93 * signf(k), -0.12, -0.34).normalized()
 
 static func _leg(rise: float, yaw: float) -> Vector3:
 	return Vector3(sin(yaw) * cos(rise), sin(rise), cos(yaw) * cos(rise))
@@ -208,6 +220,14 @@ func apply(w: float, t := 0.0) -> void:
 		head_aim = Quaternion.IDENTITY.slerp(Basis(side, up, side.cross(up)).get_rotation_quaternion(), w)
 	cur = _mix(seated(), posed(t), w)
 	_show()
+	if kind == 8:   # bottes dans l'axe des jambes, pointes en l'air
+		var k := SledModels.can_can(t)
+		var y := -_can_way(k)
+		var z := -(Vector3.UP - y * y.y).normalized()
+		var aim := Basis(y.cross(z), y, z).get_rotation_quaternion()
+		for side in 2:
+			var boot: MeshInstance3D = _parts[9 + 8 * side]
+			boot.basis = Basis(boot.basis.get_rotation_quaternion().slerp(aim, w * smoothstep(0.15, 0.95, absf(k))))
 
 static func _mix(a: Array, b: Array, w: float) -> Array:
 	var o := []

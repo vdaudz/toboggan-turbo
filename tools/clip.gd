@@ -1,6 +1,6 @@
 extends Node
 ## Plans filmés pour la vidéo de présentation (voir tools/video.sh). Un plan par lancement, avec --write-movie.
-## Options : --mode=start|trick|select  --kind=N  --bare (sans titre)
+## Options : --mode=start|trick|select  --kind=N  --bare (sans titre)  --back (de dos)
 
 const HOW := ["À petits coups de pieds", "À la rame", "Un genou dessus, l'autre pousse", "Sprint, puis plongeon", "Course, traîneau au dos", "Poussée de skateboard", "Poussée, puis saut assis", "Poussée à deux", "À la rame, puis couché"]
 const HOLD := [1.1, 1.0, 1.1, 1.0, 1.1, 0.95, 0.95, 0.95, 1.15]   # durée d'appui sur Y, s
@@ -16,6 +16,7 @@ var t := 0.0
 var y := 0.0        # pente suivie par la caméra
 var air := 0.0
 var slow: Label
+var back := false   # figure vue de dos, comme en course
 
 func _ready() -> void:
 	var bare := false
@@ -26,6 +27,8 @@ func _ready() -> void:
 			kind = int(a.get_slice("=", 1))
 		elif a == "--bare":
 			bare = true
+		elif a == "--back":
+			back = true
 	Sfx.music_on = false
 	if mode == "select":   # vrai écran de sélection (lancer avec --page=select)
 		main = load("res://scenes/main.tscn" if ResourceLoader.exists("res://scenes/main.tscn") else ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -134,6 +137,10 @@ func _shoot(dt: float) -> void:
 		p = at + side * lerpf(4.3, 3.6, k) + f * lerpf(2.4, 4.6, k) + Vector3.UP * 1.5
 	else:
 		p = at + side * 4.6 + f * 2.8 + Vector3.UP * 0.9
+		if back:
+			p = at + side * 0.6 - f * 5.4 + Vector3.UP * 1.9
+		elif kind == 8:   # le can can se lit de face
+			p = at + side * 1.6 + f * 5.4 + Vector3.UP * 0.8
 	var q := track.locate(p, r.s)
 	p.y = maxf(p.y, track.height(q.x, clampf(q.y, -track.half_width(q.x), track.right_edge(q.x))) + 0.7)
 	cam.global_position = p

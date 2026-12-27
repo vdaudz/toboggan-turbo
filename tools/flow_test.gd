@@ -386,6 +386,37 @@ func tricks(t: Track) -> void:
 		var flip: bool = SledModels.TURN[kind] > 0.0
 		check(res[0][0] > 0 and not res[0][1] and res[0][2] and (res[1][1] or flip), "figure %s : relâchée à temps +%d, entêtée %s" % [SledModels.TRICKS[kind], res[0][0], "chute" if res[1][1] else "tour bouclé par chance (+%d)" % res[1][0]])
 
+## Can can : jambes parallèles, tendues des deux côtés tour à tour, sans traverser la luge, mains sur les patins.
+func can_can() -> void:
+	var rig := RiderRig.new()
+	main.world.add_child(rig)
+	rig.setup(8, Color.RED)
+	var reach := [0.0, 0.0]   # à droite, à gauche
+	var apart := 0.0
+	var low := 9.0
+	var kicks := 0
+	var last := 0
+	for i in 120:
+		var t := i / 60.0
+		rig.apply(1.0, t)
+		var a: Vector3 = rig.cur[4][5]
+		var b: Vector3 = rig.cur[5][5]
+		reach[0] = maxf(reach[0], minf(a.x, b.x))
+		reach[1] = maxf(reach[1], -maxf(a.x, b.x))
+		var out := absf(SledModels.can_can(t)) > 0.9
+		if out:
+			apart = maxf(apart, (a - rig.cur[4][4]).angle_to(b - rig.cur[5][4]))
+			if int(signf(a.x)) != last:
+				last = int(signf(a.x))
+				kicks += 1
+		var inv: Transform3D = SledModels.trick(8, 1.0, t, 0.0).sled.affine_inverse()
+		for q in [a, b, rig.cur[4][4], rig.cur[5][4]]:
+			var v: Vector3 = inv * q
+			if absf(v.x) < 0.30 and absf(v.z) < 0.85:
+				low = minf(low, v.y)
+	rig.free()
+	check(reach[0] > 0.75 and reach[1] > 0.75 and rad_to_deg(apart) < 8.0 and low > 0.40 and kicks >= 4, "figure CAN CAN : %d lancers en 2 s, pieds à %.2f m à droite et %.2f m à gauche, jambes à %.0f° l'une de l'autre, au moins %.2f m au-dessus de la luge" % [kicks, reach[0], reach[1], rad_to_deg(apart), low])
+
 ## Chaque traîneau doit dominer nettement son domaine, à conditions identiques.
 func strengths(t: Track) -> void:
 	# [nom, champion, s0, s1, voie, vitesse d'entrée m/s, écart exigé sur le 2e]
@@ -450,6 +481,7 @@ func _ready() -> void:
 	shoves(main.track)
 	finales(main.track)
 	starts(main.track)
+	can_can()
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)
