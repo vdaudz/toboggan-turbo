@@ -7,6 +7,7 @@ N=${1:-8}; D=${CHECK_LOGS:-$(mktemp -d)}; BAD=0
 mkdir -p "$D" || exit 1
 bad() { echo "ÉCHEC $1"; BAD=1; }
 
+python3 tools/test_telemetrie.py > "$D/unitaires" 2>&1 || { cat "$D/unitaires"; bad "tests unitaires"; }
 timeout 180 godot --headless --import > "$D/import" 2>&1 || bad "import du projet (code $?)"
 if grep -A2 "SCRIPT ERROR" "$D/import"; then bad "erreur de script à l'import"; fi
 [ $BAD = 0 ] || exit 1

@@ -103,12 +103,13 @@ tools/trace.sh --passive                                       # trajectoire d'u
 tools/check.sh                                                 # tout vérifier d'un coup (~20 s), sort avec 1 si ça échoue
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
+tools/telemetrie.sh                                            # avant / après par rapport à main (~2 min)
 tools/balance.sh 32                                            # équilibre des 9 bolides sur 128 courses
 tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
 
-La CI lance `tools/check.sh` sur chaque PR. Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
+La CI lance `tools/check.sh` et `tools/telemetrie.sh` sur chaque PR. Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
 
 Police : Barlow (licence OFL, `assets/fonts/OFL.txt`).
