@@ -17,7 +17,7 @@
 | **Direction** | **Left Stick** (Gauche/Droite) | Dirige le traîneau avec l'inertie propre au véhicule. |
 | **Drift / Dérapage** | **Right Stick** (Gauche/Droite) | Dérapage contrôlé dans les courbes. Maintenir le drift charge une jauge de **Drift Boost** (relâcher pour accélérer). |
 | **Saut** | **A / Croix** | Grand saut juste avant une lèvre (crête, paroi). Les tremplins lancent seuls ; ailleurs, sans A, le saut reste petit. |
-| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
+| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*, Trophée, *Tailwhip*, vrille 360 et plus, *Barrel roll*, *Airwalk*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
 | **Utiliser un Bonus** | **X / Carré** ou **RB / R1** | Active l'objet arcade ramassé sur la piste. |
 
 ### Mécaniques clés
@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Les 4 Traîneaux & Pilotes
+## 3. Les 9 Traîneaux & Pilotes
 * Chaque joueur peut choisir n'importe quel traîneau (**doublons autorisés**).
 * Un **code de couleur** distinct différencie automatiquement les joueurs (ex. P1 Rouge, P2 Vert, P3 Bleu, P4 Orange/Jaune).
 
@@ -37,6 +37,13 @@
 | **La Soucoupe** | Snowboard + lunettes | Agile & Toupies | Accélération vive, rotations amples, légère lors des bousculades. |
 | **La Traîne Sauvage** | Hockey avec grille | Lourd & Bulldozer | Grande inertie, domine les impacts latéraux et ralentit peu dans la neige molle. |
 | **Le Skeleton** | Moto intégral | Vitesse pure | Luge plate (type carpette, **sans rails**) tête la première. Vitesse maximale sur glace bleue. |
+| **Le Snowracer** | Tuque à pompon sur casque + lunettes | Polyvalent & solide | Luge baquet en plastique, un levier de frein de chaque côté. |
+| **La Trottinette** | Bol de skate | Reine des sauts | Trottinette sur skis, pilotée debout. |
+| **Le Tube** | Aviateur + lunettes rondes | Rebonds & vrilles | Pneu gonflable, glisse large, repart aussitôt après un choc. |
+| **Le Bobsleigh** | Intégral blanc | Fusée à deux | Un joueur ; le freineur est un coéquipier décoratif. |
+| **La Luge Olympique** | Rétro à visière bulle | Glace & belles lignes | Luge en bois, couché sur le dos, pieds devant. |
+
+* **Départs animés** : 2 s après le GO, propres à chaque bolide, sans effet sur la conduite.
 
 ---
 

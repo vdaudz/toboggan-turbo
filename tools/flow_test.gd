@@ -48,20 +48,68 @@ func tapb(b: JoyButton) -> void:
 	btn(b, false)
 	await frames(3)
 
+const NK := 9   # nombre de bolides
+
+## Départs : 2 s d'animation sans à-coup, qui finissent exactement assis et ne changent rien à la course.
+func starts(t: Track) -> void:
+	for kind in NK:
+		var ends := []
+		var step := 0.0
+		var low := 9.0
+		var gap := 0.0
+		var ran := false
+		for shown in [false, true]:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, kind, false, "")
+			r.place_at(Track.START_S, 0.0)
+			if shown:
+				r.ready_start()
+				for i in 20:   # décompte
+					r.tick(1.0 / 60.0, 0.0)
+					r.visual(1.0 / 60.0)
+				ran = r._rig.visible and not (r.model.get_node("Rider") as Node3D).visible
+			r.locked = false
+			r.vel = r.fwd() * 8.0
+			var old := []
+			for i in 130:
+				r.tick(1.0 / 60.0, 0.0)
+				if not shown:
+					continue
+				r.visual(1.0 / 60.0)
+				if r.starting():
+					var now := []
+					for p in [r._rig, r._mate]:
+						if p:
+							now.append_array([p.cur[0], p.cur[1]] + p.cur[4] + p.cur[5])
+							low = minf(low, minf(p.cur[4][5].y, p.cur[5][5].y))
+					for j in old.size():
+						step = maxf(step, now[j].distance_to(old[j]))
+					old = now
+			if shown:
+				var sit := RiderRig.seated_pose(kind)
+				var want: Array = [sit[0], sit[1]] + sit[4] + sit[5]
+				for j in want.size():
+					gap = maxf(gap, want[j].distance_to(old[j]))
+				ran = ran and not r._rig.visible and r._mate == null and (r.model.get_node("Sled") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
+			ends.append(r.pos)
+			r.free()
+		check(ran and step < 0.22 and low > 0.13 and gap < 0.03 and ends[0].distance_to(ends[1]) < 0.001, "départ %s : pas max %.2f m par image, pied au plus bas à %.2f m, fin à %.3f m de la pose assise" % [SledModels.NAMES[kind], step, low, gap])
+
 ## Chaque bonus caché doit être attrapable par un pilote qui le vise.
 func pickups_reachable(t: Track) -> void:
 	var kinds := {}
 	for q in Track.PICKUPS:
 		kinds[q[0]] = true
 		var got := 0
-		for k in 4:
+		for k in NK:
 			var rc := Race.new()
 			rc.silent = true
 			rc.set_process(false)
 			main.world.add_child(rc)
 			var e := []
 			for i in 4:
-				e.append({kind = (k + i) % 4, input = null})
+				e.append({kind = (k + i) % NK, input = null})
 			rc.setup(t, e, 100 + k)
 			rc.state = "race"
 			var r := rc.racers[0]
@@ -85,12 +133,12 @@ func pickups_reachable(t: Track) -> void:
 			if r.item == q[0] and rc.pickups.size() == 3:
 				got += 1
 			rc.free()
-		check(got >= 2, "bonus %s attrapable (%d traîneaux sur 4), unique" % [q[0], got])
+		check(got * 2 >= NK, "bonus %s attrapable (%d traîneaux sur %d), unique" % [q[0], got, NK])
 	check(kinds.size() == 4 and Track.PICKUPS.size() == 4, "un seul exemplaire de chaque bonus")
 
 ## Aucun rebond : après une réception, le traîneau ne doit pas redécoller aussitôt.
 func no_bounce(t: Track) -> void:
-	for kind in 4:
+	for kind in NK:
 		for lane in [-4.0, 0.0, 4.0]:
 			var r := Racer.new()
 			main.world.add_child(r)
@@ -173,7 +221,7 @@ func flights(t: Track) -> void:
 	for z in [[352.0, 465.0, 1.0], [150.0, 245.0, -1.0], [985.0, 1095.0, -1.0], [1420.0, 1550.0, 1.0]]:
 		var ok := 0
 		var txt := ""
-		for kind in 4:
+		for kind in NK:
 			var r := Racer.new()
 			main.world.add_child(r)
 			r.setup(t, 0, kind, false, "")
@@ -195,11 +243,11 @@ func flights(t: Track) -> void:
 			ok += int(pipe and air > 0.4 and r.speed() > 25.0)
 			txt += " %.1f s/%.1f m" % [air, top]
 			r.free()
-		check(ok == 4, "quarter-pipe à %d m :%s" % [z[0], txt])
+		check(ok == NK, "quarter-pipe à %d m :%s" % [z[0], txt])
 
 ## Drift : même stick à fond, pas de mur intérieur ni de gros ralentissement ; vraie poussée au relâchement.
 func drifts(t: Track) -> void:
-	for kind in 4:
+	for kind in NK:
 		var worst := 999.0
 		var gain := 999.0
 		var walls := [0]
@@ -231,13 +279,13 @@ func drifts(t: Track) -> void:
 
 ## Arrivée : la culbute avance sans à-coup, ne traverse pas la neige et finit assise à côté du traîneau.
 func finales(t: Track) -> void:
-	for kind in 4:
+	for kind in NK:
 		var r := Racer.new()
 		main.world.add_child(r)
-		r.setup(t, kind, kind, false, "")
+		r.setup(t, kind % 4, kind, false, "")
 		r.locked = false
 		r.place = 1 + kind % 2
-		r.place_at(t.length - 13.0, kind - 1.5)
+		r.place_at(t.length - 13.0, kind % 4 - 1.5)
 		r.vel = r.fwd() * 9.0
 		r.visual(1.0 / 60.0)
 		var splats := [0]
@@ -314,7 +362,7 @@ func shoves(t: Track) -> void:
 
 ## Figures : réussie si on relâche à temps, chute si on s'entête, et rien au ras du sol.
 func tricks(t: Track) -> void:
-	for kind in 4:
+	for kind in NK:
 		var res := []
 		for greedy in [false, true]:
 			var r := Racer.new()
@@ -344,7 +392,7 @@ func strengths(t: Track) -> void:
 	for z in [["virage du Château", 0, 352.0, 465.0, 5.0, 45.0, 6.0], ["départ", 1, 14.0, 55.0, 0.0, 0.0, 6.0],
 			["poudreuse", 2, 1552.0, 1608.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, 1281.0, 1374.0, 0.0, 45.0, 20.0]]:
 		var v := []
-		for kind in 4:
+		for kind in NK:
 			var r := Racer.new()
 			main.world.add_child(r)
 			r.setup(t, 0, kind, false, "")
@@ -362,10 +410,10 @@ func strengths(t: Track) -> void:
 			v.append(r.speed() * 3.6)
 			r.free()
 		var second := 0.0
-		for i in 4:
+		for i in NK:
 			if i != z[1]:
 				second = maxf(second, v[i])
-		check(v[z[1]] > second + z[6], "atout %s : %d / %d / %d / %d km/h à la sortie" % [z[0], v[0], v[1], v[2], v[3]])
+		check(v[z[1]] > second + z[6], "atout %s : %s km/h à la sortie" % [z[0], " / ".join(v.map(func(x): return str(roundi(x))))])
 
 ## La glace doit toujours accélérer, y compris dans le dernier droit après le plongeon final.
 func ice_boosts(t: Track) -> void:
@@ -401,6 +449,7 @@ func _ready() -> void:
 	drifts(main.track)
 	shoves(main.track)
 	finales(main.track)
+	starts(main.track)
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await tap(KEY_SPACE)

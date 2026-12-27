@@ -10,9 +10,23 @@ const BASE := [
 	[Vector3(0, 0.22, 0.26), Vector3(0, 0.80, 0.20), [Vector3(0.23, 0.69, 0.2), Vector3(0.52, 0.55, 0.12), Vector3(0.82, 0.48, -0.02), Vector3(0.14, 0.20, 0.12), Vector3(0.26, 0.46, -0.22), Vector3(0.25, 0.43, -0.57)]],
 	[Vector3(0, 0.30, 0.42), Vector3(0, 0.88, 0.32), [Vector3(0.24, 0.77, 0.32), Vector3(0.40, 0.55, 0.12), Vector3(0.28, 0.56, -0.38), Vector3(0.14, 0.28, 0.28), Vector3(0.23, 0.50, -0.14), Vector3(0.22, 0.26, -0.56)]],
 	[Vector3(0, 0.27, 0.32), Vector3(0, 0.36, -0.36), [Vector3(0.24, 0.36, -0.28), Vector3(0.52, 0.32, -0.34), Vector3(0.40, 0.17, -0.66), Vector3(0.13, 0.26, 0.38), Vector3(0.19, 0.22, 0.85), Vector3(0.21, 0.36, 1.25)]],
+	# Snowracer : assis dans le baquet, une main sur chaque levier de frein
+	[Vector3(0, 0.30, 0.26), Vector3(0, 0.88, 0.32), [Vector3(0.24, 0.77, 0.30), Vector3(0.46, 0.57, 0.22), Vector3(0.47, 0.50, -0.08), Vector3(0.14, 0.28, 0.12), Vector3(0.20, 0.52, -0.24), Vector3(0.15, 0.40, -0.60)]],
+	# Trottinette : debout, pied droit derrière (la jambe gauche est dans BASE_LEFT)
+	[Vector3(0, 0.90, 0.24), Vector3(0, 1.45, 0.05), [Vector3(0.22, 1.34, 0.07), Vector3(0.42, 1.14, -0.08), Vector3(0.36, 1.13, -0.42), Vector3(0.13, 0.88, 0.24), Vector3(0.20, 0.60, 0.10), Vector3(0.09, 0.36, 0.42)]],
+	# Tube : assis dans le trou, jambes par-dessus le boudin
+	[Vector3(0, 0.36, 0.14), Vector3(0, 0.93, 0.28), [Vector3(0.24, 0.82, 0.25), Vector3(0.50, 0.68, 0.24), Vector3(0.62, 0.60, 0.00), Vector3(0.14, 0.38, 0.02), Vector3(0.20, 0.66, -0.28), Vector3(0.23, 0.72, -0.70)]],
+	# Bobsleigh : pilote à l'avant, jambes sous le capot
+	[Vector3(0, 0.30, 0.00), Vector3(0, 0.88, 0.04), [Vector3(0.23, 0.77, 0.03), Vector3(0.27, 0.57, -0.10), Vector3(0.14, 0.52, -0.36), Vector3(0.13, 0.28, -0.12), Vector3(0.16, 0.42, -0.48), Vector3(0.14, 0.30, -0.84)]],
+	# Luge : couché sur le dos, pieds devant, mains aux patins
+	[Vector3(0, 0.33, -0.05), Vector3(0, 0.50, 0.54), [Vector3(0.24, 0.48, 0.45), Vector3(0.44, 0.38, 0.22), Vector3(0.34, 0.26, -0.08), Vector3(0.13, 0.33, -0.14), Vector3(0.16, 0.46, -0.54), Vector3(0.13, 0.42, -0.98)]],
 ]
-const BOOT := [0.0, 1.1, 1.1, -1.9]
-const HEAD := [Vector3(0, 0.31, -0.05), Vector3(0, 0.31, -0.03), Vector3(0, 0.33, -0.03), Vector3(0, 0.21, -0.27)]
+const BASE_LEFT := {5: [Vector3(-0.22, 1.34, 0.07), Vector3(-0.42, 1.14, -0.08), Vector3(-0.36, 1.13, -0.42), Vector3(-0.13, 0.88, 0.24), Vector3(-0.17, 0.66, -0.08), Vector3(-0.08, 0.36, -0.08)]}
+const BOOT := [0.0, 1.1, 1.1, -1.9, 1.1, 0.0, 1.3, 1.1, 1.2]
+const HEAD_ROT := [0.0, 0.0, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0, 0.22]
+const MATE := Vector3(0, 0.04, 0.80)   # place du freineur dans le bobsleigh
+const HEAD := [Vector3(0, 0.31, -0.05), Vector3(0, 0.31, -0.03), Vector3(0, 0.33, -0.03), Vector3(0, 0.21, -0.27),
+	Vector3(0, 0.31, -0.04), Vector3(0, 0.32, -0.05), Vector3(0, 0.31, -0.02), Vector3(0, 0.31, -0.05), Vector3(0, 0.28, 0.10)]
 ## Pose de la figure : hip, neck, tête (décalage), rotation de la tête, bras+jambe droits, bras+jambe gauches, bottes (droite, gauche).
 const POSE := [
 	# Superman seat grab Indian air : allongé derrière, une main au guidon, l'autre au siège, jambes en ciseaux
@@ -35,11 +49,32 @@ const POSE := [
 	[Vector3(0, 0.30, 0.32), Vector3(0, 0.46, -0.34), Vector3(0, 0.22, -0.24), 0.30,
 		[Vector3(0.24, 0.46, -0.26), Vector3(0.62, 0.54, -0.30), Vector3(1.00, 0.62, -0.46), Vector3(0.13, 0.30, 0.38), Vector3(0.24, 0.42, 0.84), Vector3(0.34, 0.66, 1.20)],
 		[Vector3(-0.24, 0.46, -0.26), Vector3(-0.62, 0.54, -0.30), Vector3(-1.00, 0.62, -0.46), Vector3(-0.13, 0.30, 0.38), Vector3(-0.24, 0.42, 0.84), Vector3(-0.34, 0.66, 1.20)], -1.9, -1.9],
+	# Trophée : toujours assis, jambes devant, le snowracer brandi au-dessus de la tête
+	[Vector3(0, 0.34, 0.24), Vector3(0, 0.93, 0.24), Vector3(0, 0.30, -0.06), 0.10,
+		[Vector3(0.24, 0.84, 0.22), Vector3(0.52, 1.13, 0.16), Vector3(0.47, 1.52, 0.20), Vector3(0.14, 0.32, 0.10), Vector3(0.21, 0.44, -0.30), Vector3(0.21, 0.42, -0.72)],
+		[Vector3(-0.24, 0.84, 0.22), Vector3(-0.52, 1.13, 0.16), Vector3(-0.47, 1.52, 0.20), Vector3(-0.14, 0.32, 0.10), Vector3(-0.21, 0.44, -0.30), Vector3(-0.21, 0.42, -0.72)], 1.3, 1.3],
+	# Tailwhip : mains au guidon, genoux remontés, le plateau tourne dessous
+	[Vector3(0, 1.12, 0.26), Vector3(0, 1.60, -0.02), Vector3(0, 0.30, -0.09), -0.12,
+		[Vector3(0.22, 1.50, 0.00), Vector3(0.46, 1.32, -0.14), Vector3(0.36, 1.13, -0.42), Vector3(0.13, 1.10, 0.24), Vector3(0.26, 1.10, -0.10), Vector3(0.20, 0.80, 0.14)],
+		[Vector3(-0.22, 1.50, 0.00), Vector3(-0.46, 1.32, -0.14), Vector3(-0.36, 1.13, -0.42), Vector3(-0.13, 1.10, 0.24), Vector3(-0.26, 1.10, -0.10), Vector3(-0.20, 0.80, 0.14)], -0.35, -0.35],
+	# Vrille : renversé dans le tube, jambes en V, un bras au ciel comme au rodéo
+	[Vector3(0, 0.36, 0.12), Vector3(0, 0.90, 0.36), Vector3(0, 0.30, 0.04), 0.25,
+		[Vector3(0.24, 0.80, 0.32), Vector3(0.50, 1.06, 0.36), Vector3(0.62, 1.44, 0.28), Vector3(0.14, 0.38, 0.00), Vector3(0.34, 0.66, -0.28), Vector3(0.58, 0.84, -0.62)],
+		[Vector3(-0.24, 0.80, 0.32), Vector3(-0.50, 0.68, 0.26), Vector3(-0.62, 0.60, 0.00), Vector3(-0.14, 0.38, 0.00), Vector3(-0.34, 0.66, -0.28), Vector3(-0.58, 0.84, -0.62)], 1.3, 1.3],
+	# Barrel roll : tout le monde rentre la tête
+	[Vector3(0, 0.28, 0.02), Vector3(0, 0.80, -0.08), Vector3(0, 0.27, -0.13), -0.25,
+		[Vector3(0.23, 0.70, -0.06), Vector3(0.27, 0.53, -0.14), Vector3(0.14, 0.52, -0.36), Vector3(0.13, 0.28, -0.12), Vector3(0.16, 0.42, -0.48), Vector3(0.14, 0.30, -0.84)],
+		[Vector3(-0.23, 0.70, -0.06), Vector3(-0.27, 0.53, -0.14), Vector3(-0.14, 0.52, -0.36), Vector3(-0.13, 0.28, -0.12), Vector3(-0.16, 0.42, -0.48), Vector3(-0.14, 0.30, -0.84)], 1.1, 1.1],
+	# Airwalk : la main droite tient le bout de la luge, l'autre bras au vent ; il marche dans le vide
+	# (main droite et jambes : voir posed())
+	[Vector3(0, 0.98, 0.22), Vector3(0, 1.54, 0.10), Vector3(0, 0.31, -0.06), -0.10,
+		[Vector3(0.22, 1.43, 0.10), Vector3(0.46, 1.24, -0.14), Vector3(0.40, 1.05, -0.50), Vector3(0.13, 0.96, 0.20), Vector3(0.14, 0.90, -0.18), Vector3(0.15, 0.70, -0.50)],
+		[Vector3(-0.22, 1.45, 0.14), Vector3(-0.52, 1.56, 0.26), Vector3(-0.80, 1.80, 0.30), Vector3(-0.13, 0.96, 0.24), Vector3(-0.14, 0.72, 0.52), Vector3(-0.15, 0.66, 0.92)], 0.2, -0.9],
 ]
 
 ## Rotation du corps entier pendant la figure : de côté sur la planche pour le Method.
 const SCISSOR := 0.8   # ciseaux de l'Indian air, cycles par seconde
-const STANCE := [0.0, 0.0, -PI / 2.0, 0.0]
+const STANCE := [0.0, 0.0, -PI / 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 # --- poses libres (culbutes), centrées sur le corps ; la neige est à y = -FLOOR
 const FLOOR := 0.42
@@ -86,15 +121,15 @@ static func meshes(k: int, col: Color) -> Array:
 			o.append(RiderParts.mesh(q[0], k, col, side == 1, maxf((b[2][q[2]] - b[2][q[1]]).length(), 0.01)))
 	return o
 
-## Pilote assis d'un seul bloc, sans la tête (un seul draw call).
-static func seated_mesh(k: int, col: Color) -> ArrayMesh:
-	var key := [k, col]
+## Pilote assis d'un seul bloc (un seul draw call) ; sans la tête, sauf pour le freineur.
+static func seated_mesh(k: int, col: Color, mate := false) -> ArrayMesh:
+	var key := [k, col, mate]
 	if not _seated.has(key):
 		var st := SurfaceTool.new()
 		var ms := meshes(k, col)
-		var at := layout(k, seated_pose(k))
+		var at := layout(k, mate_pose() if mate else seated_pose(k))
 		for i in ms.size():
-			if i != 1:
+			if i != 1 or mate:
 				st.append_from(ms[i], 0, at[i])
 		_seated[key] = st.commit()
 	return _seated[key]
@@ -110,7 +145,19 @@ static func seated_pose(kind: int) -> Array:
 	var l := []
 	for v in b[2]:
 		l.append(Vector3(-v.x, v.y, v.z))
-	return [b[0], b[1], HEAD[kind], 0.12 if kind == 3 else 0.0, b[2].duplicate(), l, BOOT[kind], BOOT[kind]]
+	if BASE_LEFT.has(kind):
+		l = BASE_LEFT[kind].duplicate()
+	return [b[0], b[1], HEAD[kind], HEAD_ROT[kind], b[2].duplicate(), l, BOOT[kind], BOOT[kind]]
+
+## Le freineur du bobsleigh : derrière le pilote, tête rentrée.
+static func mate_pose() -> Array:
+	var p := shifted(seated_pose(7), MATE)
+	p[1] += Vector3(0, -0.03, -0.04)
+	p[2] = Vector3(0, 0.29, -0.07)
+	p[3] = -0.18
+	for i in [4, 5]:
+		p[i][0] += Vector3(0, -0.03, -0.04)
+	return p
 
 ## Pose de la figure ; `t` = temps depuis le début (ciseaux de jambes, petits gestes).
 func posed(t: float) -> Array:
@@ -129,6 +176,23 @@ func posed(t: float) -> Array:
 			p[6 + side] = -(PI + rise - 0.40)         # pied pointé dans l'axe de la jambe
 	elif kind == 2:   # le bras libre accompagne le tweak
 		p[4][2] += Vector3(0.05 * sin(t * 5.0), 0.0, 0.07 * sin(t * 4.0))
+	elif kind == 4:   # il pompe avec le traîneau
+		var up := SledModels.pump(t)
+		for side in 2:
+			p[4 + side][1].y += up * 0.5
+			p[4 + side][2].y += up
+	elif kind == 6:   # le bras libre fait tourner un lasso
+		p[4][2] += Vector3(0.10 * cos(t * 9.0), 0.0, 0.10 * sin(t * 9.0))
+	elif kind == 8:   # airwalk : grands pas opposés dans le vide
+		p[4][2] = SledModels.trick(8, 1.0, t, 0.0).sled * SledModels.LUGE_GRIP
+		var f := t * TAU * 0.95 + 1.1
+		for side in 2:
+			var a := sin(f + PI * side)
+			var hip: Vector3 = p[4 + side][3]
+			var knee := hip + Vector3((0.02 - 0.04 * side), -0.30 + 0.06 * absf(a), -0.34 * a)
+			p[4 + side][4] = knee
+			p[4 + side][5] = knee + Vector3(0, -0.20 + 0.10 * a, 0.10 - 0.36 * a)
+			p[6 + side] = 0.55 * a - 0.35
 	return p
 
 static func _leg(rise: float, yaw: float) -> Vector3:
@@ -226,3 +290,179 @@ static func _frame(spine: Vector3, across: Vector3) -> Basis:
 	var y := spine.normalized()
 	var x := (across - y * across.dot(y)).normalized()
 	return Basis(x, y, x.cross(y))
+
+# ------------------------------------------------------------ départs
+## Les deux premières secondes, purement visuelles : chacun lance son bolide à sa façon.
+## `t` : temps depuis GO (0 = en position, pendant le décompte) ; `idle` : temps d'attente.
+const START := 2.0
+
+static func start_pose(kind: int, t: float, idle := 0.0, mate := false) -> Array:
+	var sit := mate_pose() if mate else seated_pose(kind)
+	var wait := 1.0 if t <= 0.0 else 0.0
+	var b := 0.02 * sin(idle * 5.0) * wait   # il piaffe pendant le décompte
+	var p := sit
+	match kind:
+		0:   # à califourchon, les bottes poussent la neige l'une après l'autre
+			p = _rock(sit, 0.10 * sin(t * TAU * 1.9) + b)
+			for side in 2:
+				var f := _stride(t * 1.9 + 0.5 * side, 0.36, 0.20)
+				_leg_to(p, side, Vector3((0.43 - 0.86 * side), 0.16 + f.y, 0.02 + f.z), 0.08)
+				p[6 + side] = f.x
+			return _into(p, sit, t, 1.45, 1.85, 0.05)
+		1:   # il rame à deux mains dans la neige
+			p = _paddle(sit, t * 1.95, b, Vector3(1.10, 0.13, 0.0), 0.42, 0.24)
+			return _into(p, sit, t, 1.62, 1.95, 0.0)
+		2:   # à genoux sur le coussin, une jambe pousse sur le côté
+			p = _body(kind, Vector3(-0.06, 0.52 + b, 0.40), 0.42 + 0.12 * sin(t * TAU * 1.7), 0.0)
+			for side in 2:
+				_arm_to(p, side, Vector3(0.30 - 0.60 * side, 0.60, -0.62 + 0.20 * wait))
+			p[5][4] = Vector3(-0.17, 0.30, 0.14)
+			p[5][5] = Vector3(-0.17, 0.27, 0.56)
+			p[7] = -1.3
+			var f := _stride(t * 1.7, 0.46, 0.26)
+			_leg_to(p, 0, Vector3(0.62, 0.16 + f.y, 0.36 + f.z), 0.10)
+			p[6] = f.x
+			return _into(p, sit, t, 1.35, 1.85, 0.12)
+		3:   # sprint plié en deux à côté de la planche, puis plongeon tête première
+			p = _run(kind, Vector3(0.60, 0, 0.42), t, 1.22, b)
+			_arm_to(p, 0, Vector3(0.40, 0.19, -0.42))
+			_arm_to(p, 1, Vector3(0.10, 0.20, -0.52))
+			return _into(p, sit, t, 1.15, 1.65, 0.34)
+		4:   # il court, le traîneau plaqué dans le dos, saute et tombe assis dedans
+			p = _run(kind, Vector3(0, 0, -0.10), t, 0.36, b)
+			var at := start_sled(4, t)
+			for side in 2:
+				_arm_to(p, side, at * Vector3(0.47 - 0.94 * side, 0.50, -0.08))
+			return _into(p, sit, t, 1.15, 1.60, 0.42)
+		5:   # poussée de skateboard : un pied sur le plateau, l'autre pousse
+			p = seated_pose(kind)
+			var f := _stride(t * 1.55 + 0.02, 0.50, 0.24)
+			var dip := 0.07 * cos(t * TAU * 1.55) * (1.0 - wait) - 0.03 + b
+			p[0] += Vector3(0.04, dip - 0.05, -0.08)
+			p[1] += Vector3(0.03, dip - 0.08, -0.10)
+			for side in 2:
+				p[4 + side][0] += Vector3(0.03, dip - 0.08, -0.10)
+				p[4 + side][1] += Vector3(0, dip * 0.5, 0)
+				p[4 + side][3] = p[0] + Vector3(0.13 - 0.26 * side, -0.02, 0)
+			_leg_to(p, 1, sit[5][5], 0.0)
+			_leg_to(p, 0, Vector3(0.36, 0.16 + f.y, 0.10 + f.z), 0.03)
+			p[6] = f.x
+			return _into(p, sit, t, 1.55, 1.90, 0.04)
+		6:   # il pousse le tube en courant, saute et retombe assis dans le trou
+			p = _run(kind, Vector3(0, 0, 1.22), t, 0.80, b)
+			for side in 2:
+				_arm_to(p, side, Vector3(0.30 - 0.60 * side, 0.55, 0.62))
+			return _into(p, sit, t, 0.98, 1.72, 0.58)
+		7:
+			if mate:   # freineur : pousse à l'arrière, embarque le dernier
+				p = _run(kind, Vector3(0, 0, 1.88), t, 0.86, b)
+				for side in 2:
+					_arm_to(p, side, Vector3(0.30 - 0.60 * side, 0.62, 1.24))
+				return _into(p, sit, t, 1.24, 1.90, 0.40)
+			# pilote : pousse à gauche, embarque le premier
+			p = _run(kind, Vector3(-0.74, 0, 0.42), t + 0.08 * (1.0 - wait), 0.80, b)
+			_arm_to(p, 0, Vector3(-0.46, 0.63, -0.10))
+			_arm_to(p, 1, Vector3(-0.68, 0.63, -0.16))
+			return _into(p, sit, t, 0.75, 1.40, 0.42)
+		8:   # assis bien droit : grand élan du bassin, puis coups de griffes sur la glace, et il se couche
+			var up := _body(kind, Vector3(0, 0.36, -0.02), 0.05, 0.0)
+			for side in 2:
+				up[4 + side][3] = sit[4 + side][3]
+				up[4 + side][4] = sit[4 + side][4]
+				up[4 + side][5] = sit[4 + side][5]
+				up[6 + side] = sit[6 + side]
+			# décompte : il se balance d'avant en arrière, bras tendus
+			var sway := (0.5 + 0.5 * sin(idle * 3.2)) if wait > 0.0 else 0.0
+			var load := _rock(up, -0.34 * sway)
+			for side in 2:
+				_arm_to(load, side, Vector3(0.62 - 1.24 * side, 0.20, -0.20 - 0.10 * sway))
+			p = _mix(load, _paddle(up, t * 2.6, 0.0, Vector3(0.58, 0.13, 0.0), 0.34, 0.16), smoothstep(0.0, 0.18, t))
+			return _into(p, sit, t, 1.45, 1.95, 0.0)
+	return p
+
+## Le bolide pendant le départ (seul le snowracer est porté).
+static func start_sled(kind: int, t: float) -> Transform3D:
+	if kind != 4:
+		return Transform3D.IDENTITY
+	var w := smoothstep(1.12, 1.45, t)
+	# debout contre le dos, baquet vers le pilote
+	var back := Transform3D(Basis(Vector3.RIGHT, -1.45), Vector3(0, 1.00, 0.36 + 0.02 * sin(t * TAU * 3.0)))
+	return back.interpolate_with(Transform3D.IDENTITY, w)
+
+## Passe de la pose `a` à `b` entre t0 et t1, en sautant de `hop` mètres.
+static func _into(a: Array, b: Array, t: float, t0: float, t1: float, hop: float) -> Array:
+	if t <= t0:
+		return a
+	var u := clampf((t - t0) / (t1 - t0), 0.0, 1.0)
+	var w := smoothstep(0.0, 1.0, u)
+	return shifted(_mix(a, b, w), Vector3(0, hop * 4.0 * u * (1.0 - u), 0))
+
+## Foulée au point `ph` du cycle : y, z du pied ; x = inclinaison de la botte. Le pied
+## recule au sol, puis revient devant en l'air.
+static func _stride(ph: float, reach: float, lift: float) -> Vector3:
+	var a := ph * TAU
+	var up := maxf(0.0, -sin(a))
+	return Vector3(-0.9 * up * (0.5 + 0.5 * cos(a + 0.6)) - 0.25 * maxf(0.0, -cos(a)), lift * up, -reach * cos(a))
+
+## Corps droit penché de `lean` vers l'avant, bras le long du corps, à compléter.
+static func _body(kind: int, hip: Vector3, lean: float, look: float) -> Array:
+	var long: float = (BASE[kind][1] - BASE[kind][0]).length()
+	var up := Vector3(0, cos(lean), -sin(lean))
+	var neck := hip + up * long
+	var p := [hip, neck, Vector3(0, 0.31 * cos(lean * 0.6), -0.04 - 0.29 * sin(lean * 0.6)), look, [], [], 0.0, 0.0]
+	for side in 2:
+		var x := 1.0 - 2.0 * side
+		var sh := neck - up * 0.11 + Vector3(0.23 * x, 0, 0)
+		p[4 + side] = [sh, sh + Vector3(0.12 * x, -0.28, 0), sh + Vector3(0.10 * x, -0.50, -0.1), hip + Vector3(0.13 * x, -0.02, 0), hip, hip]
+	return p
+
+static func _run(kind: int, at: Vector3, t: float, lean: float, b: float) -> Array:
+	var ph := t * 2.9
+	var going := smoothstep(0.0, 0.15, t)
+	var p := _body(kind, at + Vector3(0, 0.78 + b + 0.035 * sin(ph * TAU * 2.0) * going, 0), lean + 0.04 * sin(ph * TAU * 2.0) * going, 0.05)
+	for side in 2:
+		var f := _stride(ph + 0.5 * side, 0.42, 0.34)
+		_leg_to(p, side, at + Vector3(0.14 - 0.28 * side, 0.16 + f.y, 0.06 + f.z), 0.02)
+		p[6 + side] = f.x
+	return p
+
+## Les deux mains plongent devant, tirent la neige vers l'arrière et reviennent par le haut.
+static func _paddle(sit: Array, ph: float, b: float, at: Vector3, reach: float, lift: float) -> Array:
+	var f := _stride(ph, reach, lift)
+	var p := _rock(sit, 0.20 * cos(ph * TAU) + b)
+	for side in 2:
+		_arm_to(p, side, Vector3(at.x * (1.0 - 2.0 * side), at.y + f.y + 0.25 * maxf(0.0, f.y), sit[4][0].z - 0.10 + f.z))
+	return p
+
+## Penche le buste vers l'avant autour des hanches (les bras restent à placer ou suivent).
+static func _rock(sit: Array, a: float) -> Array:
+	var p: Array = sit.duplicate(true)
+	var r := Basis(Vector3.RIGHT, -a)
+	p[1] = p[0] + r * (p[1] - p[0])
+	for side in 2:
+		p[4 + side][0] = p[0] + r * (p[4 + side][0] - p[0])
+		p[4 + side][1] = p[0] + r * (p[4 + side][1] - p[0]).lerp(p[4 + side][1] - p[0], 0.5)
+	return p
+
+static func _leg_to(p: Array, side: int, foot: Vector3, out: float) -> void:
+	p[4 + side][5] = foot
+	p[4 + side][4] = _joint(p[4 + side][3], foot, 0.40, Vector3(out * (1.0 - 2.0 * side) * 6.0, 0.15, -1.0))
+
+static func _arm_to(p: Array, side: int, hand: Vector3) -> void:
+	p[4 + side][2] = hand
+	p[4 + side][1] = _joint(p[4 + side][0], hand, 0.31, Vector3(0.9 * (1.0 - 2.0 * side), -0.7, 0.4))
+
+## Coude ou genou : deux segments de longueur `l`, pliés du côté de `bend`.
+static func _joint(a: Vector3, e: Vector3, l: float, bend: Vector3) -> Vector3:
+	var v := e - a
+	var h := sqrt(maxf(0.0, l * l - v.length_squared() * 0.25))
+	var d := v.normalized()
+	return a + v * 0.5 + (bend - d * bend.dot(d)).normalized() * h
+
+## Affiche une pose toute faite, telle quelle.
+func show_pose(p: Array) -> void:
+	rotation = Vector3.ZERO
+	head_turn = Vector2.ZERO
+	head_aim = Quaternion.IDENTITY
+	cur = p
+	_show()

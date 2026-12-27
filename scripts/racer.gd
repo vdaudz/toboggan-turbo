@@ -33,7 +33,15 @@ const STATS := [
 	{vmax = 36.4, acc = 28.0, turn = 1.65, grip = 5.5, drift = 1.10, mass = 0.45, powder = 0.80, ice = 12.0, dive = 0.92, jump = 1.35, rec = 0.45, line = 1.0, scrub = -3.0, top = 70.0, plow = false},
 	{vmax = 43.2, acc = 7.5, turn = 1.05, grip = 6.0, drift = 0.70, mass = 3.0, powder = 0.98, ice = 10.0, dive = 1.09, jump = 0.8, rec = 0.8, line = 0.8, scrub = 10.0, top = 73.0, plow = true},
 	{vmax = 35.9, acc = 10.0, turn = 1.15, grip = 6.0, drift = 0.75, mass = 0.8, powder = 0.58, ice = 20.0, dive = 1.65, jump = 0.9, rec = 1.2, line = 0.8, scrub = 8.0, top = 86.0, plow = false},
+	{vmax = 37.2, acc = 13.0, turn = 1.45, grip = 7.5, drift = 1.05, mass = 1.1, powder = 0.84, ice = 10.0, dive = 0.94, jump = 1.0, rec = 0.55, line = 1.0, scrub = -0.8, top = 70.0, plow = false},
+	{vmax = 37.0, acc = 15.0, turn = 1.65, grip = 8.0, drift = 1.30, mass = 0.75, powder = 0.64, ice = 9.0, dive = 0.85, jump = 1.55, rec = 1.0, line = 1.1, scrub = -5.0, top = 69.0, plow = false},
+	{vmax = 38.1, acc = 14.5, turn = 1.40, grip = 5.2, drift = 1.25, mass = 0.7, powder = 0.90, ice = 13.0, dive = 1.05, jump = 1.20, rec = 0.35, line = 1.1, scrub = -1.0, top = 72.0, plow = false},
+	{vmax = 39.5, acc = 6.5, turn = 1.05, grip = 7.5, drift = 0.65, mass = 2.6, powder = 0.70, ice = 11.0, dive = 1.24, jump = 0.75, rec = 0.9, line = 0.9, scrub = 6.0, top = 76.0, plow = false},
+	{vmax = 36.0, acc = 10.0, turn = 1.35, grip = 7.0, drift = 0.85, mass = 0.7, powder = 0.60, ice = 15.0, dive = 1.10, jump = 0.9, rec = 1.2, line = 1.2, scrub = 1.0, top = 73.0, plow = false},
 ]
+
+## Pilote qui décolle un peu de son siège en vol, m (moins s'il est debout, encastré ou accroché).
+const FLOAT := [0.10, 0.10, 0.10, 0.10, 0.04, 0.02, 0.05, 0.03, 0.04]
 
 var track: Track
 var index := 0
@@ -105,6 +113,7 @@ var trick_rot := 0.0      # tours effectués (périlleux, kickflip)
 var _trick_t := 0.0       # temps de pose
 var _trick_hold := false
 var _trick_end := 0.0     # nombre de tours à terminer après avoir relâché
+var trick_turns := 0      # tours de la dernière figure
 var _trick_pts := 0       # points en attente de la réception
 var _fall_t := 0.0
 var _tilt: Node3D
@@ -507,6 +516,7 @@ func _trick_stop() -> void:
 	_trick_t = 0.0
 
 func _trick_points() -> int:
+	trick_turns = roundi(trick_rot)
 	var turn: float = SledModels.TURN[kind]
 	return int(roundf((roundf(trick_rot) * (90.0 + turn * 110.0) if turn > 0.0 else 40.0 + _trick_t * 170.0) / 10.0)) * 10
 
@@ -669,7 +679,7 @@ func _apply_visual(dt: float) -> void:
 	model.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash, 1.0 + _squash * 0.5)
 	var rider := model.get_node("Rider") as Node3D
 	rider.rotation.z = lerpf(rider.rotation.z, (-steer_smooth * 0.14 - drift_dir * 0.12) * turned, minf(1.0, dt * 8.0))
-	rider.position.y = (0.10 if not grounded else 0.0) + (sin(_t * 31.0) * 0.008 * minf(1.0, speed() / 20.0))
+	rider.position.y = (FLOAT[kind] if not grounded else 0.0) + (sin(_t * 31.0) * 0.008 * minf(1.0, speed() / 20.0))
 	var head := rider.get_node("Head") as Node3D
 	var look := -steer_smooth * 0.35 + slip_vis * 0.7
 	if turned < 0.0:   # de reculons, il regarde par-dessus son épaule
@@ -711,33 +721,60 @@ func _saucer(dt: float) -> float:
 	_sauc += _sauc_v * minf(dt, 0.03)
 	return _sauc
 
+## Départ : lancé par la course, il se met en position puis s'élance au GO (visuel seulement).
+var _start_t := RiderRig.START
+var _mate: RiderRig
+
+func ready_start() -> void:
+	_start_t = 0.0
+	if kind == 7 and _mate == null:
+		_mate = RiderRig.new()
+		model.add_child(_mate)
+		_mate.setup(kind, color)
+
+func starting() -> bool:
+	return _start_t < RiderRig.START
+
+func _pose_start(rider: Node3D, sled: Node3D, dt: float) -> void:
+	if not starting():
+		return
+	if not locked:
+		_start_t += dt
+	if stun_t > 0.0 or tricking or finished or _fall_t > 0.0:
+		_start_t = RiderRig.START   # interrompu : il est déjà à bord
+	var on := starting()
+	_rig.visible = on
+	rider.visible = not on
+	if on:
+		_rig.position = Vector3.ZERO
+		_rig.show_pose(RiderRig.start_pose(kind, _start_t, _t + index * 0.7))
+		sled.transform = RiderRig.start_sled(kind, _start_t)
+		_sauc_wait = maxf(_sauc_wait, 0.4)   # la soucoupe pivotera après
+	if _mate:
+		(sled.get_node("Mate") as Node3D).visible = not on
+		_mate.visible = on
+		if on:
+			_mate.show_pose(RiderRig.start_pose(kind, _start_t, _t + 0.4, true))
+		else:
+			_mate.queue_free()
+			_mate = null
+
 func _pose_trick(rider: Node3D, dt: float) -> void:
 	var w := smoothstep(0.0, 1.0, trick_w)
 	var sled := model.get_node("Sled") as Node3D
-	var b := Basis.IDENTITY
-	var c := Vector3(0, 0.5, 0)
-	sled.transform = Transform3D.IDENTITY
-	match kind:
-		0: b = Basis.from_euler(Vector3(0.12, 0.55, 0.10) * w)
-		1: b = Basis(Vector3.RIGHT, trick_rot * TAU)
-		2:   # bout recourbé à droite, du côté de la main qui agrippe ; dessus de la planche vers la caméra, semelle vers la piste ;
-			# tenir plus longtemps accentue le tweak
-			var tweak := smoothstep(0.2, 0.8, _pose_t)
-			var top := Vector3(0.05, lerpf(0.62, 0.34, tweak), 0.85).normalized()
-			var tail := Vector3(-0.99, lerpf(0.05, 0.20, tweak) + 0.03 * sin(_pose_t * 5.0), 0.0)
-			tail = (tail - top * tail.dot(top)).normalized()
-			b = Basis(Quaternion.IDENTITY.slerp(Basis(top.cross(tail), top, tail).get_rotation_quaternion(), w))
-		3:
-			var sb := Basis(Vector3.BACK, trick_rot * TAU)
-			sled.transform = Transform3D(sb, Vector3(0, 0.06 - 0.10 * w, 0) - sb * Vector3(0, 0.06, 0))
-			rider.position.y += 0.55 * w
-	_tilt.transform = Transform3D(b, c - b * c)
+	var m := SledModels.trick(kind, w, _pose_t, trick_rot)
+	sled.transform = m.sled
+	if kind == 5:
+		(sled.get_node("Deck") as Node3D).transform = m.deck
+	rider.position.y += m.lift
+	_tilt.transform = Transform3D(m.body, m.c - m.body * m.c)
 	_rig.visible = w > 0.0
 	_pose_t = _pose_t + dt if w > 0.0 else 0.0
 	rider.visible = not _rig.visible
 	if _rig.visible:
 		_rig.position = rider.position
 		_rig.apply(w, _pose_t)
+	_pose_start(rider, sled, dt)
 	# chute : le pilote est éjecté en boule, fait un tour et retombe sur son traîneau
 	if _fall_t > 0.0:
 		var base := _rig.seated()
@@ -821,7 +858,7 @@ func _finale(dt: float) -> void:
 	sp.y = lerpf(_fin_sled.origin.y, _floor_at(sp) - 0.05, 1.0 - exp(-9.0 * u))
 	var set_in := 1.0 - exp(-5.0 * u) * cos(8.0 * u)
 	var lat := _fin_dir.cross(Vector3.UP)
-	var tip := Basis(lat, (-0.13 if kind == 2 else -0.28) * set_in) * Basis(_fin_dir, 0.20 * _fin_side * set_in) * Basis(Vector3.UP, 0.35 * _fin_side * (1.0 - exp(-3.0 * u)))
+	var tip := Basis(lat, (-0.13 if kind in [2, 6, 7] else -0.28) * set_in) * Basis(_fin_dir, 0.20 * _fin_side * set_in) * Basis(Vector3.UP, 0.35 * _fin_side * (1.0 - exp(-3.0 * u)))
 	(model.get_node("Sled") as Node3D).global_transform = Transform3D(tip * _fin_sled.basis, sp)
 	# pilote : avance qui s'épuise sans à-coup, rebonds de plus en plus petits
 	var p := _fin_from.origin + _fin_dir * _fin_dist * (1.0 - exp(-2.3 * u)) / (1.0 - exp(-2.3 * 2.2)) if u < 2.2 else _fin_from.origin + _fin_dir * _fin_dist
