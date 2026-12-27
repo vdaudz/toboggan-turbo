@@ -371,13 +371,13 @@ func crash_finale() -> void:
 	model.scale = Vector3.ONE
 	var rider := model.get_node("Rider") as Node3D
 	var tw := create_tween()
-	var land := Vector3(0.4, 0.75, -3.6)
+	var land := Vector2(0.4, -3.6)
 	tw.set_parallel(true)
 	tw.tween_property(rider, "position:x", land.x, 0.75)
-	tw.tween_property(rider, "position:z", land.z, 0.75)
+	tw.tween_property(rider, "position:z", land.y, 0.75)
 	tw.tween_property(rider, "rotation:x", -PI * 1.0, 0.75)
 	tw.tween_property(rider, "position:y", 2.6, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(rider, "position:y", land.y + 0.9, 0.4).set_delay(0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(rider, "position:y", -0.15, 0.4).set_delay(0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.chain().tween_callback(func(): event.emit("splat", self, 1.0))
 	# gigote des jambes
 	for i in 6:
