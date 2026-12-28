@@ -31,7 +31,7 @@ CLIPS = {
     'montreal': ('montreal', 29.0, 5.0, 'Faux plat : on repart en poussant'),
     'charlevoix': ('charlevoix', 34.0, 5.0, 'Grande vitesse, fleuve, village'),
     'tremblant': ('tremblant', 28.5, 5.0, 'Snowpark : boîtes et sauts'),
-    'whistler': ('whistler', 20.5, 7.0, 'Jauge, miroir, avalanche sur le pilote'),
+    'whistler': ('whistler', 20.5, 7.0, 'Jauge, miroir, avalanche aux talons'),
 }
 
 

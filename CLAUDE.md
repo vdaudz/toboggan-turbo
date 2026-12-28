@@ -18,4 +18,4 @@ Jeu Godot 4.7 en GDScript. Textes, commentaires et PR en français. `README.md` 
 
 ## Analyse vidéo
 * La CI joint des clips avant / après à chaque PR qui touche au jeu. Pour une PR qu'on ouvre ou qu'on nous demande de regarder : analyser les clips qui changent avec `docs/grille-video.md`, puis publier la grille en commentaire.
-* En local : `tools/clips.py terrasse whistler`. Nouvelle piste = nouveau clip (`CLIPS` dans `tools/clips.py` et la matrice de `.github/workflows/clips.yml`).
+* Les fichiers joints par la CI ne se téléchargent pas depuis une session cloud : tourner les mêmes clips avec `tools/clips.py terrasse whistler`, le rendu est reproductible. Nouvelle piste = nouveau clip (`CLIPS` dans `tools/clips.py` et la matrice de `.github/workflows/clips.yml`).
