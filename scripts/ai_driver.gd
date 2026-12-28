@@ -50,12 +50,16 @@ func think(dt: float) -> void:
 	var w := t.half_width(ts)
 	var k := t.curv_at(r.s + 14.0)
 	var target := lane
-	if absf(t.bank_at(ts)) > 0.25:
+	var open := t.course.wild_b > ts and w > 15.0   # terrain ouvert : pas de paroi à suivre, on coupe le virage
+	if absf(t.bank_at(ts)) > 0.25 and not open:
 		target = t.balance_d(ts, v) + lane * 0.4
 	elif absf(k) > 0.004:
 		target = clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
+	target += t.course.line(ts)
+	if t.course.wild_b > ts:   # hors-piste : chacun choisit son passage sur toute la largeur
+		target += lane * maxf(0.0, w / 5.0 - 1.5)
 	# la glace est rare : l'IA la vise si elle n'est pas trop loin latéralement
-	for q in Track.ICE:
+	for q in r.track.course.ice:
 		if r.s < q[1] and q[0] - r.s < 60.0 and absf(q[2] - r.d) < 5.5 and q[2] < w and absf(lane) > 0.7:
 			target = q[2]
 	var hunting := false
@@ -80,7 +84,7 @@ func think(dt: float) -> void:
 				best = gap + (0.0 if o.is_human else 2.0)
 				target = o.d
 	# glissade : choisir un couloir libre, puis y rester
-	if r.s > Track.LANE_A - 100.0 and r.s < Track.LANE_B:
+	if r.s > r.track.course.lane_a - 100.0 and r.s < r.track.course.lane_b:
 		if _row < 0:
 			_row = t.lane_of(r.d)
 			if hunter:
@@ -93,28 +97,31 @@ func think(dt: float) -> void:
 		target = t.lane_center(r.lane if r.lane >= 0 else _row)
 	else:
 		_row = -1
-	var cut: bool = shortcut and r.s > Track.RAMP_A - 58.0 and r.s < Track.RAMP_B
+	var cut: bool = shortcut and r.s > r.track.course.ramp_a - 58.0 and r.s < r.track.course.ramp_b
 	if cut:
-		target = (target if hunting and cut_now else w + 2.7) if r.s > Track.RAMP_A - 34.0 else w - 2.0
-		if r.s > Track.RAMP_A + 24.0 and not t.on_shortcut(r.s, r.d):
+		target = (target if hunting and cut_now else w + 2.7) if r.s > r.track.course.ramp_a - 34.0 else w - 2.0
+		if r.s > r.track.course.ramp_a + 24.0 and not t.on_shortcut(r.s, r.d):
 			cut = false
 			shortcut = false
 	if not cut:
 		if not hunting:
 			target = clampf(target, -w + 2.2, w - 2.2)
-		for o in race.hazards():
-			var ds: float = o.x - r.s
-			if ds > 0.0 and ds < 26.0 and absf(o.y - target) < 1.9:
-				target = o.y + (2.4 if target >= o.y else -2.4)
-				if absf(target) > w - 1.8:
-					target = o.y - signf(target - o.y) * 2.4
+		if t.course.crowded:
+			target = _dodge(target, w, v)
+		else:
+			for o in race.hazards():
+				var ds: float = o.x - r.s
+				if ds > 0.0 and ds < 26.0 and absf(o.y - target) < 1.9:
+					target = o.y + (2.4 if target >= o.y else -2.4)
+					if absf(target) > w - 1.8:
+						target = o.y - signf(target - o.y) * 2.4
 	# angle voulu par rapport à l'axe de la piste ; la paroi se charge de la courbe
 	var want := t.yaw_at(r.s) - clampf(atan2((target - r.d) * 1.3, look), -0.6, 0.6)
 	var err := wrapf(want - atan2(-r.vel.x, -r.vel.z), -PI, PI)
 	r.in_steer = clampf(-(err * 2.8), -1, 1)
 	r.in_drift_axis = 0.0
 	# de temps en temps, on va chercher la lèvre de la paroi pour s'envoler
-	if absf(t.bank_at(r.s)) < 0.5:
+	if absf(t.bank_at(r.s)) < 0.5 or open:
 		_lip = 0
 	elif _lip == 0:
 		_lip = 1 if _rng.randf() < showoff and not hunting and not cut else 2
@@ -130,7 +137,7 @@ func think(dt: float) -> void:
 			var dd := -signf(kk)
 			if signf(r.in_steer) == dd or absf(r.in_steer) < 0.75:
 				r.in_drift_axis = dd
-	for q in Track.KICKERS:
+	for q in r.track.course.kickers:
 		if r.s > q[1] - 2.0 and r.s < q[1] and _jumped != q[0] and r.d > q[2 + 1] and r.d < q[4]:
 			_jumped = q[0]
 			if _rng.randf() < 0.5:
@@ -162,6 +169,37 @@ func think(dt: float) -> void:
 			race.use_item(r)
 	else:
 		_use_t = 0.0
+
+## Contourne les obstacles : le passage libre le plus proche de la cible et de la position actuelle.
+func _dodge(target: float, w: float, v: float) -> float:
+	var near := []
+	var wild := r.track.course.wild_b > r.s
+	var reach := maxf(26.0, v * (1.5 if wild else 0.8))   # terrain libre : on lit la pente de plus loin
+	for o in race.hazards():
+		var ds: float = o.x - r.s
+		if ds > (-o.z if wild else 0.0) and ds < reach and absf(o.y - r.d) < 14.0 + maxf(0.0, o.z - 1.9) * 2.0:
+			near.append(o)
+	if near.is_empty():
+		return target
+	var tries := [target]
+	for o in near:
+		tries.append(o.y + o.z + (1.9 if wild else 1.05))
+		tries.append(o.y - o.z - (1.9 if wild else 1.05))
+	var best := target
+	var score := INF
+	for x in tries:
+		if absf(x) > w - 1.8:
+			continue
+		var q := absf(x - target) + 0.5 * absf(x - r.d)
+		for o in near:   # le chemin direct vers x touche-t-il un obstacle ?
+			var at := lerpf(r.d, x, clampf((o.x - r.s) / (6.0 + v * (0.6 if wild else 0.3)), 0.0, 1.0))
+			var miss: float = o.z + (1.1 if wild else 0.55) - absf(o.y - at)
+			if miss > 0.0:
+				q += 6.0 + miss * 3.0
+		if q < score:
+			score = q
+			best = x
+	return best
 
 func _should_use() -> bool:
 	if _use_t > 5.0:

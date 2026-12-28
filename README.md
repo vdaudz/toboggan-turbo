@@ -1,11 +1,32 @@
 # 🛷 Toboggan Turbo
 
-Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé, 9 bolides. Démo jouable : piste **Vieux-Québec & Le Carnaval** : au coucher du soleil, des murs de la haute-ville à la Place Royale. Environ 45 s par descente.
+Course d'arcade hivernale en descente, 1 à 4 joueurs en écran partagé, 9 bolides, 5 pistes. De 37 à 50 s par descente.
 Moteur : **Godot 4.7** (GDScript, rendu Compatibility). Ouvrir `project.godot` puis F5.
 
 ![Glissade de la Terrasse et Château](docs/captures/plongeon-chateau.jpg)
 
-## La piste
+## Les cinq pistes
+On choisit la piste après l'écran titre ; `Y` (W, Maj droite) au tableau des scores permet d'en changer.
+
+![Les quatre nouvelles pistes](docs/captures/pistes.jpg)
+
+| Piste | Difficulté | Ce qui la distingue |
+| :-- | :-- | :-- |
+| **Vieux-Québec** | ★★ | Glissade à quatre couloirs, Petit-Champlain, chute Montmorency |
+| **Montréal** | ★★★ | Ruelles étroites de Rosemont, puis un faux plat : chacun repart en poussant, comme au départ, avant le plongeon vers le Stade |
+| **Charlevoix** | ★ | Large et très rapide, face au fleuve ; arrivée dans un village au bord de la plage gelée |
+| **Tremblant** | ★★★ | Sommet givré, snowpark à trois lignes (glisser une boîte : style et élan), rue du village |
+| **Whistler** | ★★★★★ | Hors-piste : poudreuse vierge, 60 m de large, falaises naturelles de 10 à 21 m, couloir de granit, 43 obstacles. **L'avalanche emporte les retardataires, et quiconque fait deux erreurs** : une jauge et un miroir la montrent venir |
+
+![Écran de choix de la piste](docs/captures/choix-piste.jpg)
+
+![Whistler : jauge et miroir, vue arrière, vague, élimination](docs/captures/avalanche.jpg)
+
+![Whistler hors-piste : figures du haut des falaises, première erreur, avalanche aux talons](docs/captures/whistler.jpg)
+
+![Montréal : on repart en poussant au faux plat](docs/captures/faux-plat.jpg)
+
+## Le Vieux-Québec en détail
 ![Tour de piste](docs/captures/piste.jpg)
 
 | Section | Rythme |
@@ -28,6 +49,7 @@ Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et g
 | Grand saut (juste avant la lèvre) | A | Espace | ↑ |
 | Figure (tenir en l'air, relâcher avant la neige) | Y | W | Maj droite |
 | Bonus | X ou RB | E | Entrée |
+| Vue arrière (tenir) | Croix bas | S | É (ou /) |
 | Pause | Start | Échap | – |
 
 `F11` plein écran, `M` musique.
@@ -83,9 +105,16 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Quoi | Fichier |
 | :-- | :-- |
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
-| Tracé, plongeons, parois (`BANK_H`), glace, bonus cachés, obstacles | `scripts/track.gd` → constantes du haut |
+| Tracé, plongeons, glace, bonus cachés, obstacles d'une piste | `scripts/course_<piste>.gd` ; champs expliqués dans `scripts/course.gd` |
+| Ajouter une piste | Nouveau `course_*.gd` (tracé) et sa classe de décor, puis `scripts/courses.gd` ; `python3 tools/plan.py` vérifie qu'elle ne se croise pas |
+| Avalanche : vitesse, distance, délai, force des vagues | `scripts/course_whistler.gd` → `avalanche` ; rythme par niveau et nombre d'erreurs permis : `scripts/avalanche.gd` → `PACE`, `FATAL` |
+| Durée des vols de falaise | `scripts/racer.gd` → `CLIFF_MAX` ; hauteurs : `scripts/course_whistler.gd` → `kickers` |
+| Whistler : vitesse de chaque bolide dans la poudreuse | `scripts/course_whistler.gd` → `floats` |
+| Hors-piste : relief, falaises naturelles (`"drop"`), fin de la zone | `scripts/course_whistler.gd` → `relief()`, `kickers`, `wild_b` |
+| Obstacles : taille, gravité du choc | `scripts/race.gd` → `OBSTACLES` |
+| Faux plat où l'on pousse | `scripts/racer.gd` → `PUSH_V`, `PUSH_GO` |
 | Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |
-| Tremplins (position, hauteur, courbure) | `scripts/track.gd` → `KICKERS`, `KICK_POW` |
+| Tremplins (position, hauteur, courbure) | `scripts/course_<piste>.gd` → `kickers` ; `scripts/track.gd` → `KICK_POW` |
 | Figures (durée des tours, mouvement, poses) | `scripts/sled_models.gd` → `TURN`, `trick()` ; `scripts/rider_rig.gd` → `POSE` |
 | Animations de départ | `scripts/rider_rig.gd` → `start_pose()` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |
@@ -93,20 +122,20 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Petits sauts sans A, aide en virage | `scripts/racer.gd` → `HOP_T`, `HOP_UP`, `TURN_ASSIST` |
 | Modèles des traîneaux | `scripts/sled_models.gd` |
 | Pilotes : casques, manteaux, gants, bottes, couleurs | `scripts/rider_parts.gd` |
-| Décor | `scripts/decor.gd` |
+| Décor | `scripts/quebec.gd`, `montreal.gd`, `charlevoix.gd`, `tremblant.gd`, `whistler.gd` ; outils communs dans `scenery.gd` et `decor.gd` |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Sons et musique (synthétisés) | `tools/gen_audio.py` |
 
 ## Vérifications
 ```sh
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
-tools/check.sh                                                 # tout vérifier d'un coup (~20 s), sort avec 1 si ça échoue
+tools/check.sh                                                 # tout vérifier sur les 5 pistes (~45 s), sort avec 1 si ça échoue
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
-tools/telemetrie.sh                                            # avant / après par rapport à main (~2 min)
-tools/balance.sh 32                                            # équilibre des 9 bolides sur 128 courses
+tools/telemetrie.sh                                            # avant / après par rapport à main, Vieux-Québec (~2 min)
+tools/balance.sh 32 whistler                                   # équilibre des 9 bolides sur 128 courses (3e argument : niveau des CPU)
 tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
-godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés
+godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés (-- --piste=whistler : tests de cette piste)
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
 

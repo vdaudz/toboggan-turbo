@@ -43,6 +43,7 @@ save("drop", mix((0, tone(330, .12, 25)), (.1, tone(247, .16, 22))))
 save("ice", mix(*[(i * .035, tone(f, .25, 14, (1, 0, .3))) for i, f in enumerate([1568, 2093, 2637])]), .5)
 save("ui", tone(660, .09, 30))
 save("win", mix(*[(o, tone(f, d, 3)) for o, f, d in [(0, 523, .3), (.13, 659, .3), (.26, 784, .3), (.39, 1046, 1.0), (.39, 784, 1.0), (.39, 659, 1.0)]]))
+save("avalanche", lp(noise(1.8), 220) * np.sin(np.pi * t(1.8) / 1.8) ** .7 * (1 + .5 * np.sin(2 * np.pi * 9 * t(1.8))) + .15 * bp(noise(1.8), 400, 1800) * np.sin(np.pi * t(1.8) / 1.8) ** 2, .95)
 # glisse : bruit bouclable (périodique car filtré par FFT)
 save("slide", bp(noise(2.0), 250, 2600) + .5 * lp(noise(2.0), 200), .8)
 

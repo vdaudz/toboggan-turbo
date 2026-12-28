@@ -1,6 +1,7 @@
 extends Node
 ## Test de bout en bout avec entrées simulées (clavier + manette) :
 ##   godot --headless --fixed-fps 60 res://tools/flow_test.tscn
+## Avec « -- --piste=whistler » : seulement les vérifications propres à cette piste.
 var main: Node
 var fails := 0
 var seen := {}
@@ -62,7 +63,7 @@ func starts(t: Track) -> void:
 			var r := Racer.new()
 			main.world.add_child(r)
 			r.setup(t, 0, kind, false, "")
-			r.place_at(Track.START_S, 0.0)
+			r.place_at(CourseQuebec.START_S, 0.0)
 			if shown:
 				r.ready_start()
 				for i in 20:   # décompte
@@ -99,7 +100,7 @@ func starts(t: Track) -> void:
 ## Chaque bonus caché doit être attrapable par un pilote qui le vise.
 func pickups_reachable(t: Track) -> void:
 	var kinds := {}
-	for q in Track.PICKUPS:
+	for q in t.course.pickups:
 		kinds[q[0]] = true
 		var got := 0
 		for k in NK:
@@ -111,6 +112,7 @@ func pickups_reachable(t: Track) -> void:
 			for i in 4:
 				e.append({kind = (k + i) % NK, input = null})
 			rc.setup(t, e, 100 + k)
+			_no_avalanche(rc)
 			rc.state = "race"
 			var r := rc.racers[0]
 			for o in rc.racers:
@@ -119,8 +121,8 @@ func pickups_reachable(t: Track) -> void:
 			var dr: AiDriver = rc.drivers[r]
 			dr.hunter = true
 			dr.lane = 0.0
-			dr.shortcut = q[0] == "choco"
-			for m in rc.snowmen:
+			dr.shortcut = q[0] == "choco" and t.course.ramp_a > 0.0
+			for m in rc.obstacles:
 				m.up = false
 			r.place_at(q[1] - 160.0, 0.0)
 			r.vel = r.fwd() * 40.0
@@ -134,7 +136,7 @@ func pickups_reachable(t: Track) -> void:
 				got += 1
 			rc.free()
 		check(got * 2 >= NK, "bonus %s attrapable (%d traîneaux sur %d), unique" % [q[0], got, NK])
-	check(kinds.size() == 4 and Track.PICKUPS.size() == 4, "un seul exemplaire de chaque bonus")
+	check(kinds.size() == 4 and t.course.pickups.size() == 4, "un seul exemplaire de chaque bonus")
 
 ## Aucun rebond : après une réception, le traîneau ne doit pas redécoller aussitôt.
 func no_bounce(t: Track) -> void:
@@ -151,7 +153,7 @@ func no_bounce(t: Track) -> void:
 			var high := 0.0
 			var time := 0.0
 			var was := true
-			while r.s < Track.FINISH_S and time < 90.0:
+			while r.s < t.course.finish_s and time < 90.0:
 				r.d = clampf(r.d, -6.0, 6.0)
 				r.tick(1.0 / 90.0, 0.0)
 				time += 1.0 / 90.0
@@ -172,7 +174,7 @@ func no_bounce(t: Track) -> void:
 
 ## Vols : sans bouton, la vitesse décide ; le bouton A n'ajoute qu'un peu ; les parois lancent aussi.
 func flights(t: Track) -> void:
-	for z in [["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 1516.0, 0.0], ["chute Montmorency", Track.FALL_A - 36.0, 0.0]]:
+	for z in [["tremplin du plongeon 3", 606.0, 0.0], ["tremplin du plongeon 4", 1516.0, 0.0], ["chute Montmorency", CourseQuebec.FALL_A - 36.0, 0.0]]:
 		var res := []
 		for c in [[30.0, false], [42.0, false], [56.0, false], [56.0, true]]:
 			var r := Racer.new()
@@ -322,7 +324,7 @@ func saucer(t: Track) -> void:
 			r.locked = false
 			r.place_at(400.0, 0.0)
 			r.vel = r.fwd() * 35.0
-			while r._t < 14.0 and r.s < Track.FINISH_S - 20.0:
+			while r._t < 14.0 and r.s < CourseQuebec.FINISH_S - 20.0:
 				r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
 				r.tick(1.0 / 60.0, 0.0)
 				if shown:
@@ -348,11 +350,11 @@ func lanes(t: Track) -> void:
 	for i in 4:
 		var r := rc.racers[i]
 		r.locked = false
-		r.place_at(Track.LANE_A - 6.0, t.lane_center(i))
+		r.place_at(CourseQuebec.LANE_A - 6.0, t.lane_center(i))
 		r.vel = r.fwd() * 45.0
 	var kept := true
 	var near := 99.0
-	while rc.racers[0].s < Track.LANE_B - 1.0 and rc.racers[0]._t < 10.0:
+	while rc.racers[0].s < CourseQuebec.LANE_B - 1.0 and rc.racers[0]._t < 10.0:
 		for i in 4:
 			var r := rc.racers[i]
 			r.in_steer = 1.0 if i < 2 else -1.0
@@ -379,15 +381,15 @@ func pace(t: Track) -> void:
 		main.world.add_child(r)
 		r.setup(t, 0, kind, false, "")
 		r.locked = false
-		r.place_at(Track.LANE_A, 0.8)
+		r.place_at(CourseQuebec.LANE_A, 0.8)
 		r.vel = r.fwd() * 60.0
-		while r.s < Track.VILLAGE_B and r._t < 40.0:
+		while r.s < CourseQuebec.VILLAGE_B and r._t < 40.0:
 			var w := t.half_width(r.s) - 2.5   # comme un bon pilote : loin des bandes
 			r.in_steer = clampf((clampf(t.balance_d(r.s, r.speed()), -w, w) - r.d) * 0.3, -1.0, 1.0)
 			r.tick(1.0 / 90.0, 0.0)
-			if r.s < Track.SLIDE_B:
+			if r.s < CourseQuebec.SLIDE_B:
 				fast.append(r.speed() * 3.6)
-			elif r.s > Track.CHATEAU_S:
+			elif r.s > CourseQuebec.CHATEAU_S:
 				slow.append(r.speed() * 3.6)
 				low = minf(low, r.speed() * 3.6)
 		r.free()
@@ -436,12 +438,12 @@ func tricks(t: Track) -> void:
 			main.world.add_child(r)
 			r.setup(t, 0, kind, false, "")
 			r.locked = false
-			r.place_at(Track.FALL_A - 36.0, 0.0)
+			r.place_at(CourseQuebec.FALL_A - 36.0, 0.0)
 			r.vel = r.fwd() * 50.0
 			var fell := [false]
 			r.event.connect(func(k, _r, _x): fell[0] = fell[0] or k == "wipeout")
 			var boosted := false
-			while r.s < Track.FALL_A + 150.0 and r._t < 8.0:
+			while r.s < CourseQuebec.FALL_A + 150.0 and r._t < 8.0:
 				r.in_trick = not r.grounded and (greedy or r._trick_t < 0.45)
 				r.tick(1.0 / 90.0, 0.0)
 				r.visual(1.0 / 90.0)
@@ -488,7 +490,7 @@ func can_can() -> void:
 func strengths(t: Track) -> void:
 	# [nom, champion, s0, s1, voie, vitesse d'entrée m/s, écart exigé sur le 2e]
 	for z in [["virage de la Citadelle", 0, 352.0, 465.0, 5.0, 45.0, 6.0], ["départ", 1, 14.0, 55.0, 0.0, 0.0, 6.0],
-			["poudreuse", 2, Track.TUNNEL_A, Track.TUNNEL_B - 2.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, Track.FALL_A + 1.0, Track.FALL_A + 94.0, 0.0, 45.0, 20.0]]:
+			["poudreuse", 2, CourseQuebec.TUNNEL_A, CourseQuebec.TUNNEL_B - 2.0, -6.8, 40.0, 6.0], ["chute Montmorency", 3, CourseQuebec.FALL_A + 1.0, CourseQuebec.FALL_A + 94.0, 0.0, 45.0, 20.0]]:
 		var v := []
 		for kind in NK:
 			var r := Racer.new()
@@ -515,7 +517,7 @@ func strengths(t: Track) -> void:
 
 ## La glace doit toujours accélérer, y compris dans le dernier droit après le plongeon final.
 func ice_boosts(t: Track) -> void:
-	for q in Track.ICE:
+	for q in t.course.ice:
 		var res := []
 		for on in [true, false]:
 			var r := Racer.new()
@@ -532,12 +534,546 @@ func ice_boosts(t: Track) -> void:
 			r.free()
 		check(res[0] > 51.5 and res[0] > res[1] + 3.0, "glace à %d m : 180 -> %d km/h (sans glace %d)" % [q[0], res[0] * 3.6, res[1] * 3.6])
 
+# ------------------------------------------------------------ choix de la piste et nouvelles pistes
+
+func _no_avalanche(rc: Race) -> void:
+	if rc.avalanche:
+		rc.avalanche.free()
+		rc.avalanche = null
+
+func _race(t: Track, kinds: Array, sd := 4) -> Race:
+	var rc := Race.new()
+	rc.silent = true
+	rc.set_process(false)
+	main.world.add_child(rc)
+	rc.setup(t, kinds.map(func(k): return {kind = k, input = null}), sd)
+	return rc
+
+## Tracé : la piste ne repasse jamais sur elle-même, et ses repères sont dans l'ordre.
+func shape(t: Track) -> void:
+	var near := INF
+	for i in range(0, int(t.length), 6):
+		for j in range(i + 130, int(t.length), 6):
+			var gap := Vector2(t.cx[i] - t.cx[j], t.cz[i] - t.cz[j]).length() - t.half_width(i) - t.half_width(j)
+			near = minf(near, gap)
+	check(near > 10.0, "tracé : au moins %.0f m entre deux passages" % near)
+	var c := t.course
+	check(c.start_s < c.finish_s and c.finish_s + 60.0 < t.length and t.center_y(c.start_s) - t.center_y(c.finish_s) > 300.0, "tracé : départ %.0f, arrivée %.0f sur %.0f m, dénivelé %.0f m" % [c.start_s, c.finish_s, t.length, t.center_y(c.start_s) - t.center_y(c.finish_s)])
+	var inside := true
+	for o in c.obstacles:
+		inside = inside and Race.OBSTACLES.has(o[2]) and absf(o[1]) < t.half_width(o[0]) and o[0] > c.start_s + 100.0 and o[0] < c.finish_s
+	check(inside, "tracé : %d obstacles, tous sur la piste et loin du départ" % c.obstacles.size())
+	check(ResourceLoader.exists("res://assets/pistes/%s.jpg" % c.id) and c.notes.size() == 3 and c.blurb != "" and c.stars >= 1 and c.stars <= 5, "écran de choix : vignette, description, 3 points forts, %d étoile(s)" % c.stars)
+
+## Montréal : au faux plat, chacun s'essouffle, repart une seule fois en poussant, puis plonge vers le stade.
+func push(t: Track) -> void:
+	var c := t.course
+	for kind in NK:
+		var r := Racer.new()
+		main.world.add_child(r)
+		r.setup(t, 0, kind, false, "")
+		r.locked = false
+		r.place_at(c.push_a - 120.0, 0.0)
+		r.vel = r.fwd() * 38.0
+		var pushes := [0]
+		r.event.connect(func(k, _r, _x): pushes[0] += 1 if k == "push" else 0)
+		var before := 0.0
+		var low := 999.0
+		var afoot := false
+		var top := 0.0
+		while r.s < c.finish_s and r._t < 60.0:
+			r.in_steer = clampf(-r.d * 0.3, -1.0, 1.0)
+			r.tick(1.0 / 90.0, 0.0)
+			if r.s < c.push_a:
+				before = r.speed()
+			elif r.s < c.push_b + 20.0:
+				low = minf(low, r.speed())
+				afoot = afoot or r.starting()
+			else:
+				top = maxf(top, r.speed())
+		check(pushes[0] == 1 and afoot and low < before * 0.6 and low > 4.0 and top > 45.0 and r.s >= c.finish_s, "faux plat %s : %.0f -> %.0f km/h, %d poussée, puis %.0f km/h dans le plongeon" % [SledModels.NAMES[kind], before * 3.6, low * 3.6, pushes[0], top * 3.6])
+		r.free()
+
+## Charlevoix : large partout ; les skieurs s'écartent sans rien changer à la course.
+func skiers(t: Track) -> void:
+	var lo := 99.0
+	for s in range(0, int(t.course.finish_s), 5):
+		lo = minf(lo, t.half_width(s) * 2.0)
+	check(lo >= 20.0, "piste large : jamais moins de %.0f m" % lo)
+	var decor: Array = main.sets[main.piste].root.find_children("*", "", true, false).filter(func(n): return n is Props.Skiers)
+	check(not decor.is_empty(), "%d groupe(s) de skieurs" % decor.size())
+	var times := []
+	for shown in [false, true]:
+		var rc := _race(t, [0, 3, 5, 8])
+		var n := 0
+		while rc.state != "over" and n < 60 * 70:
+			rc.step(1.0 / 60.0)
+			n += 1
+			if shown:
+				for d in decor:
+					d._process(1.0 / 60.0)
+		times.append(rc.racers.map(func(r): return r.finish_time))
+		rc.free()
+	check(times[0] == times[1] and times[0].min() > 30.0, "skieurs : décor seulement, mêmes temps avec ou sans eux (%s)" % str(times[0].map(func(x): return snappedf(x, 0.01))))
+	var aside := 0   # un skieur sur la trajectoire d'un traîneau lui laisse la place
+	var tries := 0
+	for g in decor:
+		for q in g.base:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, 0, false, "")
+			var d0: float = t.half_width(q[0]) * q[1] * q[2]
+			r.place_at(q[0], d0)
+			q[6] = 0.0
+			for i in 40:
+				r.s = q[0]
+				g._process(1.0 / 60.0)
+			aside += int(absf(q[6]) > 2.0)
+			tries += 1
+			r.free()
+	check(aside == tries and tries > 0, "skieurs : %d sur %d s'écartent devant un traîneau" % [aside, tries])
+
+## Tremblant : trois lignes de sauts, et des boîtes qui récompensent celui qui les glisse d'un bout à l'autre.
+func park(t: Track) -> void:
+	var rows := {}
+	for q in t.course.kickers:
+		if q[0] > CourseTremblant.PARK_A and q[1] < CourseTremblant.PARK_B:
+			rows[signf(roundf((q[3] + q[4]) * 0.5 / 3.0))] = true
+	check(rows.size() == 3, "snowpark : des modules à gauche, au centre et à droite")
+	for q in t.course.kickers:
+		if q.size() < 6 or q[5] != "box":
+			continue
+		var res := []
+		for on in [true, false]:
+			var r := Racer.new()
+			main.world.add_child(r)
+			r.setup(t, 0, 0, false, "")
+			r.locked = false
+			var d: float = (q[3] + q[4]) * 0.5 if on else q[4] + 1.6
+			r.place_at(q[0] - 12.0, d)
+			r.vel = r.fwd() * 30.0
+			var ev := [0]
+			r.event.connect(func(k, _r, _x): ev[0] += 1 if k == "box" else 0)
+			var boost := false
+			while r.s < q[1] + 20.0 and r._t < 6.0:
+				r.in_steer = clampf((d - r.d) * 0.4, -1.0, 1.0)
+				r.tick(1.0 / 90.0, 0.0)
+				boost = boost or r.boost_t > 0.0
+			res.append([ev[0], r.style, boost])
+			r.free()
+		check(res[0][0] == 1 and res[0][1] >= 60 and res[0][2] and res[1][0] == 0, "boîte à %d m (d %.0f) : +%d de style et un élan ; rien à côté" % [q[0], (q[3] + q[4]) * 0.5, res[0][1]])
+
+## Whistler : bol très large, couloir étroit, falaises, obstacles pleins ou cassants, sillons.
+func alpine(t: Track) -> void:
+	var lo := 99.0
+	var hi := 0.0
+	for s in range(100, int(t.course.finish_s), 5):
+		lo = minf(lo, t.half_width(s))
+		hi = maxf(hi, t.half_width(s))
+	check(hi >= lo * 3.0 and t.course.obstacles.size() >= 30, "alpin : de %.0f à %.0f m de large, %d obstacles" % [lo * 2.0, hi * 2.0, t.course.obstacles.size()])
+	var bad := 0
+	for o in t.course.obstacles:   # foncer droit dessus : ça coûte cher, mais on n'y reste jamais coincé
+		var rc := _race(t, [0])
+		_no_avalanche(rc)
+		var r: Racer = rc.racers[0]
+		r.locked = false
+		rc.drivers[r].passive = true
+		r.place_at(o[0] - 14.0, o[1])
+		r.vel = r.fwd() * 32.0
+		var hit := [false]
+		r.event.connect(func(k, _r, _x): hit[0] = hit[0] or k == "hit")
+		for i in 60 * 5:
+			rc._items(1.0 / 60.0)
+			r.tick(1.0 / 60.0, 0.0)
+		if r.s < o[0] + 25.0:
+			bad += 1
+			print("   coincé : obstacle %s à %d m, arrêté à %.0f m" % [o[2], o[0], r.s])
+		rc.free()
+	check(bad == 0, "obstacles : aucun ne bloque un traîneau (%d essayés)" % t.course.obstacles.size())
+
+## Hors-piste : poudreuse vierge partout, terrain large et ondulé, îlots de roc à contourner.
+func wild(t: Track) -> void:
+	var c := t.course
+	var groomed := 0
+	for s in range(40, int(c.wild_b) - 20, 5):
+		for x in [-0.9, -0.5, 0.0, 0.5, 0.9]:
+			if t.powder(s, x * t.half_width(s)) < 0.99 or t.ice(s, x * t.half_width(s)) > 0.0:
+				groomed += 1
+	check(c.wild_b > 1900.0 and c.trails and groomed == 0, "hors-piste : poudreuse sans trace damée ni glace jusqu'à %.0f m (%d points damés)" % [c.wild_b, groomed])
+	var built: int = c.kickers.filter(func(q): return Track.genre(q) != "drop").size()
+	check(built == 0, "hors-piste : aucun module ni tremplin construit (%d)" % built)
+	for z in [["bol", 180, 740], ["glacier", 1270, 1560]]:
+		var narrow := 99.0
+		var bumps := 0.0
+		for s in range(z[1], z[2], 5):
+			narrow = minf(narrow, t.half_width(s) * 2.0)
+			var lo := 99.0
+			var hi := -99.0
+			for x in range(-6, 7):   # relief en travers de la pente, au milieu, loin des bords relevés
+				var y := t.course.relief(t, s, x * 2.0)
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+			bumps = maxf(bumps, hi - lo)
+		check(narrow >= 58.0 and bumps > 2.0, "%s : au moins %.0f m de large, relief jusqu'à %.1f m" % [z[0], narrow, bumps])
+	var isles := 0
+	for o in c.obstacles:
+		if o[2] == "crag":
+			var w := t.half_width(o[0])
+			var r: float = Race.OBSTACLES.crag.r
+			isles += 1
+			check(maxf(o[1] - r + w, w - o[1] - r) >= 15.0 and minf(o[1] - r + w, w - o[1] - r) >= 4.0, "îlot de roc à %d m : %.0f m libres à gauche, %.0f m à droite" % [o[0], o[1] - r + w, w - o[1] - r])
+	check(isles >= 5, "%d îlots de roc séparent des passages" % isles)
+
+## Falaises naturelles : on descend jusqu'au bord, puis le sol manque.
+func cliffs(t: Track) -> void:
+	for q in t.course.kickers:
+		var d := clampf((maxf(q[3], -t.half_width(q[1])) + minf(q[4], t.half_width(q[1]))) * 0.5, -t.half_width(q[1]) + 2.0, t.half_width(q[1]) - 2.0)
+		var e := t.lip(q, d)
+		var climb := -9.0
+		var s: float = q[0]
+		while s < e - 1.1:
+			climb = maxf(climb, t.height(s + 1.0, d) - t.height(s, d))
+			s += 1.0
+		var fall := t.height(e - 0.05, d) - t.height(e + 0.05, d)
+		var edges := []
+		for i in 12:
+			edges.append(t.lip(q, d - 6.0 + i))
+		check(climb < 0.0 and fall >= 10.0 and edges.max() - edges.min() > 0.8, "falaise à %d m : chute de %.1f m, aucune montée avant (pente %.0f %%), bord irrégulier" % [q[1], fall, -climb * 100.0])
+		# les 9 bolides, à vitesse lente puis rapide : assez d'air pour une figure complète, réception sans chute
+		var least := 9.0
+		var hurt := 0
+		var tricks := 0
+		var zone := [INF, 0.0]
+		for k in NK:
+			for v in [32.0, 52.0]:
+				var f := _leap(t, k, e - 25.0, d, v, 0.0)
+				least = minf(least, f.air)
+				hurt += 1 if f.hurt or not f.landed else 0
+				tricks += 1 if f.trick else 0
+				zone = [minf(zone[0], f.at), maxf(zone[1], f.at)]
+		check(least >= 1.3 and hurt == 0, "falaise à %d m : au moins %.2f s de vol, %d chute" % [q[1], least, hurt])
+		check(tricks == NK * 2, "falaise à %d m : figure réussie %d fois sur %d" % [q[1], tricks, NK * 2])
+		var clear: bool = t.course.obstacles.all(func(o): return o[0] < zone[0] - 4.0 or o[0] > zone[1] + 12.0 or absf(o[1] - d) > 6.0)
+		check(clear, "falaise à %d m : réception dégagée de %.0f à %.0f m" % [q[1], zone[0], zone[1]])
+		# au bord juste après une réception, ou au milieu d'un petit bond : jamais plaqué au sol
+		var glued := _leap(t, 0, e - 6.0, d, 45.0, 0.7)
+		var hop := _leap(t, 0, e - 12.0, d, 45.0, -1.0)
+		var skim := range(8, 26, 3).map(func(x): return _leap(t, 3, e - x, d, 50.0, -2.0))
+		check(glued.air >= 1.2 and glued.snap < 1.5, "falaise à %d m, juste après une réception : %.2f s de vol, %.1f m au plus en une image" % [q[1], glued.air, glued.snap])
+		check(hop.air >= 1.2 and hop.snap < 1.5, "falaise à %d m, en plein petit bond : %.2f s de vol" % [q[1], hop.air])
+		check(skim.all(func(f): return not f.hurt), "falaise à %d m, figure lancée dans un petit bond avant le vide : aucune chute" % q[1])
+
+## Un saut de falaise. stick > 0 : encore collé après une réception ; stick < 0 : déjà dans un petit bond.
+func _leap(t: Track, kind: int, s: float, d: float, v: float, stick: float) -> Dictionary:
+	var rc := _race(t, [kind])
+	_no_avalanche(rc)
+	var r: Racer = rc.racers[0]
+	r.locked = false
+	r.place_at(s, d)
+	r.vel = r.fwd() * v
+	r._stick_t = maxf(stick, 0.0)
+	r.vy = (t.height(s + 1.0, d) - t.height(s, d)) * v   # il glisse déjà le long de la pente
+	if stick < 0.0:
+		r._take_off(s, d, v)
+		r._air_g = maxf(r._air_g, 30.0)
+	var out := {air = 0.0, hurt = false, landed = false, trick = false, snap = 0.0, at = 0.0}
+	r.event.connect(func(k, _r, _x):
+		out.hurt = out.hurt or k == "hit" or k == "fail"
+		out.landed = out.landed or (k == "land" and r.s > s + 26.0)
+		out.trick = out.trick or k == "trick")
+	for i in 60 * 4:
+		var y := r.pos.y
+		var on := r.grounded
+		r.in_trick = (stick == 0.0 or stick < -1.5) and not r.grounded and r.air_time < 0.45 and (r.s > s + 20.0 or stick < 0.0)
+		r.tick(1.0 / 60.0, 0.0)
+		out.air = maxf(out.air, r.air_time)
+		if on and r.grounded:
+			out.snap = maxf(out.snap, y - r.pos.y)
+		out.at = r.s
+		if out.landed:
+			break
+	rc.free()
+	return out
+
+## L'avalanche emporte environ un pilote moyen sur deux ; une descente propre lui échappe à tout niveau.
+func chase(t: Track) -> void:
+	var out := 0
+	var n := 8
+	for q in n:
+		var rc := Race.new()
+		rc.silent = true
+		rc.set_process(false)
+		main.world.add_child(rc)
+		rc.setup(t, range(4).map(func(i): return {kind = (q * 4 + i) % NK, input = null}), 40 + q, 1)
+		var g := 0
+		while rc.state != "over" and g < 60 * 90:
+			rc.step(1.0 / 60.0)
+			g += 1
+		out += rc._out
+		rc.free()
+	check(out >= n and out <= n * 3, "avalanche : %d pilotes moyens emportés sur %d (la mesure fine est dans tools/balance.sh)" % [out, n * 4])
+	mistakes(t)
+	for lv in 3:
+		var near := INF
+		var safe := 0
+		for k in NK:
+			var rc := Race.new()
+			rc.silent = true
+			rc.set_process(false)
+			main.world.add_child(rc)
+			rc.setup(t, [{kind = k, input = null}], 7, lv)
+			var r := rc.racers[0]
+			rc.drivers[r] = AiDriver.new(r, rc, 7, 2)   # seul, sans choc, avec la luge d'un joueur (aucun handicap de CPU)
+			r.skill = 1.0
+			r.pace = 1.0
+			r.catch_up = 0.0
+			rc.drivers[r].trickster = 0.0
+			for m in rc.obstacles:
+				m.up = false
+			var g := 0
+			while not r.finished and g < 60 * 90:
+				rc.step(1.0 / 60.0)
+				g += 1
+				near = minf(near, r.s - rc.avalanche.s)
+			safe += 0 if r.out else 1
+			rc.free()
+		check(safe == NK, "avalanche, niveau %s : une descente propre lui échappe (au plus près %.0f m)" % [AiDriver.LEVELS[lv], near])
+
+## Une erreur se paie d'une grosse frayeur ; la deuxième est fatale, à tout niveau.
+func mistakes(t: Track) -> void:
+	for lv in 3:
+		var once := 0
+		var twice := 0
+		var late := 0.0
+		for k in NK:
+			for at in [[600.0], [1330.0], [600.0, 1330.0]]:
+				var rc := Race.new()
+				rc.silent = true
+				rc.set_process(false)
+				main.world.add_child(rc)
+				rc.setup(t, [{kind = k, input = null}], 7, lv)
+				var r := rc.racers[0]
+				rc.drivers[r] = AiDriver.new(r, rc, 7, 2)
+				r.skill = 1.0
+				r.pace = 1.0
+				r.catch_up = 0.0
+				rc.drivers[r].trickster = 0.0
+				for m in rc.obstacles:
+					m.up = false
+				var left: Array = at.duplicate()
+				var g := 0
+				var since := 0.0
+				while not r.finished and g < 60 * 90:
+					rc.step(1.0 / 60.0)
+					g += 1
+					since += 1.0 / 60.0
+					if not left.is_empty() and r.s > left[0]:
+						left.pop_front()
+						r.hit(1.0, true)
+						since = 0.0
+				if at.size() == 1:
+					once += 0 if r.out else 1
+				elif r.out and left.is_empty():
+					twice += 1
+					late = maxf(late, since)
+				rc.free()
+		check(once == NK * 2, "avalanche, niveau %s : une seule erreur se rattrape (%d fois sur %d)" % [AiDriver.LEVELS[lv], once, NK * 2])
+		check(twice == NK, "avalanche, niveau %s : deux erreurs, emporté en %.1f s au plus (%d bolides sur %d)" % [AiDriver.LEVELS[lv], late, twice, NK])
+	# le coup d'un rival n'est pas une erreur ; un même accrochage ne compte qu'une fois
+	var rc2 := _race(t, [0])
+	var o: Racer = rc2.racers[0]
+	o.hit(1.0)
+	var rival := o.errors
+	o.stun_t = 0.0
+	o.hit(1.0, true)
+	o.stun_t = 0.0
+	o.hit(1.0, true)
+	check(rival == 0 and o.errors == 1, "erreurs : un coup de rival ne compte pas, un accrochage compte une fois")
+	rc2.free()
+
+## Rien du décor ne barre la piste : rayons tirés dans le sens de la descente, à hauteur de pilote et de caméra.
+func unblocked(t: Track) -> void:
+	var rays := []
+	for s in range(24, int(t.course.finish_s) - 12, 4):
+		for x in [-0.8, -0.5, -0.2, 0.2, 0.5, 0.8]:
+			var d: float = x * t.half_width(s)
+			if t.course.obstacles.any(func(o): return absf(o[0] - s - 2.0) < 9.0 and absf(o[1] - d) < 7.0):
+				continue   # rocher ou sapin de la piste : voulu, et il s'esquive
+			for u in [2.6, 6.0]:
+				rays.append([t.point(s, x * t.half_width(s), u), t.point(s + 4, x * t.half_width(s + 4), u), s])
+	var bad := {}
+	var seen := 0
+	var skip := t.find_children("*", "MeshInstance3D", true, false)   # la neige et les falaises elles-mêmes
+	for m in main.world.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or m in skip or not m.is_visible_in_tree():
+			continue
+		var tm: TriangleMesh = null
+		var box: AABB = (m.global_transform * m.get_aabb()).grow(0.1)
+		var inv: Transform3D = m.global_transform.affine_inverse()
+		seen += 1
+		for q in rays:
+			if not box.intersects_segment(q[0], q[1]):
+				continue
+			if tm == null:
+				tm = m.mesh.generate_triangle_mesh()
+				if tm == null:
+					break
+			if not tm.intersect_segment(inv * q[0], inv * q[1]).is_empty():
+				bad[q[2]] = true
+	check(seen > 20 and bad.is_empty(), "décor : rien ne barre la piste (%d éléments examinés, %s)" % [seen, "libre" if bad.is_empty() else "bloquée à %s m" % str(bad.keys())])
+
+## Vue arrière : tenue, la caméra regarde vers l'amont ; relâchée, elle revient aussitôt. Sans effet sur la conduite.
+func rear_view(r1: Racer, r2: Racer) -> void:
+	var cams: Array = main.race.cams
+	var ahead := func(c: Dictionary) -> float: return (-c.cam.global_basis.z).dot(c.racer.fwd())
+	check(main.race.huds[r1].proximity() < 0.0 and main.race.avalanche == null, "pas de barre d'avalanche hors de Whistler")
+	check(ahead.call(cams[0]) > 0.5 and ahead.call(cams[1]) > 0.5, "vue avant au départ")
+	key(KEY_S, true)
+	btn(JOY_BUTTON_DPAD_DOWN, true)
+	await frames(3)
+	check(ahead.call(cams[0]) < -0.5 and ahead.call(cams[1]) < -0.5, "rétroviseur : S au clavier et croix bas à la manette montrent l'arrière")
+	check(main.race.inputs[r1].drift_axis == 0.0 and not main.race.inputs[r1].drift_hold and r2.in_steer == 0.0, "rétroviseur : la conduite ne change pas")
+	key(KEY_S, false)
+	btn(JOY_BUTTON_DPAD_DOWN, false)
+	await frames(3)
+	check(ahead.call(cams[0]) > 0.5 and ahead.call(cams[1]) > 0.5, "rétroviseur relâché : vue avant aussitôt")
+	axis(JOY_AXIS_LEFT_Y, 1.0)
+	await frames(3)
+	check(ahead.call(cams[1]) > 0.5, "stick vers le bas : pas de rétroviseur")
+	axis(JOY_AXIS_LEFT_Y, 0.0)
+	var kb2 := PlayerInput.new(PlayerInput.KB2)
+	key(KEY_SLASH, true)
+	await frames(2)
+	kb2.update()
+	check(kb2.held("mirror") and not kb2.drift_hold, "rétroviseur clavier 2 : touche É (/)")
+	key(KEY_SLASH, false)
+	key(KEY_DOWN, true)
+	await frames(2)
+	kb2.update()
+	check(kb2.drift_hold and not kb2.held("mirror"), "clavier 2 : la flèche bas reste le drift")
+	key(KEY_DOWN, false)
+	await frames(2)
+
+## Avalanche : le retardataire est emporté, classé dernier, et suit le meneur ; les autres finissent.
+func avalanche(t: Track) -> void:
+	main.start_race()   # J1 au clavier, trois CPU
+	var rc: Race = main.race
+	rc.set_process(false)
+	_state_race(rc)
+	var slow: Racer = rc.racers[0]
+	var buried := -1.0
+	var ok := true
+	var seen_t := 0.0      # durée pendant laquelle le miroir montre la vague
+	var warned := 0.0      # la même, au moment d'être emporté
+	var hud: Hud = rc.huds[slow]
+	slow.s = 200.0
+	var levels := []
+	for gap in [150.0, 120.0, 60.0, 30.0, 0.0]:
+		rc.avalanche.s = slow.s - gap
+		levels.append(hud.proximity())
+	check(levels == [0.0, 0.0, 0.5, 0.75, 1.0], "barre de proximité : vide à 120 m, à moitié à 60 m, pleine au contact %s" % str(levels))
+	# en pleine chute, le pilote reste bien visible dans l'image
+	var low := INF
+	for q in t.course.kickers:
+		slow.place_at(q[1] - 14.0, clampf((q[3] + q[4]) * 0.5, -t.half_width(q[1]) + 2.0, t.half_width(q[1]) - 2.0))
+		slow.vel = slow.fwd() * 50.0
+		rc.cams[0].first = true
+		for i in 120:
+			slow.tick(1.0 / 60.0, 0.0)
+			rc._cameras(1.0 / 60.0)
+			var cam: Camera3D = rc.cams[0].cam
+			var at := cam.global_transform.affine_inverse() * (slow.pos + Vector3.UP * 0.5)
+			low = minf(low, at.y / -at.z / tan(deg_to_rad(cam.fov * 0.5)))
+	check(low > -0.75, "caméra : en chute de falaise, le pilote ne descend pas sous %.0f %% de la demi-image" % (-low * 100.0))
+	slow.vel = Vector3.ZERO
+	slow.place_at(t.course.start_s, slow.d)
+	slow.errors = 0
+	slow.style = 0
+	slow.boost_t = 0.0
+	slow.s = t.course.start_s
+	rc.avalanche.s = -90.0
+	var n := 0
+	while rc.state != "over" and n < 60 * 100:
+		slow.vel = slow.vel.limit_length(18.0)
+		rc.step(1.0 / 60.0)
+		n += 1
+		if not slow.out:
+			seen_t = seen_t + 1.0 / 60.0 if hud.mirror_on else 0.0
+			warned = seen_t
+		if slow.out and buried < 0.0:
+			buried = rc.time
+			ok = slow.place == 4 and rc.state == "race"
+	check(buried > 3.0 and ok, "avalanche : le retardataire est emporté après %.0f s, classé 4e, la course continue" % buried)
+	check(warned >= 1.95 and not hud.mirror_on, "avalanche : le miroir l'a montrée %.1f s avant qu'elle emporte le pilote, puis se referme" % warned)
+	var places: Array = rc.racers.map(func(r): return r.place)
+	places.sort()
+	check(rc.state == "over" and places == [1, 2, 3, 4] and slow.place == 4, "avalanche : la course se termine, places %s" % str(places))
+	check(hud.proximity() < 0.0, "barre de proximité : disparaît une fois emporté")
+	check(rc.cams[0].get("watch") != null and rc.cams[0].watch != slow, "avalanche : l'éliminé regarde le meneur")
+	check(main.state == main.RESULTS and main.last_results[3].out and main.last_results[3].time < 0.0 and main.last_results[3].pts == 2, "avalanche : tableau, dernier « enseveli », 2 points")
+	# tous emportés : la course doit quand même finir, avec quatre places distinctes
+	rc = _race(t, [0, 1, 2, 3])
+	n = 0
+	while rc.state != "over" and n < 60 * 100:
+		for r in rc.racers:
+			r.vel = r.vel.limit_length(12.0)
+		rc.step(1.0 / 60.0)
+		n += 1
+	places = rc.racers.map(func(r): return r.place)
+	places.sort()
+	check(rc.state == "over" and rc._out == 4 and places == [1, 2, 3, 4], "avalanche : tous emportés, la course se termine quand même (%d éliminés)" % rc._out)
+	rc.free()
+	main._goto_title()
+
+func _state_race(rc: Race) -> void:
+	var g := 0
+	while rc.state == "count" and g < 600:
+		rc.step(1.0 / 60.0)
+		g += 1
+
+func piste_tests(t: Track) -> void:
+	shape(t)
+	pickups_reachable(t)
+	ice_boosts(t)
+	no_bounce(t)
+	match t.course.id:
+		"montreal": push(t)
+		"charlevoix": skiers(t)
+		"tremblant": park(t)
+		"whistler":
+			main.slots.append({input = PlayerInput.new(-1), kind = 0, ready = true})
+			unblocked(t)
+			wild(t)
+			cliffs(t)
+			chase(t)
+			alpine(t)
+			avalanche(t)
+
+## Écran de choix : survol, retour au titre, difficulté inchangée, puis bolides.
+func choose_piste() -> void:
+	await tap(KEY_SPACE)
+	check(main.state == main.COURSE and main.slots.size() == 1, "J1 (clavier) rejoint, écran de choix de la piste")
+	await tap(KEY_A)
+	check(main.pick == Courses.IDS.size() - 1, "choix de la piste : à gauche de la première, la dernière")
+	await tap(KEY_D)
+	await tapb(JOY_BUTTON_DPAD_RIGHT)
+	check(main.pick == 1, "choix de la piste : clavier et manette")
+	await tapb(JOY_BUTTON_B)
+	check(main.state == main.TITLE and main.slots.is_empty() and main.track.course.id == "quebec", "choix de la piste : retour au titre")
+	await tap(KEY_SPACE)
+	check(main.state == main.COURSE and main.pick == 0, "choix de la piste : Vieux-Québec proposé d'abord")
+
 func _ready() -> void:
 	seed(3)
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
 	main.devices[0] = PlayerInput.new(0)
+	if Courses.from_args() > 0:
+		piste_tests(main.track)
+		_end()
+		return
+	shape(main.track)
 	pickups_reachable(main.track)
 	ice_boosts(main.track)
 	no_bounce(main.track)
@@ -553,8 +1089,9 @@ func _ready() -> void:
 	can_can()
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
+	await choose_piste()
 	await tap(KEY_SPACE)
-	check(main.state == main.SELECT and main.slots.size() == 1, "J1 (clavier) rejoint")
+	check(main.state == main.SELECT and main.slots.size() == 1 and main.track.course.id == "quebec", "piste choisie, J1 choisit son bolide")
 	await tapb(JOY_BUTTON_A)
 	check(main.slots.size() == 2, "J2 (manette) rejoint")
 	check(main.level == 1, "difficulté par défaut : moyen")
@@ -615,7 +1152,7 @@ func _ready() -> void:
 	# Y / W en l'air
 	for r in [r1, r2]:
 		r.stun_t = 0.0
-		r.place_at(Track.FALL_A - 36.0, -2.0 if r == r1 else 2.0)
+		r.place_at(CourseQuebec.FALL_A - 36.0, -2.0 if r == r1 else 2.0)
 		r.vel = r.fwd() * 50.0
 	key(KEY_W, true); btn(JOY_BUTTON_Y, true)
 	for i in 70:
@@ -663,6 +1200,7 @@ func _ready() -> void:
 	check(main.race.paused and main.race.time == t0, "pause")
 	await tapb(JOY_BUTTON_START)
 	check(not main.race.paused, "reprise")
+	await rear_view(r1, r2)
 	# aucun contrôle : l'arrivée doit rester atteignable
 	g = 0
 	while main.state == main.RACE and g < 60 * 80:
@@ -677,8 +1215,28 @@ func _ready() -> void:
 	await frames(60)
 	await tap(KEY_SPACE)
 	check(main.state == main.RACE and main.round_no == 2, "revanche instantanée")
+	# revanche terminée : on change de piste, à la manette, sans repasser par le titre
+	main.race.over.emit(main.race._results())
+	await frames(60)
+	check(main.state == main.RESULTS, "tableau de la revanche")
+	await tapb(JOY_BUTTON_Y)
+	check(main.state == main.COURSE and main.slots.size() == 2, "changer de piste depuis le tableau, joueurs gardés")
+	await tapb(JOY_BUTTON_DPAD_RIGHT)
+	await tapb(JOY_BUTTON_A)
+	await frames(6)
+	check(main.state == main.SELECT and main.track.course.id == "montreal", "nouvelle piste chargée : %s" % main.track.course.place)
+	await tapb(JOY_BUTTON_B)   # J2 se retire, puis J1 : retour au choix de la piste
+	await tap(KEY_Q)
+	check(main.state == main.COURSE and main.slots.size() == 1, "J1 recule des bolides vers le choix de la piste")
+	await tap(KEY_SPACE)
+	await frames(6)
+	await tap(KEY_SPACE)
+	check(main.state == main.RACE and main.race.track.course.id == "montreal", "course lancée sur la nouvelle piste")
 	await tapb(JOY_BUTTON_START)
 	await tapb(JOY_BUTTON_B)
 	check(main.state == main.TITLE, "retour au titre depuis la pause")
+	_end()
+
+func _end() -> void:
 	print("RÉSULTAT : %s" % ("tout passe" if fails == 0 else "%d échec(s)" % fails))
 	get_tree().quit(1 if fails else 0)

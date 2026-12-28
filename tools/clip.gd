@@ -42,7 +42,7 @@ func _ready() -> void:
 	track = Track.new()
 	w.add_child(track)
 	track.build_meshes()
-	Decor.build_world(w, track)
+	track.course.build(w, track)
 	race = Race.new()
 	w.add_child(race)
 	race.set_process(false)   # après add_child, qui le réactive
@@ -59,12 +59,12 @@ func _ready() -> void:
 	if mode == "start":
 		race.clock = 2.45
 		race._count = 2
-		r.place_at(Track.START_S, 0.0)
+		r.place_at(CourseQuebec.START_S, 0.0)
 		r.ready_start()
 	else:
 		r.locked = false
 		r._start_t = RiderRig.START
-		r.place_at(Track.FALL_A - 38.0, 0.0)
+		r.place_at(CourseQuebec.FALL_A - 38.0, 0.0)
 		r.vel = r.fwd() * 50.0
 	r.tag.visible = false
 	cam = Camera3D.new()

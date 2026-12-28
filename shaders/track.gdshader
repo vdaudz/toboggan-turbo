@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 // COLOR.r = poudreuse, COLOR.g = bois, COLOR.a = glace bleue ; UV = (d, s) en mètres.
+uniform float wild_b = 0.0;   // hors-piste jusqu'à ce point (m)
 varying vec4 mask;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -20,6 +21,13 @@ void fragment() {
 	float big = noise(p * 0.22);
 	vec3 snow = mix(vec3(0.70, 0.82, 0.93), vec3(0.93, 0.965, 0.99), smoothstep(0.2, 0.7, grooves * 0.7 + big * 0.5));
 	vec3 powder = vec3(0.96, 0.975, 1.0) - 0.05 * noise(p * 2.5);
+	if (p.y < wild_b) {   // neige vierge : grandes ondulations douces, rides de vent, grains de soleil
+		float soft = noise(p * vec2(0.07, 0.035)) * 0.6 + noise(p * vec2(0.19, 0.08) + 4.0) * 0.4;
+		float wind = noise(vec2(p.x * 0.5 + p.y * 0.35, p.y * 1.7 - p.x * 0.5));
+		powder = mix(vec3(0.86, 0.905, 0.965), vec3(0.975, 0.985, 1.0), smoothstep(0.2, 0.75, soft));
+		float near = 1.0 - smoothstep(0.03, 0.25, fwidth(p.y) + fwidth(p.x));   // le grain fin s'efface au loin, sinon il scintille
+		powder += (step(0.9975, hash(floor(p * 9.0))) * 0.10 - 0.03 * wind) * near;
+	}
 	vec3 col = mix(snow, powder, clamp(mask.r, 0.0, 1.0));
 	// parois de virage : glace pâle striée dans le sens de la course
 	float stria = noise(vec2(p.x * 3.0, p.y * 0.05)) * 0.6 + noise(vec2(p.x * 9.0, p.y * 0.1)) * 0.4;

@@ -10,7 +10,7 @@ var music_on := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for n in ["beep", "go", "boost", "bump", "hit", "jump", "land", "pickup", "shield", "throw", "drop", "ice", "win", "ui", "slide"]:
+	for n in ["beep", "go", "boost", "bump", "hit", "jump", "land", "pickup", "shield", "throw", "drop", "ice", "win", "ui", "slide", "avalanche"]:
 		_streams[n] = load("res://assets/audio/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
