@@ -6,6 +6,8 @@ Ambiance (photos fournies par l'auteur) : neige vierge et ondulée, barres roche
 
 > Choix de l'auteur du dépôt : deux erreurs = emporté et davantage de pilotes éliminés (d'abord « un sur deux », relevé après essai), falaises plus hautes, miroir automatique, couloir obligatoire, livré dans la PR des nouvelles pistes.
 
+> Révisé ensuite par l'auteur : quatre erreurs au lieu de deux, et le retard comme cause principale. Le critère 4 est à jour.
+
 ## Critères d'acceptation
 
 | # | Critère | Vérifié par |
@@ -13,7 +15,7 @@ Ambiance (photos fournies par l'auteur) : neige vierge et ondulée, barres roche
 | 1 | **Hors-piste** : poudreuse profonde partout, sans trace damée, muret, glace bleue ni drapeau, de la crête jusqu'aux derniers sapins. Chaque traîneau y creuse son sillon et soulève un panache | test, image |
 | 2 | **Terrain libre** : au moins 60 m de large dans le bol et le glacier, relief naturel (bosses, creux, arêtes), îlots de roc qui séparent au moins deux passages. L'entonnoir et le couloir exposé restent obligatoires | test, image |
 | 3 | **Falaises naturelles** : le sol se dérobe au bord d'une barre rocheuse irrégulière. Aucune rampe ne monte avant le vide ; on tombe d'au moins 10 m, avec au moins 1,3 s de vol : assez pour une figure complète avec chaque bolide. Jamais plaqué au sol ; réception dégagée | test, image |
-| 4 | **Avalanche agressive** : deux erreurs (obstacle percuté, figure ratée) et elle emporte le pilote ; une seule se rattrape. Elle emporte aussi les lents : 60 à 80 % des CPU moyens en tout. Une descente propre y échappe | test, simulation |
+| 4 | **Avalanche agressive** : ~~deux erreurs et elle emporte le pilote ; 60 à 80 % des CPU moyens emportés~~ remplacé : c'est surtout la lenteur qui condamne. Une à trois erreurs (obstacle percuté, figure ratée) ne coûtent que le temps perdu et se rattrapent environ 9 fois sur 10 ; à la quatrième, elle colle aux talons, sans freiner le traîneau. 25 à 50 % des CPU moyens emportés quand ils courent entre eux. Une descente propre y échappe | test, simulation |
 | 5 | **On la voit venir** : un petit miroir s'ouvre en haut de la vue quand elle est à moins de 60 m, au moins 2 s avant d'être emporté ; puis la vague passe sur le pilote | test, vidéo |
 | 6 | **Barre de proximité**, à Whistler seulement : une jauge verticale se remplit quand l'avalanche approche (vide à 120 m, pleine au contact), passe du blanc au rouge et bat de plus en plus vite | test, image |
 | 7 | **Rétroviseur** : tenir croix bas (S au clavier 1, É ou / au clavier 2) montre l'arrière ; relâcher ramène aussitôt la vue avant. Sur toutes les pistes, à 1 comme à 4 joueurs, sans changer la conduite | test, image |

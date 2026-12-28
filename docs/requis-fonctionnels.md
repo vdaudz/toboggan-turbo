@@ -77,8 +77,8 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 
 ### Avalanche (Whistler)
 * Elle suit la course. Le pilote rattrapé est **éliminé** : classé dernier, il regarde le meneur jusqu'à la fin.
-* **Deux erreurs = emporté.** Une erreur, c'est percuter un obstacle ou rater une figure ; le coup d'un rival ne compte pas. À la première, elle colle aux talons ; à la deuxième, le traîneau plein de neige ralentit et elle fonce.
-* Elle emporte aussi les trop lents : environ 7 pilotes moyens sur 10 en tout. Une descente propre lui échappe.
+* **C'est la lenteur qui condamne.** Les trois premières erreurs ne coûtent que le temps perdu, avec un répit de 8 s où elle reste à 12 m au moins. À la **quatrième**, elle colle aux talons et le répit disparaît, sans freiner le traîneau. Une erreur, c'est percuter un obstacle ou rater une figure ; le coup d'un rival ne compte pas.
+* Elle emporte environ 4 CPU moyens sur 10 quand ils courent entre eux. Une descente propre lui échappe.
 * On la voit venir : une **barre de proximité** se remplit, puis un **miroir** s'ouvre à moins de 60 m, avec alerte et tremblement.
 
 ---
