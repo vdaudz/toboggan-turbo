@@ -10,15 +10,20 @@ const HALF := 0.42
 # profil : [écart latéral, hauteur, couleur]
 const SHAPE := [[-1.6, -0.02, Color("c3d9f2")], [-1.1, 0.09, Color("e6f0fb")], [-0.8, 0.02, Color("a3c0e6")], [0.8, 0.02, Color("a3c0e6")], [1.1, 0.09, Color("e6f0fb")], [1.6, -0.02, Color("c3d9f2")]]
 
+# hors-piste : tranchée plus large et plus profonde, à peine plus bleue que la neige autour
+const DEEP := [[-1.8, -0.02, Color("d2deef")], [-1.2, 0.13, Color("dde7f4")], [-0.8, 0.03, Color("aec3e2")], [-0.3, 0.05, Color("bccde8")], [0.3, 0.03, Color("b2c6e4")], [0.8, 0.05, Color("aec3e2")], [1.2, 0.13, Color("dde7f4")], [1.8, -0.02, Color("d2deef")]]
+
 static var _mat: StandardMaterial3D
 var track: Track
 var _rows := []            # profils du tronçon en cours
 var _live: MeshInstance3D
 var _old: Array[MeshInstance3D] = []
 var _last := -99.0
+var _shape := SHAPE
 
 func setup(t: Track) -> void:
 	track = t
+	_shape = DEEP if t.course.wild_b > 0.0 else SHAPE
 	if _mat == null:
 		_mat = MeshKit.material().duplicate()
 		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -41,7 +46,7 @@ func push(s: float, d: float, digging: bool) -> void:
 
 func _add(s: float, d: float) -> void:
 	var row := PackedVector3Array()
-	for q in SHAPE:
+	for q: Array in _shape:
 		row.append(track.point(s, d + q[0] * HALF, q[1] + 0.03))
 	_rows.append(row)
 	if _rows.size() < 2:
@@ -58,12 +63,12 @@ func _add(s: float, d: float) -> void:
 	var up := track.normal(s, d)
 	var side := track.right(s)
 	for i in _rows.size() - 1:
-		for j in SHAPE.size() - 1:
-			var tilt: float = SHAPE[j + 1][1] - SHAPE[j][1]
-			var nn := (up - side * tilt * 2.0).normalized()
+		for j in _shape.size() - 1:
+			var tilt: float = _shape[j + 1][1] - _shape[j][1]
+			var nn := (up - side * tilt * (0.8 if _shape == DEEP else 2.0)).normalized()
 			for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
 				v.append(_rows[q[0]][q[1]])
-				c.append(SHAPE[q[1]][2])
+				c.append(_shape[q[1]][2])
 				n.append(nn)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)

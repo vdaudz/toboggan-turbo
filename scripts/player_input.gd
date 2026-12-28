@@ -50,6 +50,7 @@ func update() -> void:
 			item = Input.is_joy_button_pressed(dev, JOY_BUTTON_X) or Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER),
 			pause = Input.is_joy_button_pressed(dev, JOY_BUTTON_START),
 			trick = Input.is_joy_button_pressed(dev, JOY_BUTTON_Y),
+			mirror = Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_DOWN),   # croix seulement : le stick dirige
 		}
 		return
 	var one := dev == KB1
@@ -66,6 +67,7 @@ func update() -> void:
 		item = _k(KEY_E) if one else _k(KEY_ENTER),
 		pause = _k(KEY_ESCAPE) if one else false,
 		trick = _k(KEY_W) if one else _k(KEY_SHIFT, KEY_LOCATION_RIGHT),
+		mirror = _k(KEY_S) if one else _k(KEY_SLASH),   # flèche bas = drift du clavier 2 ; la touche voisine de MAJ droite (É)
 	}
 
 func _k(key: Key, loc := KEY_LOCATION_UNSPECIFIED) -> bool:

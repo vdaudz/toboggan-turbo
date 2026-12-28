@@ -167,7 +167,7 @@ func height(s: float, d: float) -> float:
 	y += lip
 	if d > w + 0.02 and s <= course.ramp_b:
 		y += _at(el, minf(s, course.ramp_b - 0.001))
-	y += _kick_h(s, d)
+	y += _kick_h(s, d) + course.relief(self, s, d)
 	if s > length - 26.0:
 		var t := (s - (length - 26.0)) / 26.0
 		y += t * t * 5.0
@@ -241,6 +241,8 @@ func terrain_y(x: float, z: float) -> float:
 	var hills := noise.get_noise_2d(x, z) * 9.0 * smoothstep(40.0, 120.0, dist) + noise.get_noise_2d(x * 4.0, z * 4.0) * 0.8
 	var far := sy / sw + hills - maxf(0.0, dist - 95.0) * 0.45
 	far = course.terrain(self, x, z, bi, dist, far)
+	if bi < course.wild_b:   # hors-piste : le terrain rejoint la neige presque tout de suite
+		return lerpf(by - 5.0, far, smoothstep(12.0, 32.0, dist))
 	return lerpf(by - 5.0, far, smoothstep(17.0, 58.0, dist))
 
 # ---------------------------------------------------------------- rendu
@@ -248,13 +250,16 @@ func terrain_y(x: float, z: float) -> float:
 func build_meshes() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/track.gdshader")
+	mat.set_shader_parameter("wild_b", course.wild_b)
 	for i in range(0, length - 1, 95):
 		var hi := mini(i + 95, length - 1)
 		add_child(_strip(i, hi, mat, false))
 		if hi > course.ramp_a - 47 and i < course.ramp_b + 43:
 			add_child(_strip(maxi(i, int(course.ramp_a) - 47), mini(hi, int(course.ramp_b) + 43), mat, true))
 	for q in course.kickers:
-		add_child(_kicker(q, mat) if genre(q) == "kick" else (_cliff(q, mat) if genre(q) == "cliff" else _box(q)))
+		add_child(_kicker(q, mat) if genre(q) == "kick" else (_drop(q, mat) if genre(q) == "drop" else (_cliff(q, mat) if genre(q) == "cliff" else _box(q))))
+	if course.wild_b > 0.0:
+		_apron(mat)
 	_walls()
 	_terrain()
 
@@ -276,7 +281,7 @@ func _strip(i0: int, i1: int, mat: Material, extra: bool) -> MeshInstance3D:
 			var p := c + r * d
 			p.y = _flat_height(s, d)
 			st.set_uv(Vector2(d, s))
-			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, absf(bank_at(s)), ice(s, d)))
+			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, 0.0 if s < course.wild_b else absf(bank_at(s)), ice(s, d)))
 			st.add_vertex(p)
 	for i in i1 - i0:
 		if extra and i + i0 == int(course.ramp_b):
@@ -300,13 +305,26 @@ func _on_kicker(s: float, d: float) -> bool:
 func _kick_h(s: float, d: float) -> float:
 	for q in course.kickers:
 		if s > q[0] and s < q[1] and d > q[3] and d < q[4]:
-			return rise(q, (s - q[0]) / (q[1] - q[0]))
+			return _drop_h(q, s, d) if genre(q) == "drop" else rise(q, (s - q[0]) / (q[1] - q[0]))
 	return 0.0
+
+## Bord irrégulier d'une falaise naturelle : la barre rocheuse avance et recule de quelques mètres.
+func lip(q: Array, d: float) -> float:
+	return q[1] - 2.2 * (2.0 + sin(d * 0.41 + q[0]) + sin(d * 0.97 + q[1]) * 0.6 + 0.4 * sin(d * 2.3)) * 0.5
+
+## Falaise naturelle : la pente s'adoucit en amont, puis le sol manque. Les bouts s'effacent en épaules.
+func _drop_h(q: Array, s: float, d: float) -> float:
+	var e := lip(q, d)
+	if s >= e:
+		return 0.0
+	var side := maxf(5.0, q[2] * 1.1)
+	var m := smoothstep(q[3], q[3] + side, d) * (1.0 - smoothstep(q[4] - side, q[4], d))
+	return q[2] * m * smoothstep(q[0], e, s)
 
 static func genre(q: Array) -> String:
 	return q[5] if q.size() > 5 else "kick"
 
-## Profil d'un tremplin, d'une falaise ou d'un module, u = 0..1 du pied à la lèvre.
+## Profil d'un tremplin, d'un saut de neige et de roc ou d'un module, u = 0..1 du pied à la lèvre.
 static func rise(q: Array, u: float) -> float:
 	match genre(q):
 		"cliff": return q[2] * pow(u, 1.2)
@@ -460,6 +478,76 @@ func _cliff(q: Array, mat: Material) -> Node3D:
 	root.add_child(k.node())
 	return root
 
+## Falaise naturelle : la neige file jusqu'au bord irrégulier d'une barre rocheuse, puis plus rien.
+func _drop(q: Array, mat: Material) -> Node3D:
+	var root := Node3D.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(q[0])
+	var lo := maxf(q[3], -half_width(q[1]))
+	var hi := minf(q[4], half_width(q[1]))
+	var cols := maxi(10, int(hi - lo))
+	var rows := maxi(10, int((q[1] - q[0]) / 1.5))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows + 1:
+		for j in cols + 1:
+			var d := lerpf(lo + 0.01, hi - 0.01, float(j) / cols)
+			var s := lerpf(q[0], lip(q, d) - 0.01, float(i) / rows)
+			var dd := clampf(d, -half_width(s), half_width(s))
+			st.set_uv(Vector2(dd, s))
+			st.set_color(Color(powder(s, dd), 0, 0, 0))
+			st.add_vertex(point(s, dd, 0.03 if i > 0 else -0.05))
+	for i in rows:
+		for j in cols:
+			var a := i * (cols + 1) + j
+			for v in [a, a + cols + 1, a + 1, a + 1, a + cols + 1, a + cols + 2]:
+				st.add_index(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	root.add_child(mi)
+	# la barre : blocs et piliers de granit, vires enneigées, lèvre de neige soufflée
+	var k := MeshKit.new(0.07)
+	var rock: Color = course.ground()[1]
+	var snow := Color("eef3f9")
+	var n := maxi(6, int((hi - lo) / 1.3))
+	var top := PackedVector3Array()
+	var mid := PackedVector3Array()
+	var foot := PackedVector3Array()
+	var tall := PackedFloat32Array()
+	for j in n + 1:
+		var d := lerpf(lo + 0.02, hi - 0.02, float(j) / n)
+		var e := lip(q, d) - 0.02
+		var f := forward(e)
+		var t := point(e, d, 0.03)
+		var b := Vector3(t.x, _flat_height(e + 1.0, d) - 0.5, t.z)
+		var h := t.y - b.y - 0.5
+		var out := rng.randf_range(0.0, 0.16) * h
+		top.append(t)
+		tall.append(h)
+		mid.append(b.lerp(t, rng.randf_range(0.4, 0.7)) + f * out)
+		foot.append(b + f * (out + rng.randf_range(0.05, 0.22) * h))
+		if h > 2.5 and rng.randf() < 0.3:   # roches qui affleurent au bord : on devine le vide d'en haut
+			k.ball(t - f * rng.randf_range(0.3, 1.6), Vector3(rng.randf_range(0.5, 1.1), rng.randf_range(0.3, 0.7), rng.randf_range(0.4, 0.8)), rock.darkened(rng.randf() * 0.3), 3, 6)
+		if h > 2.5 and rng.randf() < 0.45:   # pilier détaché de la paroi
+			var r := rng.randf_range(0.7, 1.5)
+			var g := b + f * r * 0.7
+			k.loft([g - Vector3.UP, g.lerp(t, 0.5) + f * r * 0.3, b.lerp(t, rng.randf_range(0.6, 0.86)) + f * r * 0.3], [r * 1.25, r, r * 0.55], 5, rock.lerp(rock.darkened(0.35), rng.randf()), f, 0.7)
+			k.ball(b.lerp(t, 0.72) + f * r * 0.4, Vector3(r * 0.7, 0.3, r * 0.6), snow, 3, 6)
+	var into := -forward(q[1]) * 8.0
+	for j in n:
+		if maxf(tall[j], tall[j + 1]) < 0.15:
+			continue
+		var low := maxf(tall[j], tall[j + 1]) < 1.3   # la barre s'éteint sous la neige, aux deux bouts
+		var c: Color = snow if low else rock.lerp(rock.darkened(0.3), rng.randf())
+		k.quad(foot[j], foot[j + 1], mid[j + 1], mid[j], c, (foot[j] + mid[j + 1]) * 0.5 + into)
+		k.quad(mid[j], mid[j + 1], top[j + 1], top[j], c if low else c.lightened(0.10), (mid[j] + top[j + 1]) * 0.5 + into)
+		var out := forward(q[1]) * 0.35 - Vector3.UP * 0.35   # neige soufflée qui déborde à peine
+		k.quad(top[j], top[j + 1], top[j + 1] + out, top[j] + out, snow, (top[j] + top[j + 1]) * 0.5 + into)
+	root.add_child(k.node())
+	return root
+
 ## Module de snowpark : longue boîte colorée, entrée en pente douce, dessus lisse.
 func _box(q: Array) -> Node3D:
 	var k := MeshKit.new(0.02)
@@ -490,6 +578,40 @@ func _box(q: Array) -> Node3D:
 	k.quad(l, r, Vector3(r.x, _flat_height(e, q[4]) - 0.3, r.z), Vector3(l.x, _flat_height(e, q[3]) - 0.3, l.z), col.darkened(0.2), l - forward(e) * 4.0)
 	return k.node()
 
+## Hors-piste : la neige continue au-delà de la zone skiable et se fond dans la montagne.
+func _apron(mat: Material) -> void:
+	var offs := [0.0, 2.0, 5.0, 9.0, 14.0, 20.0, 27.0]
+	var step := 3
+	for side in [-1.0, 1.0]:
+		for i0 in range(0, int(course.wild_b), 96):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var rows := 0
+			for i in range(i0, mini(i0 + 96, int(course.wild_b)) + 1, step):
+				var s := float(i)
+				var w := half_width(s) if side < 0 else right_edge(s)
+				var y0 := height(s, side * w)
+				var rise0 := clampf((y0 - height(s, side * (w - 1.5))) / 1.5, -0.4, 0.8)
+				for off: float in offs:
+					var p: Vector3 = center(s) + right(s) * side * (w + off)
+					var far: float = terrain_y(p.x, p.z) + 0.5
+					p.y = lerpf(y0 + rise0 * off * (1.0 - off / 40.0), far, smoothstep(0.0, 18.0, off)) - (0.02 if off == 0.0 else 0.0) - (4.0 if off > 25.0 else 0.0)
+					st.set_uv(Vector2(side * (w + off), s))
+					st.set_color(Color(powder(s, side * w), 0, 0, 0))
+					st.add_vertex(p)
+				rows += 1
+			var m := offs.size()
+			for i in rows - 1:
+				for j in m - 1:
+					var a := i * m + j
+					for v in ([a, a + m, a + 1, a + 1, a + m, a + m + 1] if side > 0.0 else [a, a + 1, a + m, a + 1, a + m + 1, a + m]):
+						st.add_index(v)
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			mi.material_override = mat
+			add_child(mi)
+
 func _walls() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -503,7 +625,7 @@ func _walls() -> void:
 	var step := 3
 	for side in [-1.0, 1.0]:
 		var top_prev := 1.3
-		for i in range(0, length - 1 - step, step):
+		for i in range(int(course.wild_b), length - 1 - step, step):
 			var s0 := float(i)
 			var s1 := float(i + step)
 			var open := smoothstep(0.15, 0.6, bank_at(s0) * side)   # paroi : lèvre de neige dégagée, comme un quarter-pipe

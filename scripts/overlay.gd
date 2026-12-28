@@ -268,8 +268,8 @@ func _select(u: float) -> void:
 		else:
 			_txt(Vector2(cx, r.end.y - 26 * u), "A / Espace / Entrée : prêt", 22 * u, NAVY, 1, 0.0, true)
 	draw_rect(Rect2(0, size.y - 98 * u, size.x, 98 * u), Color(NAVY, 0.9))
-	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : grand saut    Y : figure    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
-	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : grand saut, W : figure, E : bonus      FLÈCHES   Gauche/Droite, Bas : drift, Haut : grand saut, Maj D : figure, Entrée : bonus", 22 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 58 * u), "MANETTE   Stick G : diriger    Stick D ou RT : drift    A : grand saut    Y : figure    Croix bas : vue arrière    X / RB : bonus    Start : pause", 25 * u, Color.WHITE, 1, 0.0, true)
+	_txt(Vector2(size.x * 0.5, size.y - 22 * u), "WASD   A/D, Maj G : drift, Espace : saut, W : figure, E : bonus, S : arrière      FLÈCHES   Gauche/Droite, Bas : drift, Haut : saut, Maj D : figure, Entrée : bonus, É : arrière", 21 * u, Color("bcd3e8"), 1, 0.0, true)
 
 func _results(u: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.62))

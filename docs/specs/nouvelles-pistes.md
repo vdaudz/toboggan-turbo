@@ -34,11 +34,13 @@
 | 10 | Le snowpark offre trois lignes de sauts et des boîtes ; glisser une boîte donne du style et un élan | test |
 
 ### Whistler (5 étoiles)
+> Refait depuis en hors-piste : voir `whistler-hors-piste.md`, qui prime en cas de différence.
+
 | # | Critère | Vérifié par |
 | :-- | :-- | :-- |
 | 11 | Bol au moins 3 fois plus large que le couloir ; falaises, couloir en entonnoir, 30 obstacles ou plus, sillons dans la poudreuse | test, image |
 | 12 | L'avalanche élimine le pilote rattrapé : classé dernier, il suit le meneur, et le tableau affiche « enseveli » | test |
-| 13 | L'avalanche menace sans être injuste : elle emporte de 2 à 25 % des CPU, à chaque niveau de difficulté | simulation |
+| 13 | L'avalanche menace sans être injuste : ~~elle emporte de 2 à 25 % des CPU~~ remplacé par `whistler-hors-piste.md`, critère 4 | simulation |
 
 ## Ne doit pas changer
 * **Le Vieux-Québec** : à seed égale, courses et trajectoires identiques à `main`, à la ligne près (`tools/telemetrie.sh`, 128 courses)

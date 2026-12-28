@@ -143,6 +143,8 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	is_human = human
 	stats = STATS[k]
 	soft = stats.powder if t.course.soft == 1.0 else lerpf(0.78, stats.powder, t.course.soft)
+	if not t.course.floats.is_empty():
+		soft = t.course.floats[k]
 	dive = stats.dive if t.course.dive == 1.0 else lerpf(1.0, stats.dive, t.course.dive)
 	color = COLORS[idx]
 	model = SledModels.make(k, color)
@@ -457,6 +459,8 @@ func tick(dt: float, lead_s: float) -> void:
 			vy = clampf((g - pos.y) / dt, -60.0, 26.0)
 			np.y = g
 	if not grounded:
+		if ns < track.course.wild_b and _air_g > 30.0 and pos.y - g > 2.0:   # un petit bond qui passe le bord d'une falaise devient un vrai vol
+			_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
 		vy -= _air_g * dt   # parabole pure
 		np.y = pos.y + vy * dt
 		air_time += dt
@@ -496,6 +500,7 @@ func _slide_box(dt: float) -> void:
 const PUSH_V := 11.0         # vitesse à laquelle le bolide s'essouffle, m/s
 const PUSH_GO := 19.0        # vitesse atteinte en poussant
 var push_t := 0.0
+var threat := 0.0       # depuis combien de temps l'avalanche est en vue, s
 var _pushed := false
 
 func _push_zone(vt: float) -> float:

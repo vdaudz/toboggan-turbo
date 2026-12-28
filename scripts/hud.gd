@@ -10,6 +10,10 @@ static var FB: Font
 var r: Racer
 var race: Race
 var demo := false
+var mirror: SubViewport      # vue arrière, seulement là où une avalanche menace
+var mirror_on := false
+var _open := 0.0             # ouverture du miroir, 0..1
+var _gone := 0.0             # temps depuis qu'on a été emporté, s
 var _pops := []
 var _t := 0.0
 
@@ -35,9 +39,13 @@ func _process(dt: float) -> void:
 	if race and race.paused:
 		return
 	_t += dt
+	_open = move_toward(_open, 1.0 if mirror_on else 0.0, dt * 5.0)
+	_gone = _gone + dt if r and r.out else 0.0
 	for p in _pops:
 		p.t += dt
 	_pops = _pops.filter(func(p): return p.t < p.dur)
+	if r and race and race.avalanche:
+		_beat += dt * lerpf(5.0, 22.0, maxf(0.0, proximity()))
 	queue_redraw()
 
 static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, sz: float, col: Color, align := 0, outline := 0.0) -> void:
@@ -68,6 +76,8 @@ func _draw() -> void:
 	var W := size.x
 	var H := size.y
 	_wind(u)
+	_whiteout()
+	_mirror(u)
 	# étiquette joueur
 	rbox(self, Rect2(-20 * u, 22 * u, 104 * u, 38 * u), r.color, 5 * u, 0.25)
 	text(self, F, Vector2(38 * u, 51 * u), "J%d" % (r.index + 1) if r.is_human else "CPU", 28 * u, Color.WHITE, 1)
@@ -95,6 +105,7 @@ func _draw() -> void:
 	var tm := r.finish_time if r.finished and not r.out else (race.time if not r.out else r.finish_time)
 	text(self, FB, Vector2(W * 0.5, y + 34 * u), "%d%%  •  %s" % [int(prog * 100), fmt(tm)], 22 * u, Color.WHITE, 1)
 	_danger(u)
+	_proximity(u)
 	if r.out:
 		rbox(self, Rect2(W * 0.5 - 190 * u, H - 74 * u, 380 * u, 48 * u), Color(NAVY, 0.9), 9 * u)
 		var l := race._leader()
@@ -153,6 +164,72 @@ func _draw() -> void:
 		icon(self, r.item, ib.get_center(), 24 * u * (1.0 + 0.06 * sin(_t * 8.0)))
 	_announce(u)
 
+## Le nuage de poudreuse avale l'image quand la vague passe.
+func _whiteout() -> void:
+	if race.avalanche == null:
+		return
+	var a := 0.0
+	if r.out:
+		a = clampf(1.0 - absf(_gone - 0.25) / 1.0, 0.0, 1.0)
+	elif not r.finished and race.avalanche.s > 0.0:
+		a = 0.55 * clampf(1.0 - (r.s - race.avalanche.s) / 9.0, 0.0, 1.0)
+	if a > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.95, 0.97, 1.0, a * 0.92))
+
+## Petit rétroviseur sous le chrono ; l'image est inversée, comme dans un vrai miroir.
+func _mirror(u: float) -> void:
+	if race.looks_back(r):
+		text(self, F, Vector2(size.x * 0.5, size.y * 0.24), "VUE ARRIÈRE", 26 * u, Color.WHITE, 1, 8 * u)
+	if mirror == null or _open <= 0.0:
+		return
+	var w := minf(330 * u, size.x * 0.5) * _open
+	var h := w * mirror.size.y / mirror.size.x
+	var box := Rect2((size.x - w) * 0.5, 94 * u, w, h)
+	rbox(self, box.grow(5 * u), NAVY, 9 * u, 0.0, 2.5 * u, Color("ff5a4a") if fmod(_t, 0.4) < 0.2 else Color.WHITE)
+	draw_set_transform(Vector2(box.end.x, box.position.y), 0.0, Vector2(-1, 1))
+	draw_texture_rect(mirror.get_texture(), Rect2(Vector2.ZERO, box.size), false)
+	draw_set_transform(Vector2.ZERO)
+
+const FAR := 120.0           # barre de proximité vide au-delà de cette distance, m
+var _beat := 0.0             # battement de la barre, de plus en plus rapide
+
+## Proximité de l'avalanche : 0 = loin, 1 = sur nous ; -1 = pas de barre (autre piste, arrivé, emporté).
+func proximity() -> float:
+	if race.avalanche == null or r.finished:
+		return -1.0
+	return clampf(1.0 - (r.s - race.avalanche.s) / FAR, 0.0, 1.0)
+
+## Barre verticale à gauche : la vague monte vers le pilote, du blanc au rouge.
+func _proximity(u: float) -> void:
+	var k := proximity()
+	if k < 0.0:
+		return
+	var hot := clampf((k - 0.4) / 0.5, 0.0, 1.0)   # rouge vif sous une douzaine de mètres
+	var pulse := (0.5 + 0.5 * sin(_beat)) * hot
+	var jolt := Vector2(sin(_t * 61.0), cos(_t * 53.0)) * 2.6 * u * hot * hot
+	var top := size.y * 0.27
+	var tall := size.y * 0.36
+	var w := 20.0 * u
+	var x := 38.0 * u
+	var bar := Rect2(Vector2(x, top) + jolt, Vector2(w, tall))
+	var col := Color("eef6ff").lerp(GOLD, clampf((k - 0.25) / 0.25, 0.0, 1.0)).lerp(Color("ff3b2e"), hot)
+	rbox(self, bar.grow((4.0 + 5.0 * pulse) * u), Color(NAVY, 0.92), 9 * u, 0.0, (2.0 + 1.5 * pulse) * u, Color.WHITE.lerp(col, hot))
+	if k > 0.0:
+		var h := maxf(tall * k, w * 0.5)
+		var y := bar.end.y - h
+		rbox(self, Rect2(bar.position.x, y, w, h), col.lightened(0.25 * pulse), 5 * u)
+		for i in 5:   # crête de la vague
+			var a := _t * 7.0 + i * 1.9
+			draw_circle(Vector2(bar.position.x + w * (0.06 + 0.22 * i), y + sin(a) * 2.5 * u), (5.0 + sin(a * 1.3)) * u, Color("f6faff"))
+	for i: int in [1, 2, 3]:
+		var ly := bar.position.y + tall * i / 4.0
+		draw_line(Vector2(bar.position.x, ly), Vector2(bar.position.x + w * 0.35, ly), Color(NAVY, 0.55), 2 * u)
+	var me := Vector2(bar.get_center().x, bar.position.y - 3 * u)
+	draw_circle(me, 12 * u, Color.WHITE)
+	draw_circle(me, 9 * u, r.color)
+	var gap := maxi(0, int(r.s - race.avalanche.s))
+	text(self, F, Vector2(bar.get_center().x, bar.end.y + 26 * u), "%d M" % gap if gap < FAR else "+%d M" % int(FAR), (17.0 + 6.0 * hot) * u, Color.WHITE.lerp(col, hot), 1, 6 * u)
+
 ## Avalanche sur les talons : bords blancs et distance.
 func _danger(u: float) -> void:
 	if race.avalanche == null or r.finished or race.avalanche.s <= 0.0:
@@ -161,11 +238,16 @@ func _danger(u: float) -> void:
 	if gap > 60.0:
 		return
 	var k := 1.0 - gap / 60.0
-	for i in 6:
-		var m := size.y * 0.035 * i * k
-		draw_rect(Rect2(Vector2(m, m), size - Vector2(m, m) * 2.0), Color(1, 1, 1, 0.34 * k * (1.0 - i / 6.0)), false, size.y * 0.036)
-	if gap < 45.0 and fmod(_t, 0.4) < 0.28:
-		text(self, F, Vector2(size.x * 0.5, size.y * 0.24), "AVALANCHE À %d M" % maxi(1, int(gap)), 34 * u, Color("ff5a4a"), 1, 9 * u)
+	var m := size.y * 0.22 * k   # bords blancs, en dégradé vers l'intérieur
+	var o := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var n := [Vector2(m, m), Vector2(size.x - m, m), size - Vector2(m, m), Vector2(m, size.y - m)]
+	var full := Color(1, 1, 1, 0.75 * k)
+	var none := Color(1, 1, 1, 0)
+	for i in 4:
+		var j := (i + 1) % 4
+		draw_polygon(PackedVector2Array([o[i], o[j], n[j], n[i]]), PackedColorArray([full, full, none, none]))
+	if gap < 45.0 and fmod(_t, 0.4) < 0.28 and not race.looks_back(r):
+		text(self, F, Vector2(size.x * 0.5, 94 * u + minf(330 * u, size.x * 0.5) * 0.34 + 40 * u), "AVALANCHE À %d M" % maxi(1, int(gap)), 34 * u, Color("ff5a4a"), 1, 9 * u)
 
 func _announce(u: float) -> void:
 	var W := size.x

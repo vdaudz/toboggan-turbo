@@ -11,6 +11,8 @@ var place := ""              # nom court, tableau des scores
 var blurb := ""              # une ligne de description
 var dive := 1.0             # poids des écarts de plongée entre traîneaux (moins sur une piste très pentue)
 var soft := 1.0             # poids des écarts entre traîneaux dans la poudreuse (moins là où elle est partout)
+## Part de la vitesse gardée dans la poudreuse, par bolide (ordre de SledModels.NAMES). Vide = réglage commun.
+var floats := []
 var crowded := false        # beaucoup d'obstacles : les CPU cherchent le meilleur passage
 var notes := []           # points forts, pour l'écran de choix
 var stars := 1               # difficulté affichée, 1 à 5
@@ -20,7 +22,9 @@ var sections := []
 var start_s := 12.0
 var finish_s := 0.0
 ## [s0, s1, hauteur de la lèvre, d0, d1, genre] ; genre (facultatif) :
-## "kick" tremplin, "cliff" falaise de neige et de roc, "box" module sur lequel on glisse.
+## "kick" tremplin, "cliff" saut de neige et de roc,
+## "box" module sur lequel on glisse, "drop" falaise naturelle : le sol se dérobe
+## d'un coup au bord d'une barre rocheuse, sans rampe pour y monter.
 var kickers := []
 ## [s0, s1, d au début, d à la fin, demi-largeur]
 var ice := []
@@ -42,8 +46,10 @@ var push_b := NONE
 var bank_h := 11.0           # hauteur des parois de virage (style luge olympique)
 var berm := "ice"            # bords : "ice" muret de glace bleue, "snow" bourrelet de neige
 var noise_seed := 1
+var wild_b := 0.0            # hors-piste jusqu'ici : ni bourrelet ni trace damée, relief naturel
 var trails := false          # les traîneaux creusent leur trace dans la poudreuse
-## Avalanche : {speed m/s, gap distance maximale derrière le dernier, delay s}. Vide = aucune.
+## Avalanche : {speed m/s, gap distance maximale derrière le dernier, delay s, surge m/s de plus
+## quand une vague charge}. Vide = aucune.
 var avalanche := {}
 
 ## Surfaces en bois (plateforme de départ).
@@ -56,6 +62,10 @@ func powder(_t: Track, _s: float, _d: float, edge: float) -> float:
 
 ## Ligne idéale hors des virages relevés (trace damée), pour les CPU.
 func line(_s: float) -> float:
+	return 0.0
+
+## Relief naturel ajouté à la piste : bosses, creux, arêtes.
+func relief(_t: Track, _s: float, _d: float) -> float:
 	return 0.0
 
 ## Altitude du terrain au loin ; `i` = point de piste le plus proche, à `dist` mètres.

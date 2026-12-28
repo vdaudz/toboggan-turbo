@@ -670,8 +670,7 @@ func alpine(t: Track) -> void:
 	for s in range(100, int(t.course.finish_s), 5):
 		lo = minf(lo, t.half_width(s))
 		hi = maxf(hi, t.half_width(s))
-	var cliffs: int = t.course.kickers.filter(func(q): return q.size() > 5 and q[5] == "cliff").size()
-	check(hi >= lo * 3.0 and cliffs >= 4 and t.course.obstacles.size() >= 30 and t.course.trails, "alpin : bol de %.0f m, couloir de %.0f m, %d falaises, %d obstacles, sillons" % [hi * 2.0, lo * 2.0, cliffs, t.course.obstacles.size()])
+	check(hi >= lo * 3.0 and t.course.obstacles.size() >= 30, "alpin : de %.0f à %.0f m de large, %d obstacles" % [lo * 2.0, hi * 2.0, t.course.obstacles.size()])
 	var bad := 0
 	for o in t.course.obstacles:   # foncer droit dessus : ça coûte cher, mais on n'y reste jamais coincé
 		var rc := _race(t, [0])
@@ -692,6 +691,150 @@ func alpine(t: Track) -> void:
 		rc.free()
 	check(bad == 0, "obstacles : aucun ne bloque un traîneau (%d essayés)" % t.course.obstacles.size())
 
+## Hors-piste : poudreuse vierge partout, terrain large et ondulé, îlots de roc à contourner.
+func wild(t: Track) -> void:
+	var c := t.course
+	var groomed := 0
+	for s in range(40, int(c.wild_b) - 20, 5):
+		for x in [-0.9, -0.5, 0.0, 0.5, 0.9]:
+			if t.powder(s, x * t.half_width(s)) < 0.99 or t.ice(s, x * t.half_width(s)) > 0.0:
+				groomed += 1
+	check(c.wild_b > 1900.0 and c.trails and groomed == 0, "hors-piste : poudreuse sans trace damée ni glace jusqu'à %.0f m (%d points damés)" % [c.wild_b, groomed])
+	var built: int = c.kickers.filter(func(q): return Track.genre(q) != "drop").size()
+	check(built == 0, "hors-piste : aucun module ni tremplin construit (%d)" % built)
+	for z in [["bol", 180, 740], ["glacier", 1270, 1560]]:
+		var narrow := 99.0
+		var bumps := 0.0
+		for s in range(z[1], z[2], 5):
+			narrow = minf(narrow, t.half_width(s) * 2.0)
+			var lo := 99.0
+			var hi := -99.0
+			for x in range(-6, 7):   # relief en travers de la pente, au milieu, loin des bords relevés
+				var y := t.course.relief(t, s, x * 2.0)
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+			bumps = maxf(bumps, hi - lo)
+		check(narrow >= 58.0 and bumps > 2.0, "%s : au moins %.0f m de large, relief jusqu'à %.1f m" % [z[0], narrow, bumps])
+	var isles := 0
+	for o in c.obstacles:
+		if o[2] == "crag":
+			var w := t.half_width(o[0])
+			var r: float = Race.OBSTACLES.crag.r
+			isles += 1
+			check(maxf(o[1] - r + w, w - o[1] - r) >= 15.0 and minf(o[1] - r + w, w - o[1] - r) >= 4.0, "îlot de roc à %d m : %.0f m libres à gauche, %.0f m à droite" % [o[0], o[1] - r + w, w - o[1] - r])
+	check(isles >= 5, "%d îlots de roc séparent des passages" % isles)
+
+## Falaises naturelles : on descend jusqu'au bord, puis le sol manque.
+func cliffs(t: Track) -> void:
+	var tall := 0
+	for q in t.course.kickers:
+		var d := clampf((maxf(q[3], -t.half_width(q[1])) + minf(q[4], t.half_width(q[1]))) * 0.5, -t.half_width(q[1]) + 2.0, t.half_width(q[1]) - 2.0)
+		var e := t.lip(q, d)
+		var climb := -9.0
+		var s: float = q[0]
+		while s < e - 1.1:
+			climb = maxf(climb, t.height(s + 1.0, d) - t.height(s, d))
+			s += 1.0
+		var fall := t.height(e - 0.05, d) - t.height(e + 0.05, d)
+		tall += 1 if fall >= 6.0 else 0
+		var edges := []
+		for i in 12:
+			edges.append(t.lip(q, d - 6.0 + i))
+		check(climb < 0.0 and fall > 4.0 and edges.max() - edges.min() > 0.8, "falaise à %d m : chute de %.1f m, aucune montée avant (pente %.0f %%), bord irrégulier" % [q[1], fall, -climb * 100.0])
+		var rc := _race(t, [0])
+		_no_avalanche(rc)
+		var r: Racer = rc.racers[0]
+		r.locked = false
+		r.place_at(e - 30.0, d)
+		r.vel = r.fwd() * 40.0
+		var flew := 0.0
+		var hurt := [false]
+		var landed := [false]
+		r.event.connect(func(k, _r, _x):
+			hurt[0] = hurt[0] or k == "hit"
+			landed[0] = landed[0] or k == "land")
+		for i in 60 * 3:
+			r.tick(1.0 / 60.0, 0.0)
+			flew = maxf(flew, r.air_time)
+		check(flew > 0.4 and landed[0] and not hurt[0], "falaise à %d m : %.1f s de vol, réception sans chute" % [q[1], flew])
+		rc.free()
+	check(tall >= 5, "%d falaises de plus de 6 m" % tall)
+
+## L'avalanche emporte environ un pilote moyen sur deux ; une descente propre lui échappe à tout niveau.
+func chase(t: Track) -> void:
+	var out := 0
+	var n := 8
+	for q in n:
+		var rc := Race.new()
+		rc.silent = true
+		rc.set_process(false)
+		main.world.add_child(rc)
+		rc.setup(t, range(4).map(func(i): return {kind = (q * 4 + i) % NK, input = null}), 40 + q, 1)
+		var g := 0
+		while rc.state != "over" and g < 60 * 90:
+			rc.step(1.0 / 60.0)
+			g += 1
+		out += rc._out
+		rc.free()
+	check(out >= n and out <= n * 3, "avalanche : %d pilotes moyens emportés sur %d (la mesure fine est dans tools/balance.sh)" % [out, n * 4])
+	for lv in 3:
+		var near := INF
+		var safe := 0
+		for k in NK:
+			var rc := Race.new()
+			rc.silent = true
+			rc.set_process(false)
+			main.world.add_child(rc)
+			rc.setup(t, [{kind = k, input = null}], 7, lv)
+			var r := rc.racers[0]
+			rc.drivers[r] = AiDriver.new(r, rc, 7, 2)   # seul, sans choc, avec la luge d'un joueur (aucun handicap de CPU)
+			r.skill = 1.0
+			r.pace = 1.0
+			r.catch_up = 0.0
+			rc.drivers[r].trickster = 0.0
+			for m in rc.obstacles:
+				m.up = false
+			var g := 0
+			while not r.finished and g < 60 * 90:
+				rc.step(1.0 / 60.0)
+				g += 1
+				near = minf(near, r.s - rc.avalanche.s)
+			safe += 0 if r.out else 1
+			rc.free()
+		check(safe == NK, "avalanche, niveau %s : une descente propre lui échappe (au plus près %.0f m)" % [AiDriver.LEVELS[lv], near])
+
+## Vue arrière : tenue, la caméra regarde vers l'amont ; relâchée, elle revient aussitôt. Sans effet sur la conduite.
+func rear_view(r1: Racer, r2: Racer) -> void:
+	var cams: Array = main.race.cams
+	var ahead := func(c: Dictionary) -> float: return (-c.cam.global_basis.z).dot(c.racer.fwd())
+	check(main.race.huds[r1].proximity() < 0.0 and main.race.avalanche == null, "pas de barre d'avalanche hors de Whistler")
+	check(ahead.call(cams[0]) > 0.5 and ahead.call(cams[1]) > 0.5, "vue avant au départ")
+	key(KEY_S, true)
+	btn(JOY_BUTTON_DPAD_DOWN, true)
+	await frames(3)
+	check(ahead.call(cams[0]) < -0.5 and ahead.call(cams[1]) < -0.5, "rétroviseur : S au clavier et croix bas à la manette montrent l'arrière")
+	check(main.race.inputs[r1].drift_axis == 0.0 and not main.race.inputs[r1].drift_hold and r2.in_steer == 0.0, "rétroviseur : la conduite ne change pas")
+	key(KEY_S, false)
+	btn(JOY_BUTTON_DPAD_DOWN, false)
+	await frames(3)
+	check(ahead.call(cams[0]) > 0.5 and ahead.call(cams[1]) > 0.5, "rétroviseur relâché : vue avant aussitôt")
+	axis(JOY_AXIS_LEFT_Y, 1.0)
+	await frames(3)
+	check(ahead.call(cams[1]) > 0.5, "stick vers le bas : pas de rétroviseur")
+	axis(JOY_AXIS_LEFT_Y, 0.0)
+	var kb2 := PlayerInput.new(PlayerInput.KB2)
+	key(KEY_SLASH, true)
+	await frames(2)
+	kb2.update()
+	check(kb2.held("mirror") and not kb2.drift_hold, "rétroviseur clavier 2 : touche É (/)")
+	key(KEY_SLASH, false)
+	key(KEY_DOWN, true)
+	await frames(2)
+	kb2.update()
+	check(kb2.drift_hold and not kb2.held("mirror"), "clavier 2 : la flèche bas reste le drift")
+	key(KEY_DOWN, false)
+	await frames(2)
+
 ## Avalanche : le retardataire est emporté, classé dernier, et suit le meneur ; les autres finissent.
 func avalanche(t: Track) -> void:
 	main.start_race()   # J1 au clavier, trois CPU
@@ -701,18 +844,34 @@ func avalanche(t: Track) -> void:
 	var slow: Racer = rc.racers[0]
 	var buried := -1.0
 	var ok := true
+	var seen_t := 0.0      # durée pendant laquelle le miroir montre la vague
+	var warned := 0.0      # la même, au moment d'être emporté
+	var hud: Hud = rc.huds[slow]
+	slow.s = 200.0
+	var levels := []
+	for gap in [150.0, 120.0, 60.0, 30.0, 0.0]:
+		rc.avalanche.s = slow.s - gap
+		levels.append(hud.proximity())
+	check(levels == [0.0, 0.0, 0.5, 0.75, 1.0], "barre de proximité : vide à 120 m, à moitié à 60 m, pleine au contact %s" % str(levels))
+	slow.s = t.course.start_s
+	rc.avalanche.s = -90.0
 	var n := 0
 	while rc.state != "over" and n < 60 * 100:
 		slow.vel = slow.vel.limit_length(18.0)
 		rc.step(1.0 / 60.0)
 		n += 1
+		if not slow.out:
+			seen_t = seen_t + 1.0 / 60.0 if hud.mirror_on else 0.0
+			warned = seen_t
 		if slow.out and buried < 0.0:
 			buried = rc.time
 			ok = slow.place == 4 and rc.state == "race"
 	check(buried > 3.0 and ok, "avalanche : le retardataire est emporté après %.0f s, classé 4e, la course continue" % buried)
+	check(warned >= 1.95 and not hud.mirror_on, "avalanche : le miroir l'a montrée %.1f s avant qu'elle emporte le pilote, puis se referme" % warned)
 	var places: Array = rc.racers.map(func(r): return r.place)
 	places.sort()
 	check(rc.state == "over" and places == [1, 2, 3, 4] and slow.place == 4, "avalanche : la course se termine, places %s" % str(places))
+	check(hud.proximity() < 0.0, "barre de proximité : disparaît une fois emporté")
 	check(rc.cams[0].get("watch") != null and rc.cams[0].watch != slow, "avalanche : l'éliminé regarde le meneur")
 	check(main.state == main.RESULTS and main.last_results[3].out and main.last_results[3].time < 0.0 and main.last_results[3].pts == 2, "avalanche : tableau, dernier « enseveli », 2 points")
 	# tous emportés : la course doit quand même finir, avec quatre places distinctes
@@ -746,6 +905,9 @@ func piste_tests(t: Track) -> void:
 		"tremblant": park(t)
 		"whistler":
 			main.slots.append({input = PlayerInput.new(-1), kind = 0, ready = true})
+			wild(t)
+			cliffs(t)
+			chase(t)
 			alpine(t)
 			avalanche(t)
 
@@ -900,6 +1062,7 @@ func _ready() -> void:
 	check(main.race.paused and main.race.time == t0, "pause")
 	await tapb(JOY_BUTTON_START)
 	check(not main.race.paused, "reprise")
+	await rear_view(r1, r2)
 	# aucun contrôle : l'arrivée doit rester atteignable
 	g = 0
 	while main.state == main.RACE and g < 60 * 80:

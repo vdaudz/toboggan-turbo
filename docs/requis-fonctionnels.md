@@ -18,6 +18,7 @@
 | **Drift / Dérapage** | **Right Stick** (Gauche/Droite) | Dérapage contrôlé dans les courbes. Maintenir le drift charge une jauge de **Drift Boost** (relâcher pour accélérer). |
 | **Saut** | **A / Croix** | Grand saut juste avant une lèvre (crête, paroi). Les tremplins lancent seuls ; ailleurs, sans A, le saut reste petit. |
 | **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*, Trophée, *Tailwhip*, vrille 360 et plus, *Barrel roll*, *Can can*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
+| **Vue arrière** | **Croix directionnelle bas** (tenir) | Montre ce qui suit ; relâcher ramène la vue avant. Sur toutes les pistes. |
 | **Utiliser un Bonus** | **X / Carré** ou **RB / R1** | Active l'objet arcade ramassé sur la piste. |
 
 ### Mécaniques clés
@@ -70,12 +71,13 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 2. **Montréal** : mont Royal, centre-ville, Grande Roue du Vieux-Port, ruelles étroites de Rosemont et leurs triplex à escaliers. Faux plat où l'élan s'épuise : chacun repart en poussant, comme au départ. Plongeon final vers le Stade olympique.
 3. **Charlevoix** : le Massif, large et rapide, face au fleuve glacé : baleines, traversier, cargos. Skieurs décoratifs. Saut secret. Arrivée dans un petit village au bord de la plage gelée.
 4. **Tremblant** : sommet semi-alpin, forêt, snowpark (trois lignes de sauts, boîtes à glisser), village coloré en bas.
-5. **Whistler** : la plus difficile. Bol très large, sillons dans la poudreuse, falaises, couloir exposé en entonnoir, rochers et sapins.
+5. **Whistler** : la plus difficile. Hors-piste dans la grosse poudreuse, sans piste tracée : bol et glacier de 60 m de large, falaises naturelles, îlots de roc, couloir obligatoire entre deux murailles de granit, puis sapins.
 6. **Les Gorges de Glace** (à venir) : canyon gelé façon bobsleigh, bermes très relevées, tunnel de glace et longues zones de glace bleue.
 
 ### Avalanche (Whistler)
 * Elle suit la course. Le pilote rattrapé est **éliminé** : classé dernier, il regarde le meneur jusqu'à la fin.
-* Alerte à l'écran et tremblement quand elle approche.
+* Elle charge par vagues : environ un pilote moyen sur deux est emporté. Une descente propre lui échappe.
+* On la voit venir : une **barre de proximité** se remplit, puis un **miroir** s'ouvre à moins de 60 m, avec alerte et tremblement.
 
 ---
 

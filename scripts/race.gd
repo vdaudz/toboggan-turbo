@@ -14,6 +14,7 @@ const OBSTACLES := {
 	bin = {r = 1.15, h = 1.2, sev = 0.35, solid = false},
 	rock = {r = 1.9, h = 1.7, sev = 0.8, solid = true},
 	fir = {r = 1.25, h = 5.0, sev = 0.8, solid = true},
+	crag = {r = 4.6, h = 8.0, sev = 0.8, solid = true},   # îlot de roc : on passe d'un côté ou de l'autre
 }
 
 var track: Track
@@ -77,7 +78,7 @@ func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 	if not track.course.avalanche.is_empty():
 		avalanche = Avalanche.new()
 		add_child(avalanche)
-		avalanche.setup(track, AiDriver.TUNING[level][7], silent)
+		avalanche.setup(track, level, silent)
 
 func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	var cam := Camera3D.new()
@@ -87,7 +88,20 @@ func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	cam.current = true
 	cam.set_cull_mask_value(r.index + 2, false)
 	cam.add_child(Fx.snowfall())
-	cams.append({cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP})
+	var c := {cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP, back = false}
+	cams.append(c)
+	if hud and avalanche:   # petit miroir : il ne calcule une image que lorsqu'il est ouvert
+		var m := SubViewport.new()
+		m.world_3d = vp.world_3d
+		m.size = Vector2i(560, 190)
+		m.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		hud.add_child(m)
+		c.mirror = Camera3D.new()
+		c.mirror.far = 1200.0
+		c.mirror.fov = 42.0
+		c.mirror.set_cull_mask_value(r.index + 2, false)
+		m.add_child(c.mirror)
+		hud.mirror = m
 	if hud:
 		huds[r] = hud
 		hud.setup(r, self)
@@ -232,7 +246,15 @@ func _chase(dt: float) -> void:
 	for r in racers:
 		if not r.finished:
 			last = minf(last, r.s)
-	avalanche.advance(dt, last, time)
+	# on la voit toujours venir : la distance ne peut pas fondre plus vite que la menace ne dure
+	var limit := INF
+	for r in racers:
+		if r.finished:
+			continue
+		r.threat = r.threat + dt if avalanche.s > 0.0 and r.s - avalanche.s < Avalanche.SEEN + 2.0 else 0.0
+		if r.threat < Avalanche.WARN:
+			limit = minf(limit, r.s - Avalanche.SEEN * (1.0 - r.threat / Avalanche.WARN))
+	avalanche.advance(dt, last, time, limit)
 	for r in racers:
 		if r.finished:
 			continue
@@ -518,9 +540,28 @@ func _audio() -> void:
 		Sfx.slide(i, v, 1.25 if r.on_ice else (0.8 if r.drift_dir != 0 else 1.0))
 		i += 1
 
+## Vue arrière tenue par le joueur ?
+func looks_back(r: Racer) -> bool:
+	return inputs.has(r) and not r.out and not r.crashed and inputs[r].held("mirror")
+
+## Le miroir s'ouvre tout seul quand l'avalanche est en vue.
+func mirror_on(r: Racer) -> bool:
+	return avalanche != null and not r.finished and r.threat > 0.0 and not looks_back(r)
+
+func _mirror(c: Dictionary, r: Racer) -> void:
+	var hud: Hud = huds[r]
+	var on := mirror_on(r)
+	hud.mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	hud.mirror_on = on
+	if on:
+		c.mirror.global_position = r.pos + Vector3.UP * 2.4
+		c.mirror.look_at(track.point(maxf(1.0, r.s - 26.0), r.d * 0.7, 4.5))
+
 func _cameras(dt: float) -> void:
 	for c in cams:
 		var r: Racer = c.racer
+		if c.has("mirror"):
+			_mirror(c, r)
 		if r.out:   # éliminé : 1,8 s dans la neige, puis on suit le meneur
 			c.lost = c.get("lost", 0.0) + dt
 			if c.lost < 1.8:
@@ -570,3 +611,11 @@ func _cameras(dt: float) -> void:
 		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 else 0.0)
 		c.fov = lerpf(c.fov, fov, 1.0 - exp(-5.0 * dt))
 		cam.fov = c.fov
+		c.back = looks_back(r)
+		if c.back:   # vue arrière : devant le pilote, tournée vers l'amont ; la vue avant reste prête
+			var q := focus + f * 6.4 + Vector3.UP * 2.3
+			var qs := track.locate(q, r.s)
+			q.y = maxf(q.y, track.height(qs.x, clampf(qs.y, -track.half_width(qs.x), track.right_edge(qs.x))) + 1.4)
+			cam.global_position = q
+			cam.look_at(focus - f * 10.0 + Vector3.UP * (1.2 - slope * 9.0), Vector3.UP)
+			cam.fov = 70.0
