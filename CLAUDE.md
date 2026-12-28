@@ -15,3 +15,7 @@ Jeu Godot 4.7 en GDScript. Textes, commentaires et PR en français. `README.md` 
 * `check.sh` ne fait que 16 courses : trop peu pour juger l'équilibre. Pour ça, `tools/balance.sh 32` (128 courses).
 * `tools/telemetrie.sh` compare les courses à `main` et bloque la PR si le jeu dérive. Ne jamais poser l'étiquette `equilibre-voulu` ni élargir un seuil sans l'accord de l'utilisateur. Seuils et bruit mesuré : `docs/specs/telemetrie.md`.
 * Les outils Python ont leurs tests unitaires dans `tools/test_*.py`.
+
+## Analyse vidéo
+* La CI joint des clips avant / après à chaque PR qui touche au jeu. Pour une PR qu'on ouvre ou qu'on nous demande de regarder : analyser les clips qui changent avec `docs/grille-video.md`, puis publier la grille en commentaire.
+* En local : `tools/clips.py terrasse whistler`. Nouvelle piste = nouveau clip (`CLIPS` dans `tools/clips.py` et la matrice de `.github/workflows/clips.yml`).

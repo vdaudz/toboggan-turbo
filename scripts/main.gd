@@ -29,6 +29,7 @@ var _shots := []
 var _shot_dir := ""
 var _clock := 0.0
 var _from := 0.0        # --from=s : la démo commence à ce moment de la course
+var _seed := -1         # --seed=N : même course à chaque lancement (clips de tools/clips.sh)
 var _busy := false
 
 func _ready() -> void:
@@ -65,6 +66,9 @@ func _ready() -> void:
 				_shots.append(float(x))
 		elif a.begins_with("--from="):
 			_from = float(a.get_slice("=", 1))
+		elif a.begins_with("--seed="):
+			_seed = int(a.get_slice("=", 1))
+			seed(_seed)
 		elif a.begins_with("--sim="):
 			_simulate(int(a.get_slice("=", 1)))
 			return
@@ -114,6 +118,8 @@ func _process(dt: float) -> void:
 		_from = 0.0
 		for c in race.cams:
 			c.first = true
+		for h in race.huds.values():   # messages lancés pendant l'avance rapide
+			h._pops.clear()
 	for j in Input.get_connected_joypads():
 		if not devices.has(j):
 			devices[j] = PlayerInput.new(j)
@@ -315,7 +321,7 @@ func _new_race(entries: Array, demo: bool) -> void:
 	race.silent = demo
 	race.attract = demo
 	world.add_child(race)
-	race.setup(track, entries, randi() if _shots.is_empty() else 5, 2 if demo or _auto > 0 else level)
+	race.setup(track, entries, _seed if _seed >= 0 else (randi() if _shots.is_empty() else 5), 2 if demo or _auto > 0 else level)
 
 func _clear_race() -> void:
 	for c in grid.get_children():
