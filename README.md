@@ -57,6 +57,7 @@ Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et g
 **Les tremplins lancent tout seuls** : la vitesse décide. Partout ailleurs (crêtes, parois), sans `A` on ne fait qu'un petit saut ; `A` juste avant la lèvre donne le vrai vol.
 **Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre avec `A`, et on retombe sur la même paroi.
 **Drift** : la vitesse se conserve et la trajectoire longe le bord intérieur ; relâcher donne une forte poussée.
+**Après un choc** : le traîneau chasse d'un côté puis de l'autre, de moins en moins fort, et la direction revient petit à petit. Un gros choc commence par un tour complet.
 
 ## Départs
 Pendant les 2 premières secondes, chacun lance son bolide à sa façon : poussée de skateboard, sprint et plongeon, à deux derrière le bobsleigh, à la rame... C'est purement visuel : on dirige dès le GO.
@@ -111,6 +112,8 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Durée des vols de falaise | `scripts/racer.gd` → `CLIFF_MAX` ; hauteurs : `scripts/course_whistler.gd` → `kickers` |
 | Whistler : vitesse de chaque bolide dans la poudreuse | `scripts/course_whistler.gd` → `floats` |
 | Hors-piste : relief, falaises naturelles (`"drop"`), fin de la zone | `scripts/course_whistler.gd` → `relief()`, `kickers`, `wild_b` |
+| Drift : angle affiché, adhérence | `scripts/racer.gd` → `DRIFT_YAW`, `DRIFT_GRIP` |
+| Reprise après un choc : angles, zigzag, direction, seuils | `scripts/racer.gd` → `SWAY`, `SWAY_PUSH`, `SWAY_STEER`, `BIG_HIT`, `HARD_WALL` |
 | Obstacles : taille, gravité du choc | `scripts/race.gd` → `OBSTACLES` |
 | Faux plat où l'on pousse | `scripts/racer.gd` → `PUSH_V`, `PUSH_GO` |
 | Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |

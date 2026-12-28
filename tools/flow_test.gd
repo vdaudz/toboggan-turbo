@@ -279,6 +279,127 @@ func drifts(t: Track) -> void:
 				r.free()
 		check(walls[0] == 0 and worst > 138.0 and gain > 25.0, "drift %s : entrée 151 km/h, au pire %.0f pendant, au moins +%.0f après le boost, %d mur" % [SledModels.NAMES[kind], worst, gain, walls[0]])
 
+## Drift : bien en travers à l'écran, sans saut, et un virage à peine plus précis (spec drift-et-reprise).
+func drift_feel(t: Track) -> void:
+	const SLOWEST := [191, 166, 157, 152, 159, 167, 160, 163, 157]   # km/h, avant la spec, mêmes essais que drifts()
+	for kind in NK:
+		var least := 9.0
+		var jump := 0.0
+		var ratio := [9.0, 0.0]
+		var worst := 999.0
+		for z in [160.0, 360.0, 750.0]:
+			for stick in [0.0, 0.5, 1.0]:
+				var dir := -signf(t.curv_at(z + 30.0))
+				var r := _alone(t, kind, z, -dir * 4.0)
+				var y: float = r.model.rotation.y - r._sauc
+				while r._t < 1.0:
+					r.in_drift_axis = dir
+					r.in_steer = dir * stick
+					r.tick(1.0 / 60.0, 0.0)
+					r.visual(1.0 / 60.0)
+					var now: float = r.model.rotation.y - r._sauc
+					jump = maxf(jump, absf(now - y))
+					y = now
+					if r._t > 0.5:
+						least = minf(least, -now * dir)
+				worst = minf(worst, r.speed() * 3.6)
+				r.free()
+		# cap seul : même départ avec et sans drift, l'écart ne vient que de la commande
+		for stick in [0.0, 0.5, 1.0]:
+			var turned := []
+			for on in [true, false]:
+				var r := _alone(t, kind, 160.0, 0.0)
+				r.steer_smooth = stick if on else 0.0
+				r.in_drift_axis = 1.0 if on else 0.0
+				r.in_steer = stick if on else 0.11   # au-delà de 0,1 : pas de redressement automatique
+				var h := r.heading
+				r.tick(0.001, 0.0)
+				turned.append(wrapf(r.heading - h, -PI, PI) + (0.0 if on else r.steer_smooth * r.stats.turn * 0.001))
+				r.free()
+			var q: float = (turned[1] - turned[0]) / 0.001 / (Racer.STATS[kind].turn * (0.62 + 0.50 * stick))
+			ratio = [minf(ratio[0], q), maxf(ratio[1], q)]
+		check(least > deg_to_rad(34.0) and jump < 0.2, "drift %s : au moins %.0f° en travers, au pire %.0f° par image" % [SledModels.NAMES[kind], rad_to_deg(least), rad_to_deg(jump)])
+		check(ratio[0] > 1.03 and ratio[1] < 1.08 and worst > SLOWEST[kind] - 2.0, "drift %s : virage de %+.1f à %+.1f %%, au pire %.0f km/h (avant : %d)" % [SledModels.NAMES[kind], ratio[0] * 100.0 - 100.0, ratio[1] * 100.0 - 100.0, worst, SLOWEST[kind]])
+
+func _alone(t: Track, kind: int, at: float, side: float) -> Racer:
+	var r := Racer.new()
+	main.world.add_child(r)
+	r.setup(t, 0, kind, false, "")
+	r.locked = false
+	r._start_t = RiderRig.START
+	r.place_at(at, side)
+	r.vel = r.fwd() * 42.0
+	return r
+
+## Après un choc : un tour si le choc est gros, puis des drifts alternés de plus en plus petits.
+func recoveries(t: Track) -> void:
+	for kind in NK:
+		for what in ["gros choc", "petit choc", "bousculade", "mur"]:
+			var r := _alone(t, kind, 160.0, 0.0)
+			var walls := [0]
+			r.event.connect(func(k, _r, _x): walls[0] += 1 if k == "wall" else 0)
+			match what:
+				"gros choc": r.hit(0.8)
+				"petit choc": r.hit(0.35)
+				"bousculade": r.shove(t.right(r.s) * 12.0, 1.0)
+				"mur":
+					r.place_at(160.0, t.right_edge(160.0) - Racer.RADIUS)
+					r.vel = r.fwd() * 40.0 + t.right(r.s) * 24.0
+					r.tick(1.0 / 60.0, 0.0)
+			walls[0] = 0
+			var ctl := r.control()
+			var low := ctl
+			var peaks: Array[float] = []
+			var top := 0.0
+			var jump := 0.0
+			var bond := 0.0
+			var zig := 0.0
+			var far := 0.0
+			var y := r.sway_yaw()
+			var dizzy := 0.0
+			while r.sway_t > 0.0 and r._t < 3.0:
+				zig += -r._zigzag().dot(t.right(r.s)) / 60.0
+				far = maxf(far, absf(zig))
+				r.tick(1.0 / 60.0, 0.0)
+				r.visual(1.0 / 60.0)
+				var w := r.sway_drift()
+				if w != 0.0 and (peaks.is_empty() or signf(w) != signf(peaks[-1])):
+					peaks.append(w)
+				elif w != 0.0 and absf(w) > absf(peaks[-1]):
+					peaks[-1] = w
+				var now := r.sway_yaw()
+				var move := wrapf(now - y, -PI, PI)
+				dizzy += move
+				jump = maxf(jump, absf(move))
+				top = maxf(top, absf(dizzy))
+				y = now
+				bond = maxf(bond, absf(r.control() - ctl))
+				if r.control() < ctl - 0.001:
+					bond = 1.0
+				ctl = r.control()
+			var fades := true
+			for i in range(1, peaks.size()):
+				fades = fades and absf(peaks[i]) < absf(peaks[i - 1])
+			var turns := roundi(absf(dizzy) / TAU)
+			var big: bool = what == "gros choc"
+			var ok := turns == int(big) and (peaks.size() == 3 if big else peaks.size() == 2) and fades and absf(peaks[0]) > deg_to_rad(45.0) and (big or top < PI)
+			check(ok, "%s, %s : %d tour, drifts %s" % [what, SledModels.NAMES[kind], turns, peaks.map(func(p): return "%.0f°" % rad_to_deg(p))])
+			check(low < 0.3 and ctl == 1.0 and bond < 0.05 and r._t >= 0.95 and r._t <= 1.63 and jump < 0.35 and far > 0.05 and far < 1.0 and walls[0] == 0, "%s, %s : contrôle de %.0f à 100 %% en %.2f s, zigzag %.2f m, %d mur" % [what, SledModels.NAMES[kind], low * 100.0, r._t, far, walls[0]])
+			r.free()
+	# deux bousculades de suite ne prolongent pas la reprise ; un gros choc en pleine reprise ne fait pas sauter l'image
+	var r := _alone(t, 0, 160.0, 0.0)
+	r.shove(t.right(r.s) * 5.0, 1.0)
+	var before := r.sway_t
+	r.tick(0.1, 0.0)
+	r.shove(t.right(r.s) * 5.0, 1.0)
+	check(r.sway_t < before, "bousculé pendant la reprise : elle ne repart pas de zéro")
+	r.visual(1.0 / 60.0)
+	var y0 := r.model.rotation.y
+	r.hit(1.0)
+	r.visual(1.0 / 60.0)
+	check(absf(wrapf(r.model.rotation.y - y0, -PI, PI)) < 0.35, "choc pendant la reprise : pas de saut à l'écran")
+	r.free()
+
 ## Arrivée : la culbute avance sans à-coup, ne traverse pas la neige et finit assise à côté du traîneau.
 func finales(t: Track) -> void:
 	for kind in NK:
@@ -1081,6 +1202,8 @@ func _ready() -> void:
 	flights(main.track)
 	tricks(main.track)
 	drifts(main.track)
+	drift_feel(main.track)
+	recoveries(main.track)
 	shoves(main.track)
 	lanes(main.track)
 	pace(main.track)

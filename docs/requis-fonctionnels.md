@@ -24,6 +24,7 @@
 ### Mécaniques clés
 * **Glace bleue :** Plaques de glace vive au sol qui procurent une accélération immédiate (cumulable avec le *Drift Boost*).
 * **Bousculades fortes :** Les contacts entre joueurs provoquent de vraies poussées latérales permettant d'envoyer un adversaire dans un banc de neige ou une barrière.
+* **Perte de contrôle :** après un choc (obstacle, figure ratée, bousculade, mur percuté fort), drifts alternés de plus en plus petits et direction qui revient en 1 à 1,6 s. Un gros choc commence par un tour complet.
 * **Départ & Arrivée :** Départ synchronisé (`3-2-1-GO`) au sommet et zone de freinage comique à l'arrivée (bancs de neige/matelas de sécurité) avec ralenti pour le gagnant.
 
 ---

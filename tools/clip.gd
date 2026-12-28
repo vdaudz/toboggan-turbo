@@ -1,6 +1,6 @@
 extends Node
 ## Plans filmés pour la vidéo de présentation (voir tools/video.sh). Un plan par lancement, avec --write-movie.
-## Options : --mode=start|trick|select  --kind=N  --bare (sans titre)  --back (de dos)
+## Options : --mode=start|trick|select|drift|choc|bump  --kind=N  --bare (sans titre)  --back (de dos)
 
 const HOW := ["À petits coups de pieds", "À la rame", "Un genou dessus, l'autre pousse", "Sprint, puis plongeon", "Course, traîneau au dos", "Poussée de skateboard", "Poussée, puis saut assis", "Poussée à deux", "À la rame, puis couché"]
 const HOLD := [1.1, 1.0, 1.1, 1.0, 1.1, 0.95, 0.95, 0.95, 1.15]   # durée d'appui sur Y, s
@@ -66,6 +66,10 @@ func _ready() -> void:
 		r._start_t = RiderRig.START
 		r.place_at(CourseQuebec.FALL_A - 38.0, 0.0)
 		r.vel = r.fwd() * 50.0
+	if mode in ["drift", "choc", "bump"]:   # conduite vue de dos, sur une portion sans saut
+		back = true
+		r.place_at(160.0 if mode == "drift" else 360.0, 0.0)
+		r.vel = r.fwd() * 34.0
 	r.tag.visible = false
 	cam = Camera3D.new()
 	cam.far = 3800.0
@@ -80,6 +84,8 @@ func _ready() -> void:
 		add_child(l)
 		_text(l, SledModels.NAMES[kind], 58, Color.WHITE, 560)
 		_text(l, "Départ : " + HOW[kind].to_lower() if mode == "start" else "Figure : " + SledModels.TRICKS[kind], 34, Color("ffc93c"), 628)
+		if mode in ["drift", "choc", "bump"]:
+			l.get_child(1).text = {drift = "Drift", choc = "Gros choc", bump = "Bousculade"}[mode]
 		slow = _text(l, "RALENTI", 24, Color.WHITE, 30)
 		slow.visible = false
 
@@ -109,6 +115,9 @@ func _process(dt: float) -> void:
 		if t > 3.3:
 			get_tree().quit()
 		return
+	if mode in ["drift", "choc", "bump"]:
+		_drive(dt)
+		return
 	var g := dt * (1.0 if r.grounded else 0.5)
 	if slow:
 		slow.visible = not r.grounded
@@ -119,6 +128,27 @@ func _process(dt: float) -> void:
 	air = air + dt if r.grounded and t > 1.5 else 0.0
 	_shoot(g)
 	if air > 0.6 or t > 6.0:
+		get_tree().quit()
+
+var _shocked := false
+
+## Drift tenu puis relâché, ou choc suivi de la reprise de contrôle.
+func _drive(dt: float) -> void:
+	var on := mode == "drift" and t > 0.5 and t < 2.0
+	var dir := -signf(track.curv_at(190.0))
+	r.in_drift_axis = dir if on else 0.0
+	r.in_steer = dir * 0.4 if on else clampf(-r.d * 0.15, -1.0, 1.0)
+	if mode != "drift" and t > 0.5 and not _shocked:
+		_shocked = true
+		if mode == "choc":
+			r.hit(0.8)
+		else:
+			r.shove(track.right(r.s) * 9.0, 1.0)
+	for i in 3:
+		r.tick(dt / 3.0, 0.0)
+	r.visual(dt)
+	_shoot(dt)
+	if t > 3.0:
 		get_tree().quit()
 
 ## Caméra de côté qui accompagne le bolide.
