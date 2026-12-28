@@ -23,6 +23,15 @@ const HOP_T := 0.45           # sans le bouton A et hors tremplin : petit saut, 
 const HOP_UP := 4.0           # et élan vertical par rapport à la pente, m/s
 const TURN_ASSIST := 1.3      # maniabilité : braquage dans le sens du virage
 const DRIFT_KEEP := 0.5       # part du glissement qui redevient de l'élan en drift
+const DRIFT_GRIP := 0.46      # part de l'adhérence gardée en drift
+const DRIFT_YAW := 0.66       # angle affiché en drift, rad
+## Reprise après un choc : drifts alternés, de plus en plus petits (angle affiché, rad).
+const SWAY := [0.87, 0.52, 0.26]
+const SWAY_TURN := 0.4        # gros choc : part de la reprise prise par le tour complet
+const SWAY_PUSH := 2.2        # zigzag : vitesse latérale par radian d'angle, m/s
+const SWAY_STEER := 0.25      # direction disponible juste après le choc
+const BIG_HIT := 0.8          # gravité à partir de laquelle on fait un tour complet
+const HARD_WALL := 9.0        # vitesse contre un mur qui fait chasser l'arrière, m/s
 
 ## Chaque traîneau domine nettement dans un domaine et souffre dans un autre.
 ## vmax m/s, acc accélération, turn virage rad/s, grip adhérence, drift vitesse de
@@ -103,7 +112,6 @@ var _snow: CPUParticles3D
 var _chips: CPUParticles3D
 var _shield: MeshInstance3D
 var _basis := Basis.IDENTITY
-var _spin := 0.0
 var _slip := 0.0
 var _squash := 0.0
 var _jump_buf := 0.0
@@ -127,7 +135,16 @@ var _rig: RiderRig
 var _hug_dir := 0
 var _hug_t := 0.0
 var bump_t := 0.0         # déséquilibré après une bousculade
-var _bump_yaw := 0.0      # sens dans lequel le traîneau part en travers
+# --- reprise de contrôle après un choc
+var sway_t := 0.0         # temps restant avant le plein contrôle
+var _sway_len := 1.0
+var _sway_side := 1.0     # côté du premier drift : 1 = nez à gauche
+var _sway_n := 0          # nombre de drifts alternés
+var _sway_turn := false   # commence par un tour complet
+var _sway_rest := 0.0     # angle qui restait d'une reprise interrompue par un nouveau choc
+var _sway_mix := 1.0      # atténuée si le pilote drifte pendant la reprise
+var _yaw := 0.0           # angle du traîneau dû à la conduite
+var _yaw_v := 0.0
 var catch_up := 0.12      # coup de main aux retardataires
 var lane := -1         # couloir de la glissade (-1 = aucun)
 var _pipe := 0.0       # côté de la paroi pendant un quarter-pipe (0 = aucun)
@@ -210,6 +227,8 @@ func place_at(s0: float, d0: float) -> void:
 	air_time = 0.0
 	_air_cd = 0.0
 	bump_t = 0.0
+	sway_t = 0.0
+	_sway_rest = 0.0
 	_hug_t = 0.0
 	_trick_stop()
 	_trick_pts = 0
@@ -237,8 +256,46 @@ func add_boost(t: float, power: float) -> void:
 func shove(push: Vector3, force: float) -> void:
 	vel += push
 	bump_t = maxf(bump_t, 0.35 + 0.55 * force)
-	_bump_yaw = -signf(push.dot(track.right(s))) * (0.35 + 0.45 * force)
+	_sway(1 if force < 0.5 else 2, -signf(push.dot(track.right(s))), 1.0 + 0.3 * force)
 	shake = maxf(shake, 0.3 + 0.7 * force)
+
+## Début d'une perte de contrôle : n drifts alternés, en len secondes, après un tour complet si turn.
+## Un petit choc (bousculade, mur) ne prolonge jamais une reprise en cours.
+func _sway(n: int, side: float, length: float, turn := false, major := false) -> void:
+	if finished or (sway_t > 0.0 and not major):
+		return
+	_sway_rest = wrapf(sway_yaw(), -PI, PI)
+	_sway_n = n
+	_sway_side = side if side != 0.0 else 1.0
+	_sway_len = length
+	_sway_turn = turn
+	sway_t = length
+	_sauc_to = roundf(_sauc / TAU) * TAU   # la soucoupe revient de face
+
+## Drift en cours pendant la reprise : angle signé, rad (0 pendant le tour complet).
+func sway_drift() -> float:
+	if sway_t <= 0.0:
+		return 0.0
+	var p := 1.0 - sway_t / _sway_len
+	if _sway_turn:
+		p = (p - SWAY_TURN) / (1.0 - SWAY_TURN)
+	if p <= 0.0:
+		return 0.0
+	var i := mini(int(p * _sway_n), _sway_n - 1)
+	var size: float = SWAY[i] if _sway_n > 1 else SWAY[1]
+	return _sway_side * (1.0 if i % 2 == 0 else -1.0) * size * sin(PI * pow(p * _sway_n - i, 0.8))
+
+## Angle total dû au choc, tour complet compris.
+func sway_yaw() -> float:
+	var q := (1.0 - sway_t / _sway_len) / SWAY_TURN
+	var turn := 0.0
+	if _sway_turn and sway_t > 0.0 and q < 1.0:   # part d'un coup, puis ralentit
+		turn = _sway_side * TAU * q * (1.6 - 0.6 * q)
+	return turn + sway_drift()
+
+## Part de la direction disponible : elle revient petit à petit après un choc.
+func control() -> float:
+	return lerpf(1.0, SWAY_STEER, sway_t / _sway_len) if sway_t > 0.0 else 1.0
 
 func hit(sev: float, own := false) -> bool:
 	## Percuté par un objet ou un obstacle. Retourne false si le bouclier absorbe.
@@ -250,6 +307,8 @@ func hit(sev: float, own := false) -> bool:
 	if stun_t > 0.0:
 		return false
 	stun_t = 0.95 * sev * stats.rec
+	var big := sev >= BIG_HIT
+	_sway(3 if big else 2, signf(d), (1.25 if big else 1.0) + 0.29 * stats.rec, big, true)
 	_trick_stop()
 	_trick_pts = 0
 	vel *= lerpf(0.75, 0.45, sev)
@@ -269,7 +328,7 @@ func sorry() -> bool:
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
-	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf", "push_t"]:
+	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "sway_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf", "push_t"]:
 		set(q, maxf(0.0, get(q) - dt))
 	shake = maxf(0.0, shake - dt * 2.5)
 	if boost_t <= 0.0:
@@ -277,10 +336,7 @@ func tick(dt: float, lead_s: float) -> void:
 	if locked:
 		return
 	var steer := clampf(in_steer, -1, 1)
-	if stun_t > 0.0:
-		steer *= 0.25
-	elif bump_t > 0.0:
-		steer *= 0.45
+	steer *= control()
 	steer_smooth = move_toward(steer_smooth, steer, dt * 12.0)
 	var v := speed()
 
@@ -299,13 +355,13 @@ func tick(dt: float, lead_s: float) -> void:
 		if want != 0:
 			event.emit("drift", self, 1.0)
 	if drift_dir != 0 and grounded:
-		charge = minf(1.0, charge + dt * 0.62 * stats.drift * (0.6 + 0.4 * minf(1.0, absf(_slip) / 0.25)))
+		charge = minf(1.0, charge + dt * 0.62 * stats.drift * (0.6 + 0.4 * minf(1.0, absf(_slip) / 0.23)))
 
 	# --- cap
 	var k := track.curv_at(s)
 	var rate: float
 	if drift_dir != 0:
-		rate = -drift_dir * stats.turn * (0.62 + 0.50 * steer_smooth * drift_dir)
+		rate = -drift_dir * stats.turn * (0.65 + 0.53 * steer_smooth * drift_dir)
 	else:
 		rate = -steer_smooth * stats.turn
 	if rate * k > 0.0 and drift_dir == 0:   # on tourne avec la piste : le traîneau répond mieux
@@ -383,7 +439,7 @@ func tick(dt: float, lead_s: float) -> void:
 			vf += stats.acc * (1.8 if boost_t > 0.0 or ice_t > 0.0 or push_t > 0.0 else 1.0) * (1.0 + maxf(0.0, gr - 0.2) * 4.5) * dt * clampf((vt - vf) / 5.0, 0.0, 1.0)
 		else:
 			vf -= minf(vf - vt, ((vf - vt) * (2.4 if finished else (1.3 if in_powder or stun_t > 0.0 or slow_t > 0.0 else 0.30 + 0.75 * drag)) + 0.3) * dt * (0.0 if ice_t > 0.0 and not finished and stun_t <= 0.0 else 1.0))
-		var grip: float = stats.grip * (0.42 if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
+		var grip: float = stats.grip * (DRIFT_GRIP if drift_dir != 0 else 1.0) * (0.75 if on_ice else 1.0) * (0.3 if bump_t > 0.0 else 1.0)
 		var vs2 := vs * exp(-grip * dt)
 		vf += (absf(vs) - absf(vs2)) * (DRIFT_KEEP if drift_dir != 0 else 0.35)   # une partie du glissement redevient de l'élan
 		vs = vs2
@@ -399,7 +455,7 @@ func tick(dt: float, lead_s: float) -> void:
 		heading = lerp_angle(heading, atan2(-vel.x, -vel.z), minf(1.0, dt * 10.0))
 
 	# --- intégration + surface
-	var np := pos + vel * dt
+	var np := pos + vel * dt + _zigzag() * dt
 	var sd := track.locate(np, s)
 	var ns := sd.x
 	var nd := sd.y
@@ -456,6 +512,9 @@ func tick(dt: float, lead_s: float) -> void:
 				_wall_cd = 0.4
 				shake = maxf(shake, minf(1.0, vr / 14.0))
 				event.emit("wall", self, minf(1.0, vr / 12.0))
+				if vr > HARD_WALL and shield_t <= 0.0:
+					var f2 := minf(1.0, (vr - HARD_WALL) / 9.0)
+					_sway(1 if f2 < 0.5 else 2, side_hit, 1.0 + 0.3 * f2)
 		np = track.center(ns) + track.right(ns) * nd
 	np.y = pos.y
 	var here := track.height(s, d)
@@ -725,6 +784,14 @@ func _hug_edge() -> void:
 	if off > most:
 		heading += (off - most) * _hug_dir
 
+## Reprise : le traîneau serpente un peu du côté où il pointe, sans jamais aller toucher un bord.
+func _zigzag() -> Vector3:
+	var w := sway_drift()
+	if w == 0.0 or not grounded or lane >= 0 or _pipe != 0.0:
+		return Vector3.ZERO
+	var room := track.half_width(s) + d if w > 0.0 else track.right_edge(s) - d
+	return -track.right(s) * w * SWAY_PUSH * clampf((room - RADIUS - 0.5) / 1.5, 0.0, 1.0)
+
 func _release_drift() -> void:
 	if charge > 0.28 and stun_t <= 0.0 and not finished:
 		add_boost(0.65 + charge * 1.25, 11.0 + 9.0 * charge)
@@ -763,11 +830,16 @@ func visual(dt: float) -> void:
 		_basis = _basis.slerp(_surface_basis(), 1.0 - exp(-(14.0 if grounded else 5.0) * dt)).orthonormalized()
 	_apply_visual(dt)
 	var v := speed()
-	var strong := drift_dir != 0 or in_powder or boost_t > 0.0
+	var slide := float(drift_dir) if drift_dir != 0 else clampf(-sway_drift() * 2.0, -1.0, 1.0)
+	var strong := absf(slide) > 0.3 or in_powder or boost_t > 0.0
 	_snow.emitting = grounded and v > 6.0
 	_snow.scale_amount_max = 1.7 if strong else 0.65
 	_snow.scale_amount_min = 0.7 if strong else 0.25
-	_snow.initial_velocity_max = 5.0 if strong else 2.0
+	_snow.initial_velocity_max = 5.0 + 2.5 * absf(slide) if strong else 2.0
+	# en travers, la gerbe part vers l'extérieur du virage
+	_snow.direction = Vector3(-2.2 * slide, 1.0 - 0.35 * absf(slide), 0.6)
+	_snow.spread = 50.0 - 22.0 * absf(slide)
+	_snow.position.x = -0.95 * slide
 	_chips.emitting = grounded and v > 8.0 and on_ice
 	if trail:
 		trail.push(s, d, grounded and not crashed and track.powder(s, d) > 0.3)
@@ -780,26 +852,30 @@ func _apply_visual(dt: float) -> void:
 	if crashed:
 		_finale(dt)
 		return
-	var slip_vis := (0.75 if kind == 1 else 0.42) * drift_dir
-	var target_yaw := -slip_vis - steer_smooth * 0.10
-	if bump_t > 0.0:   # en travers, puis il se rattrape
-		target_yaw += _bump_yaw * minf(1.0, bump_t * 2.5) * (1.0 + 0.25 * sin(_t * 22.0))
-	if stun_t > 0.0:
-		_spin += dt * 13.0
-	else:
-		_spin = lerpf(_spin, roundf(_spin / TAU) * TAU, minf(1.0, dt * 9.0))
-	model.rotation.y = lerp_angle(model.rotation.y - _spin_applied, target_yaw, minf(1.0, dt * 9.0)) + _spin + _saucer(dt)
-	_spin_applied = _spin + _sauc
+	var slip_vis := (0.87 if kind == 1 else DRIFT_YAW) * drift_dir
+	var target_yaw := -slip_vis - steer_smooth * (0.05 if drift_dir != 0 else 0.10)
+	if dt > 0.2:
+		_yaw = target_yaw
+		_yaw_v = 0.0
+	else:   # ressort peu amorti : l'arrière chasse un peu trop à l'entrée et au relâchement
+		var h := dt / 2.0
+		for i in 2:
+			_yaw_v += ((target_yaw - _yaw) * 150.0 - _yaw_v * 14.0) * h
+			_yaw += _yaw_v * h
+	_sway_rest *= exp(-9.0 * dt)
+	_sway_mix = move_toward(_sway_mix, 0.4 if drift_dir != 0 and not _sway_turn else 1.0, dt * 3.0)
+	var sway := sway_drift() * _sway_mix
+	model.rotation.y = _yaw + sway_yaw() - sway_drift() + sway + _sway_rest + _saucer(dt)
 	var turned := cos(_sauc)   # à reculons, il penche du même côté de la piste
 	var lean := (-steer_smooth * 0.16 - drift_dir * 0.12) * turned
 	model.rotation.z = lerpf(model.rotation.z, lean, minf(1.0, dt * 10.0))
 	_squash = lerpf(_squash, 0.0, minf(1.0, dt * 9.0))
 	model.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash, 1.0 + _squash * 0.5)
 	var rider := model.get_node("Rider") as Node3D
-	rider.rotation.z = lerpf(rider.rotation.z, (-steer_smooth * 0.14 - drift_dir * 0.12) * turned, minf(1.0, dt * 8.0))
+	rider.rotation.z = lerpf(rider.rotation.z, (-steer_smooth * 0.14 - drift_dir * 0.245 + sway * 0.35) * turned, minf(1.0, dt * 8.0))
 	rider.position.y = (FLOAT[kind] if not grounded else 0.0) + (sin(_t * 31.0) * 0.008 * minf(1.0, speed() / 20.0))
 	var head := rider.get_node("Head") as Node3D
-	var look := -steer_smooth * 0.35 + slip_vis * 0.7
+	var look := -steer_smooth * 0.35 + slip_vis * 0.7 - sway * 0.6
 	if turned < 0.0:   # de reculons, il regarde par-dessus son épaule
 		look = 1.25 * _sauc_dir * -turned
 	head.rotation.y = lerp_angle(head.rotation.y, look, minf(1.0, dt * 7.0))
@@ -819,7 +895,7 @@ func _saucer(dt: float) -> float:
 		return 0.0
 	_sauc_wait -= dt
 	var back := cos(_sauc_to) < 0.0
-	if _sauc_wait <= 0.0 and grounded and not tricking and not finished and stun_t <= 0.0 and speed() > 12.0:
+	if _sauc_wait <= 0.0 and grounded and not tricking and not finished and stun_t <= 0.0 and sway_t <= 0.0 and speed() > 12.0:
 		if back:   # finit son tour pour revenir de face
 			_sauc_to += PI * _sauc_dir
 			_sauc_wait = _sauc_rng.randf_range(1.6, 3.4)
@@ -917,7 +993,6 @@ func _pose_trick(rider: Node3D, dt: float) -> void:
 			rider.visible = true
 
 var _falling := false
-var _spin_applied := 0.0
 
 # --- arrivée : le traîneau plante dans la neige, le pilote culbute, glisse et finit assis
 const ROLL_T := 1.4        # durée de la culbute, s
