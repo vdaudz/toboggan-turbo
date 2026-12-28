@@ -16,13 +16,13 @@ On choisit la piste après l'écran titre ; `Y` (W, Maj droite) au tableau des s
 | **Montréal** | ★★★ | Ruelles étroites de Rosemont, puis un faux plat : chacun repart en poussant, comme au départ, avant le plongeon vers le Stade |
 | **Charlevoix** | ★ | Large et très rapide, face au fleuve ; arrivée dans un village au bord de la plage gelée |
 | **Tremblant** | ★★★ | Sommet givré, snowpark à trois lignes (glisser une boîte : style et élan), rue du village |
-| **Whistler** | ★★★★★ | Hors-piste : poudreuse vierge, 60 m de large, falaises naturelles, couloir de granit, 56 obstacles. **L'avalanche charge par vagues et emporte ceux qu'elle rattrape** : une jauge et un miroir la montrent venir |
+| **Whistler** | ★★★★★ | Hors-piste : poudreuse vierge, 60 m de large, falaises naturelles de 10 à 21 m, couloir de granit, 43 obstacles. **L'avalanche emporte les retardataires, et quiconque fait deux erreurs** : une jauge et un miroir la montrent venir |
 
 ![Écran de choix de la piste](docs/captures/choix-piste.jpg)
 
 ![Whistler : jauge et miroir, vue arrière, vague, élimination](docs/captures/avalanche.jpg)
 
-![Whistler hors-piste : dix moments d'une descente](docs/captures/whistler.jpg)
+![Whistler hors-piste : figures du haut des falaises, première erreur, avalanche aux talons](docs/captures/whistler.jpg)
 
 ![Montréal : on repart en poussant au faux plat](docs/captures/faux-plat.jpg)
 
@@ -107,7 +107,8 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
 | Tracé, plongeons, glace, bonus cachés, obstacles d'une piste | `scripts/course_<piste>.gd` ; champs expliqués dans `scripts/course.gd` |
 | Ajouter une piste | Nouveau `course_*.gd` (tracé) et sa classe de décor, puis `scripts/courses.gd` ; `python3 tools/plan.py` vérifie qu'elle ne se croise pas |
-| Avalanche : vitesse, distance, délai, force des vagues | `scripts/course_whistler.gd` → `avalanche` ; rythme par niveau : `scripts/avalanche.gd` → `PACE` |
+| Avalanche : vitesse, distance, délai, force des vagues | `scripts/course_whistler.gd` → `avalanche` ; rythme par niveau et nombre d'erreurs permis : `scripts/avalanche.gd` → `PACE`, `FATAL` |
+| Durée des vols de falaise | `scripts/racer.gd` → `CLIFF_MAX` ; hauteurs : `scripts/course_whistler.gd` → `kickers` |
 | Whistler : vitesse de chaque bolide dans la poudreuse | `scripts/course_whistler.gd` → `floats` |
 | Hors-piste : relief, falaises naturelles (`"drop"`), fin de la zone | `scripts/course_whistler.gd` → `relief()`, `kickers`, `wild_b` |
 | Obstacles : taille, gravité du choc | `scripts/race.gd` → `OBSTACLES` |

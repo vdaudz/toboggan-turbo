@@ -242,10 +242,10 @@ func _finish(r: Racer) -> void:
 
 ## L'avalanche avance ; elle emporte ceux qu'elle rattrape.
 func _chase(dt: float) -> void:
-	var last := INF
+	var prey: Racer = null   # le dernier encore en piste
 	for r in racers:
-		if not r.finished:
-			last = minf(last, r.s)
+		if not r.finished and (prey == null or r.s < prey.s):
+			prey = r
 	# on la voit toujours venir : la distance ne peut pas fondre plus vite que la menace ne dure
 	var limit := INF
 	for r in racers:
@@ -254,11 +254,19 @@ func _chase(dt: float) -> void:
 		r.threat = r.threat + dt if avalanche.s > 0.0 and r.s - avalanche.s < Avalanche.SEEN + 2.0 else 0.0
 		if r.threat < Avalanche.WARN:
 			limit = minf(limit, r.s - Avalanche.SEEN * (1.0 - r.threat / Avalanche.WARN))
-	avalanche.advance(dt, last, time, limit)
+		if r.errors < Avalanche.FATAL and r.sorry():   # une première erreur ne tue pas : la vague lui souffle dans le cou
+			limit = minf(limit, r.s - 12.0)
+	avalanche.advance(dt, prey, time, limit)
 	for r in racers:
 		if r.finished:
 			continue
 		var gap := r.s - avalanche.s
+		if r.errors > r.told and r._t - r.error_t > 0.8:   # après « OUPS ! » ou « CHUTE ! »
+			r.told = r.errors
+			if r.errors < Avalanche.FATAL:
+				_popup(r, "1 ERREUR : ELLE SE RAPPROCHE !", Color("ffb45c"), 1.6)
+			elif r.errors == Avalanche.FATAL:
+				_popup(r, "2 ERREURS : ELLE EST SUR TOI !", Color("ff5a4a"), 2.0)
 		if gap <= 0.0:
 			_eliminate(r)
 		elif gap < 38.0:
@@ -407,7 +415,7 @@ func _items(dt: float) -> void:
 					_popup(r, "BULLDOZER !", Color("ffb45c"), 0.9)
 					_sound_for(r, "bump")
 				else:
-					r.hit(m.sev)
+					r.hit(m.sev, true)
 				break
 	for c in cones.duplicate():
 		c.age += dt
@@ -456,7 +464,7 @@ func _items(dt: float) -> void:
 func _deflect(r: Racer, m: Dictionary) -> void:
 	if r.stun_t <= 0.0 and r.shield_t <= 0.35:
 		Fx.burst(self, m.node.position + Vector3.UP, 12, 8, 1.1)
-	r.hit(m.sev)
+	r.hit(m.sev, true)
 	var side := signf(r.d - m.d)
 	if side == 0.0 or absf(m.d + side * (m.r + 1.0)) > track.half_width(m.s) - 1.0:
 		side = -signf(m.d) if m.d != 0.0 else 1.0
@@ -585,7 +593,10 @@ func _cameras(dt: float) -> void:
 			want += 0.45 * fin
 		c.yaw = lerp_angle(c.yaw, want, 1.0 if c.first else 1.0 - exp(-6.5 * dt))
 		var gy := r.pos.y
-		c.y = gy if c.first else lerpf(c.y, gy, 1.0 - exp(-(16.0 if r.grounded else 7.0) * dt))
+		var follow := 16.0 if r.grounded else 7.0
+		if not r.grounded and r.s < track.course.wild_b:   # longue chute de falaise : le pilote reste au milieu de l'image
+			follow += clampf(-r.vy - 6.0, 0.0, 18.0)
+		c.y = gy if c.first else lerpf(c.y, gy, 1.0 - exp(-follow * dt))
 		c.first = false
 		var f := Vector3(-sin(c.yaw), 0, -cos(c.yaw))
 		var slope := track.height(minf(r.s + 6.0, track.length - 2.0), r.d) - track.height(r.s, r.d)

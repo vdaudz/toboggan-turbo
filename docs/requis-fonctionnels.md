@@ -71,12 +71,13 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 2. **Montréal** : mont Royal, centre-ville, Grande Roue du Vieux-Port, ruelles étroites de Rosemont et leurs triplex à escaliers. Faux plat où l'élan s'épuise : chacun repart en poussant, comme au départ. Plongeon final vers le Stade olympique.
 3. **Charlevoix** : le Massif, large et rapide, face au fleuve glacé : baleines, traversier, cargos. Skieurs décoratifs. Saut secret. Arrivée dans un petit village au bord de la plage gelée.
 4. **Tremblant** : sommet semi-alpin, forêt, snowpark (trois lignes de sauts, boîtes à glisser), village coloré en bas.
-5. **Whistler** : la plus difficile. Hors-piste dans la grosse poudreuse, sans piste tracée : bol et glacier de 60 m de large, falaises naturelles, îlots de roc, couloir obligatoire entre deux murailles de granit, puis sapins.
+5. **Whistler** : la plus difficile. Hors-piste dans la grosse poudreuse, sans piste tracée : bol et glacier de 60 m de large, falaises naturelles de 10 à 21 m (assez de vol pour une figure), îlots de roc, couloir obligatoire entre deux murailles de granit, puis sapins.
 6. **Les Gorges de Glace** (à venir) : canyon gelé façon bobsleigh, bermes très relevées, tunnel de glace et longues zones de glace bleue.
 
 ### Avalanche (Whistler)
 * Elle suit la course. Le pilote rattrapé est **éliminé** : classé dernier, il regarde le meneur jusqu'à la fin.
-* Elle charge par vagues : environ un pilote moyen sur deux est emporté. Une descente propre lui échappe.
+* **Deux erreurs = emporté.** Une erreur, c'est percuter un obstacle ou rater une figure ; le coup d'un rival ne compte pas. À la première, elle colle aux talons ; à la deuxième, le traîneau plein de neige ralentit et elle fonce.
+* Elle emporte aussi les trop lents : environ 7 pilotes moyens sur 10 en tout. Une descente propre lui échappe.
 * On la voit venir : une **barre de proximité** se remplit, puis un **miroir** s'ouvre à moins de 60 m, avec alerte et tremblement.
 
 ---

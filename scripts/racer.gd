@@ -12,6 +12,9 @@ const GRAVITY := 28.0
 const AIR_G := 18.0
 const LIFT := 0.0046          # vitesse d'envol sur une crête = LIFT x v² (la vitesse décide)
 const AIR_MAX := 1.5         # durée maximale visée d'un vol, en s
+const CLIFF_MAX := 1.8       # même chose du haut d'une falaise naturelle
+const SNOWED := 0.85         # avalanche : vitesse gardée après l'erreur de trop, le traîneau plein de neige
+const BRINK := 1.5           # le sol se dérobe d'au moins autant en une image : bord de falaise, m
 const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre, m/s
 const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
 const PIPE_MAX := 18.0        # vitesse verticale maximale d'un quarter-pipe, m/s
@@ -237,8 +240,9 @@ func shove(push: Vector3, force: float) -> void:
 	_bump_yaw = -signf(push.dot(track.right(s))) * (0.35 + 0.45 * force)
 	shake = maxf(shake, 0.3 + 0.7 * force)
 
-func hit(sev: float) -> bool:
+func hit(sev: float, own := false) -> bool:
 	## Percuté par un objet ou un obstacle. Retourne false si le bouclier absorbe.
+	## own : c'est sa propre erreur (obstacle, figure ratée), pas le coup d'un rival.
 	if shield_t > 0.0:
 		shield_t = minf(shield_t, 0.35)
 		event.emit("shield", self, 1.0)
@@ -253,8 +257,15 @@ func hit(sev: float) -> bool:
 	drift_dir = 0
 	charge = 0.0
 	shake = 0.8
+	if own and _t - error_t > 1.5:   # un même accrochage ne compte qu'une fois
+		errors += 1
+		error_t = _t
 	event.emit("hit", self, sev)
 	return true
+
+## Vient-il tout juste de faire une erreur ?
+func sorry() -> bool:
+	return _t - error_t < 8.0
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
@@ -357,6 +368,8 @@ func tick(dt: float, lead_s: float) -> void:
 			vt *= 0.45
 		if slow_t > 0.0:
 			vt *= 0.6
+		if errors >= Avalanche.FATAL and not finished and not track.course.avalanche.is_empty():
+			vt *= SNOWED   # condamné : il se fait dépasser, puis emporter
 		var tired := track.course.push_a > 0.0 and not finished and s > track.course.push_a and s < track.course.push_b
 		if tired:
 			vt = _push_zone(vt)
@@ -445,6 +458,11 @@ func tick(dt: float, lead_s: float) -> void:
 				event.emit("wall", self, minf(1.0, vr / 12.0))
 		np = track.center(ns) + track.right(ns) * nd
 	np.y = pos.y
+	var here := track.height(s, d)
+	var brink := ns < track.course.wild_b and here - g > BRINK and pos.y - here < 2.5   # bord de falaise, au ras de la neige
+	if brink:   # collé par une réception ou en plein petit bond : on s'envole quand même
+		_stick_t = 0.0
+		vy = maxf(vy, -v * track.grade_at(ns))
 	if grounded:
 		var ball := pos.y + vy * dt - 0.5 * GRAVITY * dt * dt
 		var crest := _crest_lift(ns, nd, v)
@@ -459,13 +477,16 @@ func tick(dt: float, lead_s: float) -> void:
 			vy = clampf((g - pos.y) / dt, -60.0, 26.0)
 			np.y = g
 	if not grounded:
-		if ns < track.course.wild_b and _air_g > 30.0 and pos.y - g > 2.0:   # un petit bond qui passe le bord d'une falaise devient un vrai vol
-			_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
+		if brink:
+			_fly(ns, nd, v, CLIFF_MAX)
 		vy -= _air_g * dt   # parabole pure
 		np.y = pos.y + vy * dt
 		air_time += dt
 		if np.y <= g and air_time < 0.05:
 			np.y = g + 0.002   # tout juste envolé : on ne se repose pas au même instant
+		elif np.y <= g and ns < track.course.wild_b and g - track.height(ns + v * 0.14, nd) > 6.0:   # le vide est juste devant : on frôle la neige sans s'y poser
+			np.y = g + 0.002
+			vy = maxf(vy, -v * track.grade_at(ns))
 		elif np.y <= g:
 			np.y = g
 			grounded = true
@@ -500,6 +521,9 @@ func _slide_box(dt: float) -> void:
 const PUSH_V := 11.0         # vitesse à laquelle le bolide s'essouffle, m/s
 const PUSH_GO := 19.0        # vitesse atteinte en poussant
 var push_t := 0.0
+var told := 0           # dernière erreur annoncée à l'écran
+var errors := 0         # obstacles percutés et figures ratées depuis le départ
+var error_t := -9.0     # moment de la dernière (horloge _t)
 var threat := 0.0       # depuis combien de temps l'avalanche est en vue, s
 var _pushed := false
 
@@ -560,12 +584,16 @@ func _take_off(ns: float, nd: float, v: float) -> void:
 	if vy > 6.0:   # on part vers l'avant plutôt que vers le ciel
 		vy = 6.0 + (vy - 6.0) * 0.45
 	_squash = -0.12
+	_fly(ns, nd, v, AIR_MAX)
+
+## Gravité constante jusqu'au sol, renforcée seulement si le vol devait durer plus que « most ».
+func _fly(ns: float, nd: float, v: float, most: float) -> void:
 	_air_g = AIR_G / lerpf(1.0, stats.jump, 0.6)
 	var t := 0.1
 	while t < 4.0 and pos.y + vy * t - 0.5 * _air_g * t * t > track.height(ns + v * t, nd):
 		t += 0.05
 	if t > 1.3:
-		t = 1.3 + (AIR_MAX - 1.3) * (1.0 - exp(-(t - 1.3) / 0.6))
+		t = 1.3 + (most - 1.3) * (1.0 - exp(-(t - 1.3) / 0.6))
 		_air_g = clampf(2.0 * (pos.y + vy * t - track.height(ns + v * t, nd)) / (t * t), _air_g, 70.0)
 	_air_t = maxf(t, 0.3)
 
@@ -632,7 +660,7 @@ func _tricks(dt: float) -> void:
 				_trick_pts = 0
 			_trick_stop()
 			if not ok and not finished:
-				if hit(1.0):
+				if hit(1.0, true):
 					_fall_t = 1.0
 					event.emit("wipeout", self, 1.0)
 		if _trick_pts > 0:

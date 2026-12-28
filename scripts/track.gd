@@ -312,14 +312,15 @@ func _kick_h(s: float, d: float) -> float:
 func lip(q: Array, d: float) -> float:
 	return q[1] - 2.2 * (2.0 + sin(d * 0.41 + q[0]) + sin(d * 0.97 + q[1]) * 0.6 + 0.4 * sin(d * 2.3)) * 0.5
 
-## Falaise naturelle : la pente s'adoucit en amont, puis le sol manque. Les bouts s'effacent en épaules.
+## Falaise naturelle : la pente s'adoucit jusqu'à une vire presque plate, puis le sol manque. Les bouts s'effacent en épaules.
 func _drop_h(q: Array, s: float, d: float) -> float:
 	var e := lip(q, d)
 	if s >= e:
 		return 0.0
-	var side := maxf(5.0, q[2] * 1.1)
+	var side := clampf(q[2] * 0.8, 5.0, (q[4] - q[3]) * 0.33)
 	var m := smoothstep(q[3], q[3] + side, d) * (1.0 - smoothstep(q[4] - side, q[4], d))
-	return q[2] * m * smoothstep(q[0], e, s)
+	var u := clampf((s - q[0]) / (e - q[0]), 0.0, 1.0)
+	return q[2] * m * u * u
 
 static func genre(q: Array) -> String:
 	return q[5] if q.size() > 5 else "kick"

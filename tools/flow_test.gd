@@ -726,7 +726,6 @@ func wild(t: Track) -> void:
 
 ## Falaises naturelles : on descend jusqu'au bord, puis le sol manque.
 func cliffs(t: Track) -> void:
-	var tall := 0
 	for q in t.course.kickers:
 		var d := clampf((maxf(q[3], -t.half_width(q[1])) + minf(q[4], t.half_width(q[1]))) * 0.5, -t.half_width(q[1]) + 2.0, t.half_width(q[1]) - 2.0)
 		var e := t.lip(q, d)
@@ -736,29 +735,65 @@ func cliffs(t: Track) -> void:
 			climb = maxf(climb, t.height(s + 1.0, d) - t.height(s, d))
 			s += 1.0
 		var fall := t.height(e - 0.05, d) - t.height(e + 0.05, d)
-		tall += 1 if fall >= 6.0 else 0
 		var edges := []
 		for i in 12:
 			edges.append(t.lip(q, d - 6.0 + i))
-		check(climb < 0.0 and fall > 4.0 and edges.max() - edges.min() > 0.8, "falaise à %d m : chute de %.1f m, aucune montée avant (pente %.0f %%), bord irrégulier" % [q[1], fall, -climb * 100.0])
-		var rc := _race(t, [0])
-		_no_avalanche(rc)
-		var r: Racer = rc.racers[0]
-		r.locked = false
-		r.place_at(e - 30.0, d)
-		r.vel = r.fwd() * 40.0
-		var flew := 0.0
-		var hurt := [false]
-		var landed := [false]
-		r.event.connect(func(k, _r, _x):
-			hurt[0] = hurt[0] or k == "hit"
-			landed[0] = landed[0] or k == "land")
-		for i in 60 * 3:
-			r.tick(1.0 / 60.0, 0.0)
-			flew = maxf(flew, r.air_time)
-		check(flew > 0.4 and landed[0] and not hurt[0], "falaise à %d m : %.1f s de vol, réception sans chute" % [q[1], flew])
-		rc.free()
-	check(tall >= 5, "%d falaises de plus de 6 m" % tall)
+		check(climb < 0.0 and fall >= 10.0 and edges.max() - edges.min() > 0.8, "falaise à %d m : chute de %.1f m, aucune montée avant (pente %.0f %%), bord irrégulier" % [q[1], fall, -climb * 100.0])
+		# les 9 bolides, à vitesse lente puis rapide : assez d'air pour une figure complète, réception sans chute
+		var least := 9.0
+		var hurt := 0
+		var tricks := 0
+		var zone := [INF, 0.0]
+		for k in NK:
+			for v in [32.0, 52.0]:
+				var f := _leap(t, k, e - 25.0, d, v, 0.0)
+				least = minf(least, f.air)
+				hurt += 1 if f.hurt or not f.landed else 0
+				tricks += 1 if f.trick else 0
+				zone = [minf(zone[0], f.at), maxf(zone[1], f.at)]
+		check(least >= 1.3 and hurt == 0, "falaise à %d m : au moins %.2f s de vol, %d chute" % [q[1], least, hurt])
+		check(tricks == NK * 2, "falaise à %d m : figure réussie %d fois sur %d" % [q[1], tricks, NK * 2])
+		var clear: bool = t.course.obstacles.all(func(o): return o[0] < zone[0] - 4.0 or o[0] > zone[1] + 12.0 or absf(o[1] - d) > 6.0)
+		check(clear, "falaise à %d m : réception dégagée de %.0f à %.0f m" % [q[1], zone[0], zone[1]])
+		# au bord juste après une réception, ou au milieu d'un petit bond : jamais plaqué au sol
+		var glued := _leap(t, 0, e - 6.0, d, 45.0, 0.7)
+		var hop := _leap(t, 0, e - 12.0, d, 45.0, -1.0)
+		var skim := range(8, 26, 3).map(func(x): return _leap(t, 3, e - x, d, 50.0, -2.0))
+		check(glued.air >= 1.2 and glued.snap < 1.5, "falaise à %d m, juste après une réception : %.2f s de vol, %.1f m au plus en une image" % [q[1], glued.air, glued.snap])
+		check(hop.air >= 1.2 and hop.snap < 1.5, "falaise à %d m, en plein petit bond : %.2f s de vol" % [q[1], hop.air])
+		check(skim.all(func(f): return not f.hurt), "falaise à %d m, figure lancée dans un petit bond avant le vide : aucune chute" % q[1])
+
+## Un saut de falaise. stick > 0 : encore collé après une réception ; stick < 0 : déjà dans un petit bond.
+func _leap(t: Track, kind: int, s: float, d: float, v: float, stick: float) -> Dictionary:
+	var rc := _race(t, [kind])
+	_no_avalanche(rc)
+	var r: Racer = rc.racers[0]
+	r.locked = false
+	r.place_at(s, d)
+	r.vel = r.fwd() * v
+	r._stick_t = maxf(stick, 0.0)
+	r.vy = (t.height(s + 1.0, d) - t.height(s, d)) * v   # il glisse déjà le long de la pente
+	if stick < 0.0:
+		r._take_off(s, d, v)
+		r._air_g = maxf(r._air_g, 30.0)
+	var out := {air = 0.0, hurt = false, landed = false, trick = false, snap = 0.0, at = 0.0}
+	r.event.connect(func(k, _r, _x):
+		out.hurt = out.hurt or k == "hit" or k == "fail"
+		out.landed = out.landed or (k == "land" and r.s > s + 26.0)
+		out.trick = out.trick or k == "trick")
+	for i in 60 * 4:
+		var y := r.pos.y
+		var on := r.grounded
+		r.in_trick = (stick == 0.0 or stick < -1.5) and not r.grounded and r.air_time < 0.45 and (r.s > s + 20.0 or stick < 0.0)
+		r.tick(1.0 / 60.0, 0.0)
+		out.air = maxf(out.air, r.air_time)
+		if on and r.grounded:
+			out.snap = maxf(out.snap, y - r.pos.y)
+		out.at = r.s
+		if out.landed:
+			break
+	rc.free()
+	return out
 
 ## L'avalanche emporte environ un pilote moyen sur deux ; une descente propre lui échappe à tout niveau.
 func chase(t: Track) -> void:
@@ -777,6 +812,7 @@ func chase(t: Track) -> void:
 		out += rc._out
 		rc.free()
 	check(out >= n and out <= n * 3, "avalanche : %d pilotes moyens emportés sur %d (la mesure fine est dans tools/balance.sh)" % [out, n * 4])
+	mistakes(t)
 	for lv in 3:
 		var near := INF
 		var safe := 0
@@ -802,6 +838,89 @@ func chase(t: Track) -> void:
 			safe += 0 if r.out else 1
 			rc.free()
 		check(safe == NK, "avalanche, niveau %s : une descente propre lui échappe (au plus près %.0f m)" % [AiDriver.LEVELS[lv], near])
+
+## Une erreur se paie d'une grosse frayeur ; la deuxième est fatale, à tout niveau.
+func mistakes(t: Track) -> void:
+	for lv in 3:
+		var once := 0
+		var twice := 0
+		var late := 0.0
+		for k in NK:
+			for at in [[600.0], [1330.0], [600.0, 1330.0]]:
+				var rc := Race.new()
+				rc.silent = true
+				rc.set_process(false)
+				main.world.add_child(rc)
+				rc.setup(t, [{kind = k, input = null}], 7, lv)
+				var r := rc.racers[0]
+				rc.drivers[r] = AiDriver.new(r, rc, 7, 2)
+				r.skill = 1.0
+				r.pace = 1.0
+				r.catch_up = 0.0
+				rc.drivers[r].trickster = 0.0
+				for m in rc.obstacles:
+					m.up = false
+				var left: Array = at.duplicate()
+				var g := 0
+				var since := 0.0
+				while not r.finished and g < 60 * 90:
+					rc.step(1.0 / 60.0)
+					g += 1
+					since += 1.0 / 60.0
+					if not left.is_empty() and r.s > left[0]:
+						left.pop_front()
+						r.hit(1.0, true)
+						since = 0.0
+				if at.size() == 1:
+					once += 0 if r.out else 1
+				elif r.out and left.is_empty():
+					twice += 1
+					late = maxf(late, since)
+				rc.free()
+		check(once == NK * 2, "avalanche, niveau %s : une seule erreur se rattrape (%d fois sur %d)" % [AiDriver.LEVELS[lv], once, NK * 2])
+		check(twice == NK, "avalanche, niveau %s : deux erreurs, emporté en %.1f s au plus (%d bolides sur %d)" % [AiDriver.LEVELS[lv], late, twice, NK])
+	# le coup d'un rival n'est pas une erreur ; un même accrochage ne compte qu'une fois
+	var rc2 := _race(t, [0])
+	var o: Racer = rc2.racers[0]
+	o.hit(1.0)
+	var rival := o.errors
+	o.stun_t = 0.0
+	o.hit(1.0, true)
+	o.stun_t = 0.0
+	o.hit(1.0, true)
+	check(rival == 0 and o.errors == 1, "erreurs : un coup de rival ne compte pas, un accrochage compte une fois")
+	rc2.free()
+
+## Rien du décor ne barre la piste : rayons tirés dans le sens de la descente, à hauteur de pilote et de caméra.
+func unblocked(t: Track) -> void:
+	var rays := []
+	for s in range(24, int(t.course.finish_s) - 12, 4):
+		for x in [-0.8, -0.5, -0.2, 0.2, 0.5, 0.8]:
+			var d: float = x * t.half_width(s)
+			if t.course.obstacles.any(func(o): return absf(o[0] - s - 2.0) < 9.0 and absf(o[1] - d) < 7.0):
+				continue   # rocher ou sapin de la piste : voulu, et il s'esquive
+			for u in [2.6, 6.0]:
+				rays.append([t.point(s, x * t.half_width(s), u), t.point(s + 4, x * t.half_width(s + 4), u), s])
+	var bad := {}
+	var seen := 0
+	var skip := t.find_children("*", "MeshInstance3D", true, false)   # la neige et les falaises elles-mêmes
+	for m in main.world.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or m in skip or not m.is_visible_in_tree():
+			continue
+		var tm: TriangleMesh = null
+		var box: AABB = (m.global_transform * m.get_aabb()).grow(0.1)
+		var inv: Transform3D = m.global_transform.affine_inverse()
+		seen += 1
+		for q in rays:
+			if not box.intersects_segment(q[0], q[1]):
+				continue
+			if tm == null:
+				tm = m.mesh.generate_triangle_mesh()
+				if tm == null:
+					break
+			if not tm.intersect_segment(inv * q[0], inv * q[1]).is_empty():
+				bad[q[2]] = true
+	check(seen > 20 and bad.is_empty(), "décor : rien ne barre la piste (%d éléments examinés, %s)" % [seen, "libre" if bad.is_empty() else "bloquée à %s m" % str(bad.keys())])
 
 ## Vue arrière : tenue, la caméra regarde vers l'amont ; relâchée, elle revient aussitôt. Sans effet sur la conduite.
 func rear_view(r1: Racer, r2: Racer) -> void:
@@ -853,6 +972,24 @@ func avalanche(t: Track) -> void:
 		rc.avalanche.s = slow.s - gap
 		levels.append(hud.proximity())
 	check(levels == [0.0, 0.0, 0.5, 0.75, 1.0], "barre de proximité : vide à 120 m, à moitié à 60 m, pleine au contact %s" % str(levels))
+	# en pleine chute, le pilote reste bien visible dans l'image
+	var low := INF
+	for q in t.course.kickers:
+		slow.place_at(q[1] - 14.0, clampf((q[3] + q[4]) * 0.5, -t.half_width(q[1]) + 2.0, t.half_width(q[1]) - 2.0))
+		slow.vel = slow.fwd() * 50.0
+		rc.cams[0].first = true
+		for i in 120:
+			slow.tick(1.0 / 60.0, 0.0)
+			rc._cameras(1.0 / 60.0)
+			var cam: Camera3D = rc.cams[0].cam
+			var at := cam.global_transform.affine_inverse() * (slow.pos + Vector3.UP * 0.5)
+			low = minf(low, at.y / -at.z / tan(deg_to_rad(cam.fov * 0.5)))
+	check(low > -0.75, "caméra : en chute de falaise, le pilote ne descend pas sous %.0f %% de la demi-image" % (-low * 100.0))
+	slow.vel = Vector3.ZERO
+	slow.place_at(t.course.start_s, slow.d)
+	slow.errors = 0
+	slow.style = 0
+	slow.boost_t = 0.0
 	slow.s = t.course.start_s
 	rc.avalanche.s = -90.0
 	var n := 0
@@ -905,6 +1042,7 @@ func piste_tests(t: Track) -> void:
 		"tremblant": park(t)
 		"whistler":
 			main.slots.append({input = PlayerInput.new(-1), kind = 0, ready = true})
+			unblocked(t)
 			wild(t)
 			cliffs(t)
 			chase(t)

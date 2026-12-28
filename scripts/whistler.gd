@@ -74,16 +74,17 @@ func _peaks() -> void:
 		_mountain(Vector3(c.x, low, c.z) + d * rng.randf_range(2700.0, 3200.0), rng.randf_range(620, 860), (top - low) * rng.randf_range(0.80, 1.20), Color("8da0bd"), Color("c9d7ea"), 1.35, 9)
 
 ## La dent noire : un donjon de lave sur un grand dôme de neige, dans l'axe du premier plongeon.
+## Son dôme doit rester au-delà de l'arrivée : plus près, sa paroi coupait le bas de la piste.
 func _tusk() -> void:
 	var f := t.forward(95.0)
-	var p := t.center(95.0) + f * 1750.0
+	var p := t.center(95.0) + f * 2900.0
 	var low := t.cy[t.length - 1] - 90.0
-	var h := t.cy[0] - low
+	var h := (t.cy[0] - low) * 1.14
 	_use(Transform3D(Basis(), Vector3(p.x, low, p.z)))
-	_mountain(Vector3.ZERO, 1000.0, h * 1.02, ROCK, Color("e6eef8"), 1.15, 18)
-	k.loft([Vector3(-20, h * 0.86, 0), Vector3(-10, h * 1.02, 0), Vector3(6, h * 1.16, 0), Vector3(14, h * 1.27, 0)], [Vector2(150, 110), Vector2(96, 74), Vector2(66, 52), Vector2(26, 24)], 7, DARK.darkened(0.15), Vector3.FORWARD, 0.7)
-	k.loft([Vector3(-90, h * 0.86, 20), Vector3(-80, h * 1.0, 16), Vector3(-72, h * 1.09, 12)], [Vector2(70, 60), Vector2(44, 40), Vector2(14, 14)], 6, DARK, Vector3.FORWARD, 0.7)
-	k.ball(Vector3(-2, h * 1.165, 0), Vector3(60, 10, 46), SNOW, 4, 8)
+	_mountain(Vector3.ZERO, 1040.0, h * 1.02, ROCK, Color("e6eef8"), 1.15, 18)
+	k.loft([Vector3(-20, h * 0.86, 0), Vector3(-10, h * 1.02, 0), Vector3(6, h * 1.16, 0), Vector3(14, h * 1.27, 0)], [Vector2(240, 176), Vector2(154, 118), Vector2(106, 83), Vector2(42, 38)], 7, DARK.darkened(0.15), Vector3.FORWARD, 0.7)
+	k.loft([Vector3(-144, h * 0.86, 32), Vector3(-128, h * 1.0, 26), Vector3(-115, h * 1.09, 19)], [Vector2(112, 96), Vector2(70, 64), Vector2(22, 22)], 6, DARK, Vector3.FORWARD, 0.7)
+	k.ball(Vector3(-2, h * 1.165, 0), Vector3(96, 16, 74), SNOW, 4, 8)
 
 ## Le couloir : l'entonnoir se referme entre deux murailles de granit ; celle de droite est immense.
 func _chute() -> void:
@@ -216,7 +217,8 @@ func _trees() -> void:
 
 ## Bas de la montagne : gros chalets de rondins et télésiège.
 func _base() -> void:
-	_lift(_ground(1640.0, 48.0), _ground(2120.0, 42.0), chair(Color("d8262e")), 18, 11.0, 80.0, 2.6, Color("2b3f3a"), 3.0)
+	# tout droit le long du dernier plongeon : plus haut, la ligne couperait les virages au ras des têtes
+	_lift(_ground(1985.0, 46.0), _ground(2225.0, 44.0), chair(Color("d8262e")), 10, 11.0, 80.0, 2.6, Color("2b3f3a"), 3.0)
 	var e := t.length - 1.0
 	for q in [[-26.0, 30.0, 0.35], [24.0, 32.0, -0.3], [0.0, 44.0, 0.0]]:
 		_use(Transform3D(Basis(Vector3.UP, t.yaw_at(e) + q[2]), t.center(e) + t.forward(e) * q[1] + t.right(e) * q[0]))

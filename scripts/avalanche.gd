@@ -1,12 +1,15 @@
 class_name Avalanche
 extends Node3D
 ## Avalanche qui suit la course. Elle a son propre rythme et charge par vagues : une descente propre lui
-## échappe, chaque erreur la rapproche. Elle ne se laisse jamais distancer au point de disparaître.
+## échappe. À la première erreur du dernier, elle lui colle aux talons ; à la deuxième, elle l'emporte.
+## Elle ne se laisse jamais distancer au point de disparaître.
 
 const BITS := 60          # blocs qui roulent au pied du front
 const LOBES := 120        # volutes de poudreuse, de plus en plus hautes vers l'arrière
 const SEEN := 60.0        # menace visible à partir de cette distance, m
-const PACE := [0.815, 0.927, 0.99]   # rythme selon le niveau : facile, moyen, difficile
+const PACE := [0.83, 0.927, 0.935]   # rythme selon le niveau : facile, moyen, difficile
+const FATAL := 2          # nombre d'erreurs qui condamne un pilote
+const CLOSE := 30.0       # distance qu'elle garde après une première erreur, m
 const WARN := 2.0         # durée minimale de menace visible avant d'emporter quelqu'un, s
 
 var s := -90.0
@@ -70,17 +73,22 @@ func _multi(n: int, col: Color, rings: int, segs: int) -> MultiMeshInstance3D:
 	add_child(mi)
 	return mi
 
-## `last` : position du dernier encore en piste. `limit` : elle ne peut pas aller plus loin pour
+## `prey` : le dernier encore en piste. `limit` : elle ne peut pas aller plus loin pour
 ## l'instant, car quelqu'un vient tout juste de la voir arriver.
-func advance(dt: float, last: float, time: float, limit := INF) -> void:
+func advance(dt: float, prey: Racer, time: float, limit := INF) -> void:
 	_t += dt
 	if time < _delay:
 		return
 	var steep := clampf(0.56 + 1.15 * _track.grade_at(maxf(0.0, s)), 0.65, 1.25)   # elle dévale plus vite dans le raide
 	var want := _speed * steep + _surge * maxf(0.0, sin(time * 0.75))
-	if last < INF:
-		want += clampf((last - s - _gap) * 1.2, 0.0, 24.0)   # jamais hors course, mais sans élan qui la ferait dépasser
-	v = move_toward(v, want, 30.0 * dt)
+	if prey:
+		var gap := prey.s - s
+		want += clampf((gap - _gap) * 1.2, 0.0, 30.0)   # jamais hors course, mais sans élan qui la ferait dépasser
+		if prey.errors >= FATAL:
+			want = maxf(want, prey.speed() + 20.0)
+		elif prey.errors > 0:
+			want = maxf(want, prey.speed() + clampf((gap - CLOSE) * 0.9, -4.0, 14.0))
+	v = move_toward(v, want, (60.0 if prey and prey.errors >= FATAL else 30.0) * dt)
 	var to := minf(s + v * dt, _track.course.finish_s - 25.0)   # elle meurt juste avant l'arrivée
 	s = maxf(s, minf(to, limit))
 	if _bits:
