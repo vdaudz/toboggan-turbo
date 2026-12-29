@@ -1,14 +1,15 @@
 class_name Avalanche
 extends Node3D
 ## Avalanche qui suit la course. Elle a son propre rythme et charge par vagues : une descente propre lui
-## échappe, un retardataire non. Une erreur ne coûte que le temps perdu, jusqu'à la quatrième : là, elle
+## échappe (sauf en difficile, où il faut aussi de l'élan), un retardataire non. Une erreur ne coûte que le temps perdu, jusqu'à la quatrième : là, elle
 ## colle aux talons du dernier.
 ## Elle ne se laisse jamais distancer au point de disparaître.
 
 const BITS := 60          # blocs qui roulent au pied du front
 const LOBES := 120        # volutes de poudreuse, de plus en plus hautes vers l'arrière
 const SEEN := 60.0        # menace visible à partir de cette distance, m
-const PACE := [0.83, 0.927, 0.935]   # rythme selon le niveau : facile, moyen, difficile
+const PACE := [43.0 / 47.0, 1.0, 52.0 / 47.0]   # rythme selon le niveau : 43, 47 et 52 m/s à Whistler
+const GRACE := [10.0, 8.0, 5.0]   # répit après une erreur selon le niveau, s : elle reste à 12 m au moins
 const FATAL := 4          # nombre d'erreurs qui la lance aux trousses d'un pilote
 const CLOSE := 30.0       # distance à laquelle elle revient alors, m
 const WARN := 2.0         # durée minimale de menace visible avant d'emporter quelqu'un, s
@@ -19,6 +20,7 @@ var _track: Track
 var _speed := 40.0      # rythme de croisière, m/s
 var _gap := 95.0        # au-delà de cette distance du dernier, elle accélère
 var _delay := 2.0
+var grace := 8.0
 var _surge := 0.0       # vitesse de plus au sommet d'une vague, m/s
 var _bits: MultiMeshInstance3D
 var _lobes: MultiMeshInstance3D
@@ -33,6 +35,7 @@ func setup(track: Track, level: int, quiet: bool) -> void:
 	_speed = c.speed * PACE[level]
 	_gap = c.gap
 	_delay = c.delay
+	grace = GRACE[level]
 	_surge = c.get("surge", 0.0)
 	visible = false
 	if quiet and DisplayServer.get_name() == "headless":   # simulations : aucun rendu

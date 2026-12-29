@@ -254,7 +254,7 @@ func _chase(dt: float) -> void:
 		r.threat = r.threat + dt if avalanche.s > 0.0 and r.s - avalanche.s < Avalanche.SEEN + 2.0 else 0.0
 		if r.threat < Avalanche.WARN:
 			limit = minf(limit, r.s - Avalanche.SEEN * (1.0 - r.threat / Avalanche.WARN))
-		if r.errors < Avalanche.FATAL and r.sorry():   # juste après une erreur, un répit : la vague lui souffle dans le cou
+		if r.errors < Avalanche.FATAL and r.sorry(avalanche.grace):   # juste après une erreur, un répit : la vague lui souffle dans le cou
 			limit = minf(limit, r.s - 12.0)
 	avalanche.advance(dt, prey, time, limit)
 	for r in racers:

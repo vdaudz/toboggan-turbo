@@ -321,9 +321,9 @@ func hit(sev: float, own := false) -> bool:
 	event.emit("hit", self, sev)
 	return true
 
-## Vient-il tout juste de faire une erreur ?
-func sorry() -> bool:
-	return _t - error_t < 8.0
+## A-t-il fait une erreur il y a moins de `span` secondes ?
+func sorry(span: float) -> bool:
+	return errors > 0 and _t - error_t < span
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt

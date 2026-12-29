@@ -108,7 +108,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Vitesse, virage, poids, drift des traîneaux | `scripts/racer.gd` → `STATS` |
 | Tracé, plongeons, glace, bonus cachés, obstacles d'une piste | `scripts/course_<piste>.gd` ; champs expliqués dans `scripts/course.gd` |
 | Ajouter une piste | Nouveau `course_*.gd` (tracé) et sa classe de décor, puis `scripts/courses.gd` ; `python3 tools/plan.py` vérifie qu'elle ne se croise pas |
-| Avalanche : vitesse, distance, délai, force des vagues | `scripts/course_whistler.gd` → `avalanche` ; rythme par niveau et nombre d'erreurs avant qu'elle fonce : `scripts/avalanche.gd` → `PACE`, `FATAL` |
+| Avalanche : vitesse, distance, délai, force des vagues | `scripts/course_whistler.gd` → `avalanche` ; rythme et répit par niveau, nombre d'erreurs avant qu'elle fonce : `scripts/avalanche.gd` → `PACE`, `GRACE`, `FATAL` |
 | Durée des vols de falaise | `scripts/racer.gd` → `CLIFF_MAX` ; hauteurs : `scripts/course_whistler.gd` → `kickers` |
 | Whistler : vitesse de chaque bolide dans la poudreuse | `scripts/course_whistler.gd` → `floats` |
 | Hors-piste : relief, falaises naturelles (`"drop"`), fin de la zone | `scripts/course_whistler.gd` → `relief()`, `kickers`, `wild_b` |

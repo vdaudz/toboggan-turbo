@@ -77,8 +77,9 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 
 ### Avalanche (Whistler)
 * Elle suit la course. Le pilote rattrapé est **éliminé** : classé dernier, il regarde le meneur jusqu'à la fin.
-* **C'est la lenteur qui condamne.** Les trois premières erreurs ne coûtent que le temps perdu, avec un répit de 8 s où elle reste à 12 m au moins. À la **quatrième**, elle colle aux talons et le répit disparaît, sans freiner le traîneau. Une erreur, c'est percuter un obstacle ou rater une figure ; le coup d'un rival ne compte pas.
-* Elle emporte environ 4 CPU moyens sur 10 quand ils courent entre eux. Une descente propre lui échappe.
+* **C'est la lenteur qui condamne.** Les trois premières erreurs ne coûtent que le temps perdu, avec un répit (10 s en facile, 8 s en moyen, 5 s en difficile) où elle reste à 12 m au moins. À la **quatrième**, elle colle aux talons et le répit disparaît, sans freiner le traîneau. Une erreur, c'est percuter un obstacle ou rater une figure ; le coup d'un rival ne compte pas.
+* Elle emporte environ 4 CPU moyens sur 10 quand ils courent entre eux. Une descente propre lui échappe en facile et en moyen ; en difficile, il faut aussi un bolide rapide ou de l'élan (figures, bonus, drifts).
+* Vitesse de croisière selon le niveau : **43, 47 et 52 m/s**.
 * On la voit venir : une **barre de proximité** se remplit, puis un **miroir** s'ouvre à moins de 60 m, avec alerte et tremblement.
 
 ---
