@@ -13,7 +13,7 @@ func build() -> void:
 		k = MeshKit.new(0.03)
 		g = MeshKit.new(0.0)
 		f.call()
-		root.add_child(k.node())
+		root.add_child(k.fixed())
 		if not g.v.is_empty():
 			root.add_child(g.node(true, false))
 	_lit_firs()
@@ -562,7 +562,7 @@ static func _structures(t: Track) -> Node3D:
 		k.box(Vector3(mx - span * 0.42 + i * span * 0.105, 12.9, 2.4), Vector3(1.3, 1.1, 0.8), STONE.lightened(0.08), Vector2.ONE, SNOW)
 	for x in [-w - 1.0, rx - 2.0]:   # coins de l'arche
 		k.box(Vector3(x + (0.9 if x < 0 else -0.9), 8.9, 0), Vector3(2.2, 1.6, 5.4), STONE.darkened(0.05), Vector2(1, 1))
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 	return root
 
 ## Chute Montmorency gelée : orgues de glace de chaque côté du méga plongeon.
@@ -589,7 +589,7 @@ static func _montmorency(root: Node3D, t: Track) -> void:
 	k.box(Vector3(0, 8.2, 0), Vector3(w * 2.0 + 1.6, 2.2, 0.7), Color("2468c9"))
 	k.box(Vector3(0, 9.45, 0), Vector3(w * 2.0 + 2.0, 0.4, 1.0), SNOW)
 	Decor._label(root, k.xf * Transform3D(Basis(), Vector3(0, 8.2, 0.38)), "CHUTE MONTMORENCY", 1.55, Color.WHITE)
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 
 ## Tunnel de glace, éclairé par des anneaux lumineux.
 static func _tunnel(root: Node3D, t: Track) -> void:
@@ -622,7 +622,7 @@ static func _tunnel(root: Node3D, t: Track) -> void:
 		for i in n + 1:
 			ring.append(P.call(CourseQuebec.TUNNEL_A + 4.0 + q * 8.0, i, -0.25))
 		g.tube(ring, 0.13, cols[q % 4], 5)
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 	root.add_child(g.node(true, false))
 
 static func _lights(root: Node3D, t: Track) -> void:
@@ -644,7 +644,7 @@ static func _lights(root: Node3D, t: Track) -> void:
 			var q := PI * i / 24.0
 			g.ball(Vector3(-cos(q) * (w - 0.35), sin(q) * 7.85 - 0.5, 0.0), Vector3.ONE * 0.24, cols[(i + a) % 5], 3, 6)
 	root.add_child(g.node(true, false))
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 
 static func _signs(root: Node3D, t: Track) -> void:
 	Decor._label(root, Decor._frame(t, CourseQuebec.TUNNEL_A) * Transform3D(Basis(), Vector3(0, 9.35, 0.6)), "HÔTEL DE GLACE", 1.5, Color("1d3a63"))

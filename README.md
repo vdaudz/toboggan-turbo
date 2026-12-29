@@ -126,6 +126,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Modèles des traîneaux | `scripts/sled_models.gd` |
 | Pilotes : casques, manteaux, gants, bottes, couleurs | `scripts/rider_parts.gd` |
 | Décor | `scripts/quebec.gd`, `montreal.gd`, `charlevoix.gd`, `tremblant.gd`, `whistler.gd` ; outils communs dans `scenery.gd` et `decor.gd` |
+| Grain et relief des surfaces : échelle, intensité, brillance, teinte | `materials/piste.tres`, `terrain.tres`, `muret.tres` (neige et glace), `decor.tres` (pierre, bâtiments) : ouvrir dans l'inspecteur ; bruit partagé dans `shaders/relief.gdshaderinc` |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Sons et musique (synthétisés) | `tools/gen_audio.py` |
 

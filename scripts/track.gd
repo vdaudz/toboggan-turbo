@@ -248,8 +248,7 @@ func terrain_y(x: float, z: float) -> float:
 # ---------------------------------------------------------------- rendu
 
 func build_meshes() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/track.gdshader")
+	var mat: ShaderMaterial = preload("res://materials/piste.tres").duplicate()   # wild_b change d'une piste à l'autre
 	mat.set_shader_parameter("wild_b", course.wild_b)
 	for i in range(0, length - 1, 95):
 		var hi := mini(i + 95, length - 1)
@@ -476,7 +475,7 @@ func _cliff(q: Array, mat: Material) -> Node3D:
 		k.cyl(p, p + Vector3(0, 2.6, 0), 0.06, 0.05, 5, Color("f07a24"))
 		for z in [-1.0, 1.0]:
 			k.tri(p + Vector3(0, 2.6, 0), p + Vector3(0, 1.8, 0), p + Vector3(0, 2.2, 0) + right(e) * 1.1, Color("e5322d"), p + f * z + Vector3(0, 2.2, 0))
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 	return root
 
 ## Falaise naturelle : la neige file jusqu'au bord irrégulier d'une barre rocheuse, puis plus rien.
@@ -546,7 +545,7 @@ func _drop(q: Array, mat: Material) -> Node3D:
 		k.quad(mid[j], mid[j + 1], top[j + 1], top[j], c if low else c.lightened(0.10), (mid[j] + top[j + 1]) * 0.5 + into)
 		var out := forward(q[1]) * 0.35 - Vector3.UP * 0.35   # neige soufflée qui déborde à peine
 		k.quad(top[j], top[j + 1], top[j + 1] + out, top[j] + out, snow, (top[j] + top[j + 1]) * 0.5 + into)
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 	return root
 
 ## Module de snowpark : longue boîte colorée, entrée en pente douce, dessus lisse.
@@ -616,7 +615,8 @@ func _apron(mat: Material) -> void:
 func _walls() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var k := MeshKit.new(0.035)
+	var k := MeshKit.new(0.035)      # pierre
+	var berm := MeshKit.new(0.035)   # murets de neige ou de glace
 	var icy := course.berm == "ice"
 	var deep := Color("4aaedb") if icy else Color("c3d8ea")
 	var mid := Color("8fd6ee") if icy else Color("dbe8f3")
@@ -662,12 +662,13 @@ func _walls() -> void:
 				k.quad(m1, o1, o1 + u, m1 + u, stone, rr)
 				k.quad(m0 + u, m1 + u, o1 + u, o0 + u, snow, rr)
 			else:
-				k.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, m1h), P.call(s0, 0.12, m0h), deep, ref)
-				k.quad(P.call(s0, 0.12, m0h), P.call(s1, 0.12, m1h), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
-				k.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + cap1), P.call(s0, 0.9, top_prev + cap0), snow, ref)
-				k.quad(P.call(s0, 0.9, top_prev + cap0), P.call(s1, 0.9, top + cap1), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
-				k.quad(P.call(s0, 3.2, top_prev - 0.3), P.call(s1, 3.2, top - 0.3), P.call(s1, 9.5, -5.0), P.call(s0, 9.5, -5.0), snow.darkened(0.03), ref)
+				berm.quad(P.call(s0, 0.0, -0.3), P.call(s1, 0.0, -0.3), P.call(s1, 0.12, m1h), P.call(s0, 0.12, m0h), deep, ref)
+				berm.quad(P.call(s0, 0.12, m0h), P.call(s1, 0.12, m1h), P.call(s1, 0.2, top), P.call(s0, 0.2, top_prev), mid, ref)
+				berm.quad(P.call(s0, 0.2, top_prev), P.call(s1, 0.2, top), P.call(s1, 0.9, top + cap1), P.call(s0, 0.9, top_prev + cap0), snow, ref)
+				berm.quad(P.call(s0, 0.9, top_prev + cap0), P.call(s1, 0.9, top + cap1), P.call(s1, 3.2, top - 0.3), P.call(s0, 3.2, top_prev - 0.3), snow, ref)
+				berm.quad(P.call(s0, 3.2, top_prev - 0.3), P.call(s1, 3.2, top - 0.3), P.call(s1, 9.5, -5.0), P.call(s0, 9.5, -5.0), snow.darkened(0.03), ref)
 			top_prev = top
+	add_child(berm.fixed(MeshKit.MURET))
 	# parement de pierre entre la piste et le raccourci
 	for i in range(int(course.ramp_a), int(course.ramp_b)):
 		var a := float(i)
@@ -692,7 +693,8 @@ func _walls() -> void:
 			k.box(Vector3.ZERO, Vector3(0.35, 0.35, 1.3), Color("eef5fb"))
 			k.xf = Transform3D.IDENTITY
 	if course.ramp_b < 0.0:
-		add_child(k.node())
+		if not k.v.is_empty():
+			add_child(k.fixed())
 		return
 	# bout du rempart
 	var e := course.ramp_b - 0.02
@@ -701,7 +703,7 @@ func _walls() -> void:
 	var r := point(e, w + RAMP_W)
 	k.quad(l, r, r - Vector3(0, RAMP_H + 1, 0), l - Vector3(0, RAMP_H + 1, 0), stone, l - forward(e) * 4)
 	k.tube([l, r], 0.12, Color("f2b52a"))
-	add_child(k.node())
+	add_child(k.fixed())
 
 func _terrain() -> void:
 	var lo := Vector2(1e9, 1e9)
@@ -733,4 +735,4 @@ func _terrain() -> void:
 			for t in [[a, b, d], [b, e, d]]:
 				var nn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
 				k.tri(t[0], t[1], t[2], snow if absf(nn.y) > 0.80 else snow.lerp(rock, clampf((0.80 - absf(nn.y)) * 1.6, 0.0, 0.55)), (t[0] + t[1] + t[2]) / 3.0 - Vector3(0, 50, 0))
-	add_child(k.node(false, false))
+	add_child(k.fixed(MeshKit.TERRAIN, false))
