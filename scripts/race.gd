@@ -254,7 +254,7 @@ func _chase(dt: float) -> void:
 		r.threat = r.threat + dt if avalanche.s > 0.0 and r.s - avalanche.s < Avalanche.SEEN + 2.0 else 0.0
 		if r.threat < Avalanche.WARN:
 			limit = minf(limit, r.s - Avalanche.SEEN * (1.0 - r.threat / Avalanche.WARN))
-		if r.errors < Avalanche.FATAL and r.sorry():   # une première erreur ne tue pas : la vague lui souffle dans le cou
+		if r.errors < Avalanche.FATAL and r.sorry(avalanche.grace):   # juste après une erreur, un répit : la vague lui souffle dans le cou
 			limit = minf(limit, r.s - 12.0)
 	avalanche.advance(dt, prey, time, limit)
 	for r in racers:
@@ -263,10 +263,12 @@ func _chase(dt: float) -> void:
 		var gap := r.s - avalanche.s
 		if r.errors > r.told and r._t - r.error_t > 0.8:   # après « OUPS ! » ou « CHUTE ! »
 			r.told = r.errors
-			if r.errors < Avalanche.FATAL:
-				_popup(r, "1 ERREUR : ELLE SE RAPPROCHE !", Color("ffb45c"), 1.6)
+			if r.errors < Avalanche.FATAL - 1:
+				_popup(r, "%d ERREUR%s : TU PERDS DU TERRAIN !" % [r.errors, "S" if r.errors > 1 else ""], Color("ffb45c"), 1.6)
+			elif r.errors < Avalanche.FATAL:
+				_popup(r, "%d ERREURS : PLUS DROIT À L'ERREUR !" % r.errors, Color("ff8a4a"), 1.8)
 			elif r.errors == Avalanche.FATAL:
-				_popup(r, "2 ERREURS : ELLE EST SUR TOI !", Color("ff5a4a"), 2.0)
+				_popup(r, "%d ERREURS : ELLE EST SUR TOI !" % r.errors, Color("ff5a4a"), 2.0)
 		if gap <= 0.0:
 			_eliminate(r)
 		elif gap < 38.0:

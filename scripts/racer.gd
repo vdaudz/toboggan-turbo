@@ -13,7 +13,6 @@ const AIR_G := 18.0
 const LIFT := 0.0046          # vitesse d'envol sur une crête = LIFT x v² (la vitesse décide)
 const AIR_MAX := 1.5         # durée maximale visée d'un vol, en s
 const CLIFF_MAX := 1.8       # même chose du haut d'une falaise naturelle
-const SNOWED := 0.85         # avalanche : vitesse gardée après l'erreur de trop, le traîneau plein de neige
 const BRINK := 1.5           # le sol se dérobe d'au moins autant en une image : bord de falaise, m
 const POP := 3.0              # coup de pouce du bouton A juste avant la lèvre, m/s
 const PIPE_MIN := 4.5         # vitesse latérale minimale pour décoller du haut d'une paroi, m/s
@@ -322,9 +321,9 @@ func hit(sev: float, own := false) -> bool:
 	event.emit("hit", self, sev)
 	return true
 
-## Vient-il tout juste de faire une erreur ?
-func sorry() -> bool:
-	return _t - error_t < 8.0
+## A-t-il fait une erreur il y a moins de `span` secondes ?
+func sorry(span: float) -> bool:
+	return errors > 0 and _t - error_t < span
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
@@ -424,8 +423,6 @@ func tick(dt: float, lead_s: float) -> void:
 			vt *= 0.45
 		if slow_t > 0.0:
 			vt *= 0.6
-		if errors >= Avalanche.FATAL and not finished and not track.course.avalanche.is_empty():
-			vt *= SNOWED   # condamné : il se fait dépasser, puis emporter
 		var tired := track.course.push_a > 0.0 and not finished and s > track.course.push_a and s < track.course.push_b
 		if tired:
 			vt = _push_zone(vt)

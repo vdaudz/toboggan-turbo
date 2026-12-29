@@ -916,7 +916,7 @@ func _leap(t: Track, kind: int, s: float, d: float, v: float, stick: float) -> D
 	rc.free()
 	return out
 
-## L'avalanche emporte environ un pilote moyen sur deux ; une descente propre lui échappe à tout niveau.
+## L'avalanche emporte environ quatre pilotes moyens sur dix ; une descente propre lui échappe en facile et en moyen.
 func chase(t: Track) -> void:
 	var out := 0
 	var n := 8
@@ -958,16 +958,18 @@ func chase(t: Track) -> void:
 				near = minf(near, r.s - rc.avalanche.s)
 			safe += 0 if r.out else 1
 			rc.free()
-		check(safe == NK, "avalanche, niveau %s : une descente propre lui échappe (au plus près %.0f m)" % [AiDriver.LEVELS[lv], near])
+		if lv < 2:
+			check(safe == NK, "avalanche, niveau %s : une descente propre lui échappe (au plus près %.0f m)" % [AiDriver.LEVELS[lv], near])
+		else:   # sans élan de figure ni bonus, seuls les bolides rapides s'en tirent
+			check(safe >= 2 and safe < NK, "avalanche, niveau %s : une descente propre mais sans élan ne suffit pas toujours (%d bolides sur %d)" % [AiDriver.LEVELS[lv], safe, NK])
 
-## Une erreur se paie d'une grosse frayeur ; la deuxième est fatale, à tout niveau.
+## Une à trois erreurs ne coûtent que le temps perdu (en difficile, c'est souvent déjà trop) ; à la quatrième, elle colle aux talons, sans freiner le traîneau.
 func mistakes(t: Track) -> void:
+	const SPOTS := [400.0, 750.0, 1100.0, 1400.0]
 	for lv in 3:
-		var once := 0
-		var twice := 0
-		var late := 0.0
+		var safe := [0, 0, 0, 0]   # rescapés après 1, 2, 3 et 4 chutes complètes, sinon sans faute
 		for k in NK:
-			for at in [[600.0], [1330.0], [600.0, 1330.0]]:
+			for n in range(1, 5):
 				var rc := Race.new()
 				rc.silent = true
 				rc.set_process(false)
@@ -981,25 +983,69 @@ func mistakes(t: Track) -> void:
 				rc.drivers[r].trickster = 0.0
 				for m in rc.obstacles:
 					m.up = false
-				var left: Array = at.duplicate()
+				var left := SPOTS.slice(0, n)
 				var g := 0
-				var since := 0.0
 				while not r.finished and g < 60 * 90:
 					rc.step(1.0 / 60.0)
 					g += 1
-					since += 1.0 / 60.0
 					if not left.is_empty() and r.s > left[0]:
 						left.pop_front()
 						r.hit(1.0, true)
-						since = 0.0
-				if at.size() == 1:
-					once += 0 if r.out else 1
-				elif r.out and left.is_empty():
-					twice += 1
-					late = maxf(late, since)
+				safe[n - 1] += 0 if r.out else 1
 				rc.free()
-		check(once == NK * 2, "avalanche, niveau %s : une seule erreur se rattrape (%d fois sur %d)" % [AiDriver.LEVELS[lv], once, NK * 2])
-		check(twice == NK, "avalanche, niveau %s : deux erreurs, emporté en %.1f s au plus (%d bolides sur %d)" % [AiDriver.LEVELS[lv], late, twice, NK])
+		var few: int = safe[0] + safe[1] + safe[2]
+		if lv < 2:
+			check(few >= NK * 3 * 0.85, "avalanche, niveau %s : une à trois chutes se rattrapent (%d fois sur %d)" % [AiDriver.LEVELS[lv], few, NK * 3])
+		else:   # 52 m/s, choix de l'auteur : chaque chute s'y paie cher, sans être fatale à tout coup
+			check(few >= 3 and few <= NK * 2, "avalanche, niveau %s : une à trois chutes pardonnent rarement (%d fois sur %d)" % [AiDriver.LEVELS[lv], few, NK * 3])
+		if lv > 0:
+			check(safe[3] <= 2, "avalanche, niveau %s : la quatrième est presque toujours de trop (%d rescapés sur %d)" % [AiDriver.LEVELS[lv], safe[3], NK])
+	# répit : elle ne passe pas les 12 m tant qu'il dure, puis reprend sa course
+	var rests := []
+	for lv in 3:
+		var rc3 := Race.new()
+		rc3.silent = true
+		rc3.set_process(false)
+		main.world.add_child(rc3)
+		rc3.setup(t, [{kind = 0, input = null}], 4, lv)
+		var o3: Racer = rc3.racers[0]
+		o3.place_at(700.0, 0.0)   # à l'arrêt : seul le répit la retient
+		rc3.time = 10.0
+		rc3.avalanche.s = 685.0
+		o3.threat = 9.0
+		o3.errors = 1
+		o3.error_t = o3._t
+		var held := 0.0
+		while not o3.out and held < 20.0:
+			o3._t += 1.0 / 60.0
+			rc3._chase(1.0 / 60.0)
+			if o3.s - rc3.avalanche.s >= 11.99:
+				held += 1.0 / 60.0
+		rests.append(snappedf(held, 0.1))
+		rc3.free()
+	check(absf(rests[0] - 10.0) < 0.15 and absf(rests[1] - 8.0) < 0.15 and absf(rests[2] - 5.0) < 0.15, "avalanche : répit après une erreur de %s s selon le niveau" % str(rests))
+	# à avance égale, le nombre d'erreurs ne change rien avant la quatrième
+	var rc1 := _race(t, [0])
+	var p: Racer = rc1.racers[0]
+	var pace := []
+	var sled := []
+	for n in 5:
+		p.place_at(700.0, 0.0)
+		p.vel = p.fwd() * 45.0
+		p.errors = n
+		rc1.avalanche.s = 640.0
+		rc1.avalanche.v = 40.0
+		rc1.avalanche._speed = 20.0   # rythme lent : c'est la poursuite qu'on mesure
+		for i in 60:
+			rc1.avalanche.advance(1.0 / 60.0, p, 10.0)
+		pace.append(rc1.avalanche.s)
+		p.locked = false
+		for i in 60:
+			p.tick(1.0 / 60.0, p.s)
+		sled.append(p.speed())
+	check(pace[0] == pace[1] and pace[0] == pace[2] and pace[0] == pace[3] and pace[4] > pace[0] + 3.0, "avalanche : même rythme de 0 à 3 erreurs, %.0f m de plus par seconde à la quatrième" % (pace[4] - pace[0]))
+	check(absf(sled[4] - sled[0]) < 0.01, "avalanche : la quatrième erreur ne freine pas le traîneau")
+	rc1.free()
 	# le coup d'un rival n'est pas une erreur ; un même accrochage ne compte qu'une fois
 	var rc2 := _race(t, [0])
 	var o: Racer = rc2.racers[0]
