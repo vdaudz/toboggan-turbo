@@ -60,6 +60,7 @@ static func obstacle(kind: String, sd := 0) -> Node3D:
 				k.loft([p - Vector3.UP * 3.0, p + Vector3.UP * h * 0.45, p + tilt + Vector3.UP * h * 0.85, p + tilt * 1.4 + Vector3.UP * h], [r * 1.25, r, r * 0.8, r * 0.4], 6, c.lerp(c.darkened(0.35), rng.randf()), Vector3.FORWARD, 0.8)
 				k.ball(p + tilt * 1.3 + Vector3.UP * h * 0.95, Vector3(r * 0.66, r * 0.3, r * 0.66), SNOW, 3, 6)
 			k.ball(Vector3(0, -0.5, 0.8), Vector3(5.2, 1.5, 5.0), SNOW, 4, 10)
+			return k.fixed()
 		_:   # rocher coiffé de neige
 			var c := Color("6d7480").lerp(Color("59606d"), rng.randf())
 			for i in 3:
@@ -69,6 +70,7 @@ static func obstacle(kind: String, sd := 0) -> Node3D:
 				var h := r * rng.randf_range(1.2, 1.6)
 				k.ball(p, Vector3(r, h, r), c.lightened(rng.randf() * 0.08), 4, 6, -0.3)
 				k.ball(p + Vector3(0, 0.1, 0), Vector3(r * 0.92, h * 0.98, r * 0.92), SNOW, 3, 6, 0.55)
+			return k.fixed()
 	return k.node()
 
 ## Bonus posé dans le décor : l'objet lui-même, dans un anneau de glace.
@@ -245,7 +247,7 @@ static func forest(root: Node3D, t: Track, o := {}) -> void:
 	var rk := MeshKit.new(0.05)
 	rk.ball(Vector3.ZERO, Vector3.ONE, Color("77808c"), 4, 6, -0.4)
 	rk.ball(Vector3(0, 0.12, 0), Vector3(0.93, 0.97, 0.93), SNOW, 3, 6, 0.42)
-	_multi(root, rk.build(), rocks)
+	_multi(root, rk.build(), rocks).material_override = MeshKit.DECOR
 	var a := _fir_mesh(true)
 	var b := _fir_mesh(false)
 	# loin de la caméra : sapins simplifiés et sans ombre (4 vues à dessiner en écran partagé)
@@ -350,7 +352,7 @@ static func start_deck(root: Node3D, t: Track) -> void:
 		k.xf = _frame(t, 4.0 + i * 9.0)
 		for x in [-10.6, 10.6]:
 			k.cyl(Vector3(x, -12, 0), Vector3(x * 0.98, 0.2, 0), 0.35, 0.3, 5, wood.darkened(0.25))
-	root.add_child(k.node())
+	root.add_child(k.fixed())
 
 ## Arche d'arrivée gonflable et matelas de sécurité.
 static func finish_arch(root: Node3D, t: Track, col := Color("2468c9")) -> void:

@@ -205,7 +205,7 @@ func _city() -> void:
 		xfs[v].append(Transform3D(b, p))
 		cols[v].append(PASTEL[rng.randi() % PASTEL.size()] if town else BRICKS[rng.randi() % BRICKS.size()].lerp(Color("c9b7ae"), 0.35))
 	for v in 4:
-		_scatter(meshes[v], xfs[v], cols[v], 0.0, false)
+		_scatter(meshes[v], xfs[v], cols[v], 0.0, false, MeshKit.DECOR)
 
 # ------------------------------------------------------------ Vieux-Port
 

@@ -10,6 +10,11 @@ var xf := Transform3D.IDENTITY
 var jitter := 0.03
 var _rng := RandomNumberGenerator.new()
 
+# décor fixe : grain et relief, réglables dans l'inspecteur (materials/)
+const DECOR: ShaderMaterial = preload("res://materials/decor.tres")
+const MURET: ShaderMaterial = preload("res://materials/muret.tres")
+const TERRAIN: ShaderMaterial = preload("res://materials/terrain.tres")
+
 static var _mat: StandardMaterial3D
 static var _glow: StandardMaterial3D
 
@@ -283,6 +288,12 @@ func build() -> ArrayMesh:
 
 func node(glow := false, shadow := true) -> MeshInstance3D:
 	return wrap_mesh(build(), glow, shadow)
+
+## Pièce qui ne bougera jamais : matière avec grain et relief (projetée depuis le monde, elle glisserait sur un objet mobile).
+func fixed(mat: Material = DECOR, shadow := true) -> MeshInstance3D:
+	var mi := node(false, shadow)
+	mi.material_override = mat
+	return mi
 
 static func wrap_mesh(mesh: Mesh, glow := false, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

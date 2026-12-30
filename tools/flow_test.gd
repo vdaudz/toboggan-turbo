@@ -1216,6 +1216,39 @@ func piste_tests(t: Track) -> void:
 			alpine(t)
 			avalanche(t)
 
+## Le grain est projeté depuis le monde : il glisserait sur un objet qui bouge.
+func surfaces() -> void:
+	await frames(1)   # les courses des essais précédents finissent de disparaître
+	var at := {}
+	for n: GeometryInstance3D in main.world.find_children("*", "GeometryInstance3D", true, false):
+		if n.material_override in [MeshKit.DECOR, MeshKit.MURET, MeshKit.TERRAIN]:
+			at[n] = _places(n)
+	await frames(30)
+	var sliding := at.keys().filter(func(n): return is_instance_valid(n) and at[n] != _places(n))
+	check(at.size() > 4 and sliding.is_empty(), "relief : %d pièces de décor, %d mobile(s)" % [at.size(), sliding.size()])
+
+func _places(n: GeometryInstance3D) -> Array:
+	var out := [n.global_transform]
+	if n is MultiMeshInstance3D:
+		out.append(n.multimesh.buffer)
+	return out
+
+## Réglages du relief : tous dans l'inspecteur avec des bornes, 4 octaves au plus, aucun nom périmé dans les matériaux.
+func relief_settings() -> void:
+	const KEYS := ["noise_scale", "octaves", "gain", "relief", "roughness_contrast", "tint", "tint_strength", "blend_sharpness", "fade_distance"]
+	for f in ["piste", "terrain", "muret", "decor"]:
+		var m: ShaderMaterial = load("res://materials/%s.tres" % f)
+		var hints := {}
+		for u in m.shader.get_shader_uniform_list():
+			hints[u.name] = u.hint
+		var free := KEYS.filter(func(k): return hints.get(k, PROPERTY_HINT_NONE) != (PROPERTY_HINT_COLOR_NO_ALPHA if k == "tint" else PROPERTY_HINT_RANGE))
+		var stale := []
+		for l in FileAccess.get_file_as_string("res://materials/%s.tres" % f).split("\n"):
+			if l.begins_with("shader_parameter/") and not hints.has(l.get_slice(" ", 0).trim_prefix("shader_parameter/")):
+				stale.append(l)
+		var oct: int = m.get_shader_parameter("octaves")
+		check(free.is_empty() and stale.is_empty() and oct >= 1 and oct <= 4, "matériau %s : réglages bornés, %d octaves %s" % [f, oct, free + stale if free + stale else ""])
+
 ## Écran de choix : survol, retour au titre, difficulté inchangée, puis bolides.
 func choose_piste() -> void:
 	await tap(KEY_SPACE)
@@ -1238,9 +1271,11 @@ func _ready() -> void:
 	main.devices[0] = PlayerInput.new(0)
 	if Courses.from_args() > 0:
 		piste_tests(main.track)
+		await surfaces()
 		_end()
 		return
 	shape(main.track)
+	relief_settings()
 	pickups_reachable(main.track)
 	ice_boosts(main.track)
 	no_bounce(main.track)
@@ -1258,6 +1293,7 @@ func _ready() -> void:
 	can_can()
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
+	await surfaces()
 	await choose_piste()
 	await tap(KEY_SPACE)
 	check(main.state == main.SELECT and main.slots.size() == 1 and main.track.course.id == "quebec", "piste choisie, J1 choisit son bolide")

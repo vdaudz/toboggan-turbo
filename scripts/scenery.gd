@@ -302,7 +302,7 @@ func _parts(list: Array) -> void:
 
 func _flush() -> void:
 	if not k.v.is_empty():
-		root.add_child(k.node())
+		root.add_child(k.fixed())
 	if not g.v.is_empty():
 		root.add_child(g.node(true, false))
 	k = MeshKit.new(0.03)
@@ -403,10 +403,12 @@ func _block(p: Vector3, sz: Vector3, col: Color, cols: int, rows: int, share := 
 	g.xf = o
 
 ## Rangée d'objets multiples avec teinte.
-func _scatter(mesh: Mesh, xfs: Array, cols := [], far := 0.0, shadow := true) -> MultiMeshInstance3D:
+func _scatter(mesh: Mesh, xfs: Array, cols := [], far := 0.0, shadow := true, mat: Material = null) -> MultiMeshInstance3D:
 	if xfs.is_empty():
 		return null
 	var m := Decor._multi(root, mesh, xfs, cols)
+	if mat:
+		m.material_override = mat
 	if far > 0.0:
 		m.visibility_range_end = far
 	if not shadow:
