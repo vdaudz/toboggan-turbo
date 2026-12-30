@@ -83,10 +83,14 @@ func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	var cam := Camera3D.new()
 	cam.far = 5000.0
-	cam.near = 0.15
+	cam.near = Grounding.CAM_NEAR
 	vp.add_child(cam)
 	cam.current = true
 	cam.set_cull_mask_value(r.index + 2, false)
+	r.mark = LandingMark.new(r.index, r.color)
+	r.add_child(r.mark)
+	for i in 4:   # chacun ne voit que son propre point de chute
+		cam.set_cull_mask_value(LandingMark.LAYER + i, i == r.index)
 	cam.add_child(Fx.snowfall())
 	var c := {cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP, back = false}
 	cams.append(c)
@@ -100,6 +104,8 @@ func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 		c.mirror.far = 1200.0
 		c.mirror.fov = 42.0
 		c.mirror.set_cull_mask_value(r.index + 2, false)
+		for i in 4:
+			c.mirror.set_cull_mask_value(LandingMark.LAYER + i, false)
 		m.add_child(c.mirror)
 		hud.mirror = m
 	if hud:

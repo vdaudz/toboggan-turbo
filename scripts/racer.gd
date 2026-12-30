@@ -152,6 +152,8 @@ var _t := 0.0
 
 var dive := 1.0         # élan dans les plongeons, selon le traîneau et la piste
 var soft := 1.0         # vitesse gardée dans la poudreuse, selon le traîneau et la piste
+var drop: DropShadowProjector   # ombre à la verticale, repère de hauteur en vol
+var mark: LandingMark           # point de chute, seulement pour un pilote qui a sa vue
 var trail: Trail       # sillon dans la poudreuse (pistes « trails »)
 
 func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
@@ -187,6 +189,8 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position.y = 2.35
 	add_child(tag)
+	drop = DropShadowProjector.new()
+	add_child(drop)
 	_snow = Fx.powder_trail()
 	add_child(_snow)
 	if t.course.trails and DisplayServer.get_name() != "headless":
@@ -223,6 +227,7 @@ func place_at(s0: float, d0: float) -> void:
 	_basis = _surface_basis()
 	_apply_visual(1.0)
 	grounded = true
+	_ground_cues(0.0)
 	air_time = 0.0
 	_air_cd = 0.0
 	bump_t = 0.0
@@ -826,6 +831,7 @@ func visual(dt: float) -> void:
 	if not crashed:
 		_basis = _basis.slerp(_surface_basis(), 1.0 - exp(-(14.0 if grounded else 5.0) * dt)).orthonormalized()
 	_apply_visual(dt)
+	_ground_cues(dt)
 	var v := speed()
 	var slide := float(drift_dir) if drift_dir != 0 else clampf(-sway_drift() * 2.0, -1.0, 1.0)
 	var strong := absf(slide) > 0.3 or in_powder or boost_t > 0.0
@@ -842,6 +848,32 @@ func visual(dt: float) -> void:
 		trail.push(s, d, grounded and not crashed and track.powder(s, d) > 0.3)
 	_shield.visible = shield_t > 0.0 and (shield_t > 1.0 or fmod(shield_t, 0.2) > 0.08)
 	_shield.rotation.y += dt * 2.0
+
+## Ombre à la verticale et, en grand vol, repère du point de chute. Purement visuel.
+func _ground_cues(dt: float) -> void:
+	drop.visible = not crashed
+	if crashed:
+		if mark:
+			mark.clear()
+		return
+	if grounded:   # la neige est juste là : inutile de la rechercher
+		drop.project(pos, pos.y, surface_up(), fwd())
+	else:
+		var on := clampf(d, -track.half_width(s), track.right_edge(s))
+		drop.project(pos, track.height(s, on), track.normal(s, on), fwd())
+	if mark == null:
+		return
+	if grounded or (drop.height < mark.cfg.mark_min_height and mark.shown <= 0.0):
+		mark.clear()
+		return
+	var left := air_left()
+	var q := landing(left)
+	mark.aim(pos, track.point(q.x, q.y), track.normal(q.x, q.y), fwd(), left, drop.height, dt)
+
+## Où il touchera la neige dans `left` secondes s'il ne tourne pas : (s, d).
+func landing(left: float) -> Vector2:
+	var q := track.locate(pos + Vector3(vel.x, 0, vel.z) * left, minf(s + speed() * left, track.length - 2.0))
+	return Vector2(q.x, clampf(q.y, -track.half_width(q.x), track.right_edge(q.x)))
 
 func _apply_visual(dt: float) -> void:
 	global_position = pos

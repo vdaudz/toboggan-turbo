@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="Grounding" format=3]
+
+[ext_resource type="Script" path="res://scripts/grounding.gd" id="1"]
+
+[sub_resource type="Curve" id="falloff"]
+_data = [Vector2(0, 1), 0.0, -1.6, 0, 0, Vector2(0.4, 0.6), -0.7, -0.7, 0, 0, Vector2(1, 0.35), -0.25, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1")
+ssao_enabled = true
+ssao_radius = 0.4
+ssao_intensity = 4.0
+sun_bias = 0.06
+sun_normal_bias = 4.0
+sun_distance = 110.0
+sun_split = 0.22
+drop_max_height = 24.0
+drop_falloff = SubResource("falloff")
+drop_opacity = 0.62
+drop_color = Color(0.07, 0.13, 0.27, 1)
+drop_soft_low = 0.35
+drop_soft_high = 1.0
+drop_grow = 1.7
+mark_enabled = true
+mark_min_height = 5.0
+mark_opacity = 0.85
+mark_size = 0.22

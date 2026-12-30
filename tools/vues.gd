@@ -21,6 +21,7 @@ func _ready() -> void:
 	t.course.build(w, t)
 	var cam := Camera3D.new()
 	cam.far = 5000.0
+	cam.near = Grounding.CAM_NEAR   # le SSAO en dépend
 	add_child(cam)
 	cam.current = true
 	for v in at:

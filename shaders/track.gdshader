@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
-// COLOR.r = poudreuse, COLOR.g = bois, COLOR.a = glace bleue ; UV = (d, s) en mètres.
+// COLOR.r = poudreuse, COLOR.g = bois, COLOR.a = glace bleue ; UV = (d, s) en mètres ; UV2.x = creux (Track.dip).
 uniform float wild_b = 0.0;   // hors-piste jusqu'à ce point (m)
 #include "relief.gdshaderinc"
 group_uniforms zones;
@@ -10,6 +10,11 @@ uniform float ice_relief : hint_range(0.0, 1.0, 0.01) = 0.35;
 uniform float wood_relief : hint_range(0.0, 1.0, 0.01) = 0.4;
 /** Part du relief sur la neige vierge du hors-piste : trop de grain cacherait les bosses du terrain. */
 uniform float wild_relief : hint_range(0.0, 1.0, 0.01) = 0.45;
+group_uniforms creux;
+/** Force de la teinte dans les creux larges : bosses, pied et courbe des virages relevés. 0 = aucune. */
+uniform float hollow_strength : hint_range(0.0, 1.0, 0.01) = 0.6;
+/** Teinte des creux, multipliée à la couleur. Garder un bleu clair : un gris salirait la neige. */
+uniform vec3 hollow_tint : source_color = vec3(0.72, 0.84, 0.97);
 varying vec4 mask;
 varying vec3 world;
 
@@ -59,7 +64,7 @@ void fragment() {
 	vec4 r = relief_at(world, up, length(VERTEX));
 	float amount = mix(mix(p.y < wild_b ? wild_relief : 1.0, ice_relief, max(ice, smoothstep(0.15, 0.8, mask.b))), wood_relief, wood);
 	NORMAL = normalize((VIEW_MATRIX * vec4(relief_normal(up, r.yzw, amount), 0.0)).xyz);
-	ALBEDO = relief_color(pow(col, vec3(2.0)) * 0.86, r.x, amount);
+	ALBEDO = relief_color(pow(col, vec3(2.0)) * 0.86, r.x, amount) * mix(vec3(1.0), hollow_tint, UV2.x * hollow_strength * (1.0 - wood) * (1.0 - 0.6 * ice));
 	ROUGHNESS = relief_roughness(mix(rough, 0.8, wood), r.x, amount);
 	SPECULAR = mix(0.25, 0.7, ice * (1.0 - wood));
 	EMISSION = icec * ice * (1.0 - wood) * 0.10;

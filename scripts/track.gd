@@ -10,6 +10,11 @@ const LANE_W := 3.3
 const BANK_K := 0.021        # courbure donnant une paroi complète
 const RAMP_H := 4.2          # raccourci surélevé
 const RAMP_W := 5.4
+const DIP_COLS := 17
+const DIP_STEP := 2
+const DIP_R := 4.0           # m : rayon où l'on cherche un creux
+const DIP_LOW := 0.05        # courbure (1/m) où la teinte commence, puis où elle est complète
+const DIP_HIGH := 0.32
 const KICK_POW := 1.5        # tremplins : la lèvre se redresse de plus en plus
 
 var course: Course
@@ -26,6 +31,7 @@ var bank := PackedFloat32Array()   # paroi : -1 (à gauche) .. +1 (à droite)
 var ex := PackedFloat32Array()   # largeur supplémentaire à droite (raccourci)
 var el := PackedFloat32Array()   # élévation du raccourci
 var bounds := Rect2()
+var _dip := PackedFloat32Array()   # creux de la neige, 0..1 : DIP_COLS valeurs tous les DIP_STEP mètres
 var noise := FastNoiseLite.new()
 
 func _init(c: Course = null) -> void:
@@ -247,6 +253,44 @@ func terrain_y(x: float, z: float) -> float:
 
 # ---------------------------------------------------------------- rendu
 
+## Courbure de la neige (1/m, + = creux) sur une grille de DIP_COLS points tous les DIP_STEP mètres.
+func _curvatures() -> PackedFloat32Array:
+	var rows := (length - 1) / DIP_STEP + 1
+	var y := PackedFloat32Array()
+	for i in rows:
+		var s := float(i * DIP_STEP)
+		var w := half_width(s)
+		for j in DIP_COLS:
+			y.append(_flat_height(s, lerpf(-w, w, float(j) / (DIP_COLS - 1))))
+	var out := PackedFloat32Array()
+	var di := int(DIP_R) / DIP_STEP
+	for i in rows:
+		var gap := 2.0 * half_width(i * DIP_STEP) / (DIP_COLS - 1)
+		var dj := clampi(roundi(DIP_R / gap), 1, DIP_COLS / 2)
+		for j in DIP_COLS:
+			var a := clampi(j, dj, DIP_COLS - 1 - dj)   # au bord : courbure du profil voisin
+			var k := i * DIP_COLS
+			var bend := (y[k + a - dj] + y[k + a + dj] - 2.0 * y[k + a]) / pow(dj * gap, 2.0)
+			if i >= di and i < rows - di:
+				var n := di * DIP_COLS
+				bend += (y[k + j - n] + y[k + j + n] - 2.0 * y[k + j]) / pow(di * DIP_STEP, 2.0)
+			out.append(bend)
+	return out
+
+## Creux de la neige en ce point, 0..1.
+func dip(s: float, d: float) -> float:
+	if _dip.is_empty():
+		for k in _curvatures():
+			_dip.append(smoothstep(DIP_LOW, DIP_HIGH, k))
+	var rows := _dip.size() / DIP_COLS
+	var x := clampf(s / DIP_STEP, 0.0, rows - 1.001)
+	var z := clampf((d / half_width(s) + 1.0) * 0.5, 0.0, 1.0) * (DIP_COLS - 1.001)
+	var i := int(x)
+	var j := int(z)
+	var a := lerpf(_dip[i * DIP_COLS + j], _dip[i * DIP_COLS + j + 1], z - j)
+	var b := lerpf(_dip[(i + 1) * DIP_COLS + j], _dip[(i + 1) * DIP_COLS + j + 1], z - j)
+	return lerpf(a, b, x - i)
+
 func build_meshes() -> void:
 	var mat: ShaderMaterial = preload("res://materials/piste.tres").duplicate()   # wild_b change d'une piste à l'autre
 	mat.set_shader_parameter("wild_b", course.wild_b)
@@ -280,6 +324,7 @@ func _strip(i0: int, i1: int, mat: Material, extra: bool) -> MeshInstance3D:
 			var p := c + r * d
 			p.y = _flat_height(s, d)
 			st.set_uv(Vector2(d, s))
+			st.set_uv2(Vector2(0.0 if extra else dip(s, d), 0))
 			st.set_color(Color(powder(s, d), 1.0 if (is_wood(s, d) and not _on_kicker(s, d)) else 0.0, 0.0 if s < course.wild_b else absf(bank_at(s)), ice(s, d)))
 			st.add_vertex(p)
 	for i in i1 - i0:
@@ -353,6 +398,7 @@ func _kicker(q: Array, mat: Material) -> Node3D:
 		for j in cols + 1:
 			var d := lerpf(q[3] + 0.01, q[4] - 0.01, float(j) / cols)
 			st.set_uv(Vector2(d, s))
+			st.set_uv2(Vector2.ZERO)
 			st.set_color(Color(0, 1, 0, 0))
 			st.add_vertex(point(s, d, 0.05))
 	for i in rows:
@@ -417,6 +463,7 @@ func _cliff(q: Array, mat: Material) -> Node3D:
 		for j in cols + 1:
 			var d := lerpf(q[3] + 0.01, q[4] - 0.01, float(j) / cols)
 			st.set_uv(Vector2(d, s))
+			st.set_uv2(Vector2(dip(s, d), 0))
 			st.set_color(Color(maxf(powder(s, d), smoothstep(q[1] - 4.0, q[1], s) * 0.9), 0, 0, ice(s, d)))
 			st.add_vertex(point(s, d, 0.04 if i > 0 else -0.08))
 	for i in rows:
@@ -495,6 +542,7 @@ func _drop(q: Array, mat: Material) -> Node3D:
 			var s := lerpf(q[0], lip(q, d) - 0.01, float(i) / rows)
 			var dd := clampf(d, -half_width(s), half_width(s))
 			st.set_uv(Vector2(dd, s))
+			st.set_uv2(Vector2(dip(s, dd), 0))
 			st.set_color(Color(powder(s, dd), 0, 0, 0))
 			st.add_vertex(point(s, dd, 0.03 if i > 0 else -0.05))
 	for i in rows:
@@ -597,6 +645,7 @@ func _apron(mat: Material) -> void:
 					var far: float = terrain_y(p.x, p.z) + 0.5
 					p.y = lerpf(y0 + rise0 * off * (1.0 - off / 40.0), far, smoothstep(0.0, 18.0, off)) - (0.02 if off == 0.0 else 0.0) - (4.0 if off > 25.0 else 0.0)
 					st.set_uv(Vector2(side * (w + off), s))
+					st.set_uv2(Vector2(dip(s, side * w) * (1.0 - smoothstep(0.0, 9.0, off)), 0))
 					st.set_color(Color(powder(s, side * w), 0, 0, 0))
 					st.add_vertex(p)
 				rows += 1
