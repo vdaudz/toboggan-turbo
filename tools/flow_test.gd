@@ -1277,6 +1277,8 @@ func grounding(t: Track) -> void:
 	if not marks.is_empty():
 		miss = Vector2(marks[-1].x - r.pos.x, marks[-1].z - r.pos.z).length()
 	check((marks.size() > 5) == (top > cfg.mark_min_height + 1.0) and miss < 4.0 and not r.mark.visible, "repère de chute : %d images pour un vol de %.1f m, à %.1f m du vrai point" % [marks.size(), top, miss])
+	var bare := r.model.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.material_override.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM)
+	check(bare.is_empty() and MeshKit.material().stencil_mode == BaseMaterial3D.STENCIL_MODE_DISABLED, "ombre de saut : jamais peinte sur le bolide (%d pièces oubliées)" % bare.size())
 	r.crashed = true
 	r._ground_cues(0.0)
 	check(not r.drop.visible and not r.mark.visible, "ombre de saut : effacée pendant la chute finale")

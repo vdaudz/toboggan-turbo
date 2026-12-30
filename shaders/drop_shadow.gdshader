@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+stencil_mode read, compare_not_equal, 1;   // pas sur les pilotes (MeshKit.mask)
 // Ellipse peinte sur ce que l'image contient déjà dans la boîte : remplace Decal, absent du rendu Compatibility.
 // La boîte (cube unité) est aplatie sur la neige : elle épouse parois et lèvres, sans géométrie ni scintillement.
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -24,7 +25,7 @@ void fragment() {
 	float r = length(p.xz);
 	float a = 1.0 - smoothstep(1.0 - max(soft, 0.01), 1.0, r);
 	a *= hole > 0.0 ? smoothstep(hole - 0.12, hole, r) : 1.0;
-	a *= 1.0 - smoothstep(0.7, 1.0, abs(p.y));   // le bas du traîneau et les parois voisines restent nets
+	a *= 1.0 - smoothstep(0.7, 1.0, abs(p.y));   // les parois voisines restent nettes
 	ALBEDO = color;
 	ALPHA = opacity * a;
 }

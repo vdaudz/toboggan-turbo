@@ -39,6 +39,25 @@ static func glow_material() -> StandardMaterial3D:
 		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _glow
 
+const RIDER_STENCIL := 1   # même valeur dans shaders/drop_shadow.gdshader
+static var _worn := {}     # matière d'origine -> la même, qui marque aussi les pixels au pochoir
+
+## Pilotes et bolides : leurs pixels sont marqués, les ombres peintes sur la neige les évitent.
+static func mask(root: Node) -> void:
+	for n: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var m := n.material_override as StandardMaterial3D
+		if m != material() and m != glow_material():
+			continue
+		if not _worn.has(m):
+			var w: StandardMaterial3D = m.duplicate()
+			w.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+			w.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+			w.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+			w.stencil_reference = RIDER_STENCIL
+			w.render_priority = 1   # après la piste : un pilote caché par une bosse ne marque rien
+			_worn[m] = w
+		n.material_override = _worn[m]
+
 ## Triangle orienté vers l'extérieur par rapport à `ref` (espace local).
 func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, ref: Vector3) -> void:
 	a = xf * a

@@ -176,6 +176,7 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	_rig.visible = false
 	model.add_child(_rig)
 	_rig.setup(k, color)
+	MeshKit.mask(model)
 	tag = Label3D.new()
 	tag.text = name_tag
 	tag.font = load("res://assets/fonts/Barlow-BlackItalic.ttf")
@@ -957,6 +958,7 @@ func ready_start(again := false) -> void:
 		_mate = RiderRig.new()
 		model.add_child(_mate)
 		_mate.setup(kind, color)
+		MeshKit.mask(_mate)
 
 func starting() -> bool:
 	return _start_t < RiderRig.START
