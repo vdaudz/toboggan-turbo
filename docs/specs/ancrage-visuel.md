@@ -32,7 +32,7 @@ Mais il est vu rasant : une tache au sol y devient un trait. Il faudrait un rep�
 * **SSAO** : rayon exposé en mètres, converti pour la caméra de course. 0,4 m et 4,0 : le pied des tremplins ressort ; à 0,22 m, les plis de la grille se voyaient sur les pentes rasantes de Whistler.
 * **Creux larges** : `Track.dip()` calcule une fois la courbure de la neige (environ 0,1 s par piste) ; `piste.tres`, groupe « creux », règle la force et le bleu de la teinte.
 * **Soleil** : filtre 4 (13 échantillons au lieu de 5) et biais normal 4,0. `shadow_blur`, sans effet, est retiré.
-* **Ombre de saut** : `scripts/drop_shadow_projector.gd` + `shaders/drop_shadow.gdshader`, indépendants du pilote et de la piste. On leur donne une position, une hauteur de sol et une normale. Une boîte lit la profondeur de l'image et peint une ellipse sur la neige : elle épouse parois et lèvres. La courbe donne l'opacité, la netteté la suit, l'ellipse s'élargit avec la hauteur.
+* **Ombre de saut** : `scripts/drop_shadow_projector.gd` + `shaders/drop_shadow.gdshader`, indépendants du pilote et de la piste. On leur donne une position, une hauteur de sol et une normale. Une boîte lit la profondeur de l'image et peint une ellipse sur la neige : elle épouse parois et lèvres. La courbe donne l'opacité, la netteté la suit, l'ellipse s'élargit avec la hauteur. Les bolides marquent leurs pixels au pochoir (`MeshKit.mask`) : l'ombre ne se peint jamais sur eux.
 * **Repère de chute** : `scripts/landing_mark.gd`, au-dessus de 5 m. Un anneau sur la neige entre deux crochets à la couleur du joueur, qui se referment à l'approche. Le milieu est vide : le pilote vole vers ce point et le cacherait. Chacun ne voit que le sien. Si le calcul saute de plus de 6 m, le repère s'efface.
 * Un pilote éliminé ou en chute finale n'a ni ombre de saut, ni repère.
 
@@ -47,6 +47,11 @@ Mais il est vu rasant : une tache au sol y devient un trait. Il faudrait un rep�
 | **4, 0,06, 4,0** | **0,5 à 2,5 %** | **0,15 à 0,18 %** |
 
 `shadow_bias` ne change presque rien ici : c'est `shadow_normal_bias` qui compte.
+
+### SSAO et neige claire
+20 vues, 4 par piste, avec et sans SSAO. Neige claire de la moitié basse de l'image : 0,4 % plus sombre au pire, médiane 0. Pied d'un tremplin : jusqu'à 23 niveaux sur 255 pour les 1 % de pixels les plus touchés.
+
+![Avant et après](../captures/ancrage-visuel.jpg)
 
 ## Critères d'acceptation
 | # | Critère | Vérifié par |
