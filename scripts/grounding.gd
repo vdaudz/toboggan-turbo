@@ -28,10 +28,10 @@ const CAM_FOV := 72.0     # champ moyen en course, degrés
 @export_range(2.0, 60.0, 0.5, "suffix:m") var drop_max_height := 24.0
 ## Force de l'ombre selon la hauteur : 0 = au sol, 1 = hauteur maximale. L'opacité et la netteté la suivent.
 @export var drop_falloff: Curve
-@export_range(0.0, 1.0, 0.01) var drop_opacity := 0.62
+@export_range(0.0, 1.0, 0.01) var drop_opacity := 0.44
 @export var drop_color := Color(0.07, 0.13, 0.27)
 ## Part floue du bord, au sol puis à force nulle. 1 = dégradé jusqu'au centre.
-@export_range(0.0, 1.0, 0.01) var drop_soft_low := 0.35
+@export_range(0.0, 1.0, 0.01) var drop_soft_low := 0.5
 @export_range(0.0, 1.0, 0.01) var drop_soft_high := 1.0
 ## Agrandissement de l'ombre à la hauteur maximale.
 @export_range(1.0, 4.0, 0.05) var drop_grow := 1.7
