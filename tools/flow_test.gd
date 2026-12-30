@@ -1095,6 +1095,12 @@ func rear_view(r1: Racer, r2: Racer) -> void:
 	var ahead := func(c: Dictionary) -> float: return (-c.cam.global_basis.z).dot(c.racer.fwd())
 	check(main.race.huds[r1].proximity() < 0.0 and main.race.avalanche == null, "pas de barre d'avalanche hors de Whistler")
 	check(ahead.call(cams[0]) > 0.5 and ahead.call(cams[1]) > 0.5, "vue avant au départ")
+	var own := true
+	for i in cams.size():
+		for j in cams.size():
+			var bit: int = cams[j].racer.mark.find_children("*", "MeshInstance3D", true, false)[0].layers
+			own = own and ((cams[i].cam.cull_mask & bit) != 0) == (i == j)
+	check(own, "repère de chute : chacun ne voit que le sien")
 	key(KEY_S, true)
 	btn(JOY_BUTTON_DPAD_DOWN, true)
 	await frames(3)
@@ -1200,6 +1206,7 @@ func _state_race(rc: Race) -> void:
 
 func piste_tests(t: Track) -> void:
 	shape(t)
+	grounding(t)
 	pickups_reachable(t)
 	ice_boosts(t)
 	no_bounce(t)
@@ -1215,6 +1222,83 @@ func piste_tests(t: Track) -> void:
 			chase(t)
 			alpine(t)
 			avalanche(t)
+
+## Ancrage visuel : creux teintés, ombre à la verticale, repère du point de chute.
+func grounding(t: Track) -> void:
+	var cfg := Grounding.settings()
+	var env: Environment = main.world.find_children("*", "WorldEnvironment", true, false)[0].environment
+	var sun: DirectionalLight3D = main.world.find_children("*", "DirectionalLight3D", true, false)[0]
+	check(env.ssao_enabled == cfg.ssao_enabled and is_equal_approx(env.ssao_radius, cfg.engine_radius()) and sun.shadow_enabled and is_equal_approx(sun.shadow_normal_bias, cfg.sun_normal_bias), "ancrage : SSAO et ombres du soleil suivent materials/ancrage.tres")
+	# creux : rien sur le plat du départ, une teinte dans les virages relevés, jamais hors bornes
+	var low := 1.0
+	var high := 0.0
+	for i in range(0, t.length, 7):
+		for d in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var k := t.dip(i, d * t.half_width(i))
+			low = minf(low, k)
+			high = maxf(high, k)
+	check(low >= 0.0 and high <= 1.0 and high > 0.3 and t.dip(30.0, 0.0) < 0.05, "creux de la neige : %.2f à %.2f, %.2f au départ" % [low, high, t.dip(30.0, 0.0)])
+	# une seule trajectoire : ombre et repère suivent le vol, image par image
+	var big := t.course.kickers.filter(func(k): return Track.genre(k) != "box" and k[3] < 0.0 and k[4] > 0.0)
+	big.sort_custom(func(x, y): return x[2] > y[2])
+	var q: Array = big[0]
+	var r := Racer.new()
+	main.world.add_child(r)
+	r.setup(t, 0, 0, false, "")
+	r.mark = LandingMark.new(0, r.color)
+	r.add_child(r.mark)
+	r.locked = false
+	r.place_at(maxf(q[0] - 12.0, q[1] - 30.0), clampf((q[3] + q[4]) * 0.5, -6.0, 6.0))
+	r.vel = r.fwd() * 52.0
+	var posed := r.drop.visible and r.drop.height < 0.05 and not r.mark.visible
+	var off := 0.0
+	var lift := 0.0
+	var top := 0.0
+	var wrong := 0
+	var marks := []
+	var past := []   # [hauteur, opacité, flou]
+	while r._t < 8.0 and not (r.grounded and top > 1.0):
+		r.tick(1.0 / 60.0, 0.0)
+		r.visual(1.0 / 60.0)
+		var at := r.drop.global_position
+		off = maxf(off, Vector2(at.x - r.pos.x, at.z - r.pos.z).length())
+		lift = maxf(lift, absf(at.y - t.height(r.s, clampf(r.d, -t.half_width(r.s), t.right_edge(r.s)))))
+		if not r.grounded:
+			top = maxf(top, r.drop.height)
+			for o in past:
+				if (r.drop.height - o[0]) * (r.drop.opacity() - o[1]) > 0.0001 or (r.drop.height - o[0]) * (r.drop.soft() - o[2]) < -0.0001:
+					wrong += 1
+			past.append([r.drop.height, r.drop.opacity(), r.drop.soft()])
+			if r.mark.visible:
+				marks.append(r.mark.spot)
+	check(posed and off < 0.01 and lift < 0.01, "ombre de saut : posée au sol, à %.3f m de la verticale au pire en vol" % off)
+	check(top > 1.0 and wrong == 0, "ombre de saut : plus haut, plus pâle et plus floue (%.1f m, %d images)" % [top, past.size()])
+	var miss := 0.0
+	if not marks.is_empty():
+		miss = Vector2(marks[-1].x - r.pos.x, marks[-1].z - r.pos.z).length()
+	check((marks.size() > 5) == (top > cfg.mark_min_height + 1.0) and miss < 4.0 and not r.mark.visible, "repère de chute : %d images pour un vol de %.1f m, à %.1f m du vrai point" % [marks.size(), top, miss])
+	var bare := r.model.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.material_override.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM)
+	check(bare.is_empty() and MeshKit.material().stencil_mode == BaseMaterial3D.STENCIL_MODE_DISABLED, "ombre de saut : jamais peinte sur le bolide (%d pièces oubliées)" % bare.size())
+	r.crashed = true
+	r._ground_cues(0.0)
+	check(not r.drop.visible and not r.mark.visible, "ombre de saut : effacée pendant la chute finale")
+	r.free()
+
+## Réglages de l'ancrage : dans l'inspecteur, avec des bornes ; la courbe par défaut ne remonte jamais.
+func grounding_settings() -> void:
+	var cfg := Grounding.settings()
+	var free := []
+	for p in cfg.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.type == TYPE_FLOAT and p.hint != PROPERTY_HINT_RANGE:
+			free.append(p.name)
+	check(free.is_empty() and cfg.drop_falloff != null, "réglages de l'ancrage : bornés, courbe présente %s" % [free if free else ""])
+	var up := 0
+	var h := 0.0
+	while h < cfg.drop_max_height * 1.5:
+		if cfg.strength(h + 0.25) > cfg.strength(h) + 0.0005 or cfg.softness(h + 0.25) < cfg.softness(h) - 0.0005:
+			up += 1
+		h += 0.25
+	check(up == 0 and cfg.strength(0.0) > 0.95 and is_equal_approx(cfg.strength(cfg.drop_max_height), cfg.strength(500.0)), "courbe de l'ombre : %.2f au sol, %.2f à %.0f m et au-delà" % [cfg.strength(0.0), cfg.strength(500.0), cfg.drop_max_height])
 
 ## Le grain est projeté depuis le monde : il glisserait sur un objet qui bouge.
 func surfaces() -> void:
@@ -1276,6 +1360,8 @@ func _ready() -> void:
 		return
 	shape(main.track)
 	relief_settings()
+	grounding_settings()
+	grounding(main.track)
 	pickups_reachable(main.track)
 	ice_boosts(main.track)
 	no_bounce(main.track)

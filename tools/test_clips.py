@@ -1,9 +1,11 @@
 """Tests unitaires de clips.py : python3 tools/test_clips.py"""
 import os
 import re
+import tempfile
 import unittest
+from unittest import mock
 
-from clips import CLIPS, RACINE, commande, tableau
+from clips import CLIPS, RACINE, commande, importer, tableau
 
 
 def lire(p):
@@ -24,6 +26,18 @@ class Clips(unittest.TestCase):
         for c in CLIPS:
             self.assertIn('--seed=5', commande('.', c, 'x.avi'))
         self.assertFalse([x for x in commande('.', 'depart', 'x.avi') if x.startswith('--from')])
+
+    def test_import_rate_dit_pourquoi(self):
+        with tempfile.TemporaryDirectory() as d:
+            faux = os.path.join(d, 'godot')
+            with open(faux, 'w', encoding='utf-8') as f:
+                f.write('#!/bin/sh\necho etape\necho raison >&2\nkill -ABRT $$\n')
+            os.chmod(faux, 0o755)
+            with mock.patch.dict(os.environ, {'PATH': d + os.pathsep + os.environ['PATH']}):
+                with self.assertRaises(RuntimeError) as e:
+                    importer('.')
+        for mot in ('-6', 'etape', 'raison'):
+            self.assertIn(mot, str(e.exception))
 
     def test_tableau(self):
         t = tableau({'depart': {'images': 0.0}, 'terrasse': {'images': 0.5}, 'champlain': {'images': None}},

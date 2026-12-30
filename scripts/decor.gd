@@ -149,12 +149,7 @@ static func sky(root: Node3D, look := {}) -> void:
 	sun.rotation_degrees = look.get("sun_rot", Vector3(-24, -118, 0))
 	sun.light_color = look.get("sun", Color("ffc79a"))
 	sun.light_energy = look.get("sun_e", 0.62)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 110.0
-	sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 0.8
-	sun.shadow_bias = 0.06
+	Grounding.settings().light(env, sun)
 	root.add_child(sun)
 
 

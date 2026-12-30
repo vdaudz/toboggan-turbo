@@ -16,3 +16,5 @@ shader_parameter/fade_distance = 160.0
 shader_parameter/ice_relief = 0.3
 shader_parameter/wood_relief = 0.5
 shader_parameter/wild_relief = 0.45
+shader_parameter/hollow_strength = 0.6
+shader_parameter/hollow_tint = Color(0.72, 0.84, 0.97, 1)
