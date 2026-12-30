@@ -3,6 +3,9 @@ extends Node3D
 ## Une descente : 4 traîneaux, bonus, collisions, chrono, classement, caméras.
 
 signal over(results: Array)
+## Pour les effets (voir SnowFx) : nuage de poudreuse et éclats de glace, puis figure réussie.
+signal puff(at: Vector3, puffs: int, chips: int, size: float, human: bool)
+signal trick_landed(index: int, at: Vector3, up: Vector3, vel: Vector3, strength: float, human: bool)
 
 const ITEMS := ["choco", "ball", "cone", "shield"]
 const NAMES := {choco = "CHOCOLAT CHAUD !", ball = "BOULE DE NEIGE !", cone = "CÔNE ORANGE !", shield = "TUQUE-BOUCLIER !"}
@@ -28,11 +31,16 @@ var cones := []
 var balls := []
 var obstacles := []
 var avalanche: Avalanche
+var snow: SnowFx       # neige qui vole ; null dans les simulations
 var _out := 0          # éliminés par l'avalanche
 var time := 0.0
 var clock := 0.0
 var state := "count"
-var paused := false
+var paused := false:
+	set(on):
+		paused = on
+		if snow:
+			snow.paused = on
 var silent := false
 var attract := false
 var _count := -1
@@ -49,6 +57,11 @@ var bumps := 0            # bousculades de la course (réglage)
 func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 	track = t
 	_rng.seed = sd
+	if not (silent and DisplayServer.get_name() == "headless"):   # simulations : aucun rendu
+		snow = SnowFx.new()
+		add_child(snow)
+		puff.connect(snow.on_puff)
+		trick_landed.connect(snow.on_trick)
 	var lanes := [-4.5, -1.5, 1.5, 4.5]
 	for i in entries.size():
 		var e: Dictionary = entries[i]
@@ -59,6 +72,9 @@ func setup(t: Track, entries: Array, sd: int, level := 2) -> void:
 		r.place_at(track.course.start_s, lanes[i])
 		r.ready_start()
 		r.event.connect(_on_event)
+		if snow:
+			r.glide.connect(snow.on_glide)
+			r.landed.connect(snow.on_landed)
 		racers.append(r)
 		if human:
 			inputs[r] = e.input
@@ -91,7 +107,8 @@ func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 	r.add_child(r.mark)
 	for i in 4:   # chacun ne voit que son propre point de chute
 		cam.set_cull_mask_value(LandingMark.LAYER + i, i == r.index)
-	cam.add_child(Fx.snowfall())
+	if snow:
+		snow.add_view(cam)
 	var c := {cam = cam, racer = r, yaw = r.heading, y = r.pos.y, fov = 68.0, first = true, up = Vector3.UP, back = false}
 	cams.append(c)
 	if hud and avalanche:   # petit miroir : il ne calcule une image que lorsqu'il est ouvert
@@ -106,6 +123,8 @@ func add_view(r: Racer, vp: SubViewport, hud: Hud) -> void:
 		c.mirror.set_cull_mask_value(r.index + 2, false)
 		for i in 4:
 			c.mirror.set_cull_mask_value(LandingMark.LAYER + i, false)
+		if snow:
+			snow.hide_wind(c.mirror)
 		m.add_child(c.mirror)
 		hud.mirror = m
 	if hud:
@@ -179,7 +198,7 @@ func _sim(dt: float) -> void:
 			_finish(r)
 		if r.finished and (r.s > track.length - 13.0 or r.speed() < 3.0):
 			r.crash_finale()
-			Fx.burst(self, r.pos, 26, 0, 1.6)
+			puff.emit(r.pos, 26, 0, 1.6, r.is_human)
 			_sound_for(r, "land")
 	_collide()
 	_items(dt)
@@ -233,7 +252,7 @@ func _finish(r: Racer) -> void:
 	r.finish_time = time
 	_finished += 1
 	r.place = _finished
-	Fx.burst(self, r.pos + Vector3.UP, 14, 10, 1.2)
+	puff.emit(r.pos + Vector3.UP, 14, 10, 1.2, r.is_human)
 	if huds.has(r):
 		huds[r].popup("VICTOIRE !" if _finished == 1 else "ARRIVÉE !", Color("ffd23c"), 3.0, true)
 	if _finished == 1:
@@ -291,7 +310,7 @@ func _eliminate(r: Racer) -> void:
 	_out += 1
 	r.finish_time = time
 	r.bury()
-	Fx.burst(self, r.pos + Vector3.UP, 30, 6, 2.6)
+	puff.emit(r.pos + Vector3.UP, 30, 6, 2.6, r.is_human)
 	_sound_for(r, "hit")
 	if huds.has(r):
 		huds[r].popup("EMPORTÉ !", Color("ff5a4a"), 2.4, true)
@@ -357,7 +376,7 @@ func _collide() -> void:
 				a.bump_cd = 0.6
 				b.bump_cd = 0.6
 				bumps += 1
-				Fx.burst(self, (a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 14, 16, 1.2)
+				puff.emit((a.pos + b.pos) * 0.5 + Vector3.UP * 0.4, 14, 16, 1.2, a.is_human or b.is_human)
 				for r in [a, b]:
 					_popup(r, "BOUSCULADE !", Color("ffd23c"), 0.8)
 				if a.is_human or b.is_human:
@@ -402,7 +421,7 @@ func _items(dt: float) -> void:
 				r.item = b.kind
 				_popup(r, NAMES[b.kind], Color("ffd23c"), 1.2)
 				_sound_for(r, "pickup")
-				Fx.burst(self, b.base, 6, 10, 0.8)
+				puff.emit(b.base, 6, 10, 0.8, r.is_human)
 				b.node.queue_free()
 				pickups.erase(b)
 				break
@@ -416,7 +435,7 @@ func _items(dt: float) -> void:
 					continue
 				m.up = false
 				m.node.visible = false
-				Fx.burst(self, m.node.position + Vector3.UP, 24, 4, 1.3)
+				puff.emit(m.node.position + Vector3.UP, 24, 4, 1.3, r.is_human)
 				if r.stats.plow and r.shield_t <= 0.0:
 					r.vel *= 0.94
 					r.shake = 0.35
@@ -433,7 +452,7 @@ func _items(dt: float) -> void:
 			if absf(r.s - c.s) < 1.3 and absf(r.d - c.d) < 1.3 and r.pos.y < c.node.position.y + 1.1:
 				if r.hit(0.8):
 					r.slow_t = 1.6
-				Fx.burst(self, c.node.position, 8, 0, 0.8)
+				puff.emit(c.node.position, 8, 0, 0.8, r.is_human)
 				c.node.queue_free()
 				cones.erase(c)
 				break
@@ -464,14 +483,14 @@ func _items(dt: float) -> void:
 				gone = true
 				break
 		if gone:
-			Fx.burst(self, b.node.position, 14, 2, 1.0)
+			puff.emit(b.node.position, 14, 2, 1.0, b.owner.is_human)
 			b.node.queue_free()
 			balls.erase(b)
 
 ## Roche ou sapin : le choc ralentit et fait dévier sur le côté le plus proche.
 func _deflect(r: Racer, m: Dictionary) -> void:
 	if r.stun_t <= 0.0 and r.shield_t <= 0.35:
-		Fx.burst(self, m.node.position + Vector3.UP, 12, 8, 1.1)
+		puff.emit(m.node.position + Vector3.UP, 12, 8, 1.1, r.is_human)
 	r.hit(m.sev, true)
 	var side := signf(r.d - m.d)
 	if side == 0.0 or absf(m.d + side * (m.r + 1.0)) > track.half_width(m.s) - 1.0:
@@ -487,7 +506,7 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 		"driftboost":
 			_popup(r, "DRIFT BOOST !", Color("7fdcff"), 0.9)
 			_sound_for(r, "boost")
-			Fx.burst(self, r.pos, 10, 0, 1.0)
+			puff.emit(r.pos, 10, 0, 1.0, r.is_human)
 		"ice":
 			_popup(r, "GLACE BLEUE !!", Color("7fdcff"), 1.0)
 			_sound_for(r, "ice")
@@ -504,7 +523,8 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 		"trick":
 			_popup(r, "%s  +%d" % [SledModels.trick_name(r.kind, r.trick_turns), int(x)], Color("ffd23c"), 1.3)
 			_sound_for(r, "boost")
-			Fx.burst(self, r.pos + Vector3.UP * 0.5, 16, 10, 1.1)
+			var up := track.normal(r.s, r.d)
+			trick_landed.emit(r.index, r.pos, up, r.along_snow(up), minf(1.0, x / 220.0), r.is_human)
 		"box":
 			_popup(r, "BOÎTE GLISSÉE !  +%d" % int(x), Color("ffd23c"), 1.0)
 			_sound_for(r, "ice")
@@ -515,19 +535,18 @@ func _on_event(kind: String, r: Racer, x: float) -> void:
 		"wipeout": _popup(r, "CHUTE !", Color("ff5a4a"), 1.2)
 		"land":
 			_sound_for(r, "land")
-			Fx.burst(self, r.pos, int(8 + 14 * x), 0, 0.9 + x * 0.5)
 		"wall":
 			_sound_for(r, "bump")
-			Fx.burst(self, r.pos + Vector3.UP * 0.4, 8, 12, 0.8)
+			puff.emit(r.pos + Vector3.UP * 0.4, 8, 12, 0.8, r.is_human)
 		"hit":
 			_popup(r, "OUPS !", Color("ff8b7a"), 0.9)
 			_sound_for(r, "hit")
-			Fx.burst(self, r.pos, 12, 0, 1.0)
+			puff.emit(r.pos, 12, 0, 1.0, r.is_human)
 		"shield":
 			_popup(r, "BLOQUÉ !", Color("9fe4ff"), 0.8)
 			_sound_for(r, "shield")
 		"splat":
-			Fx.burst(self, r.finale_pos + Vector3.UP * 0.15, int(6 + 14 * x), 0, 0.6 + 0.7 * x)
+			puff.emit(r.finale_pos + Vector3.UP * 0.15, int(6 + 14 * x), 0, 0.6 + 0.7 * x, r.is_human)
 			if x > 0.4:
 				_sound_for(r, "hit" if x > 0.9 else "land")
 

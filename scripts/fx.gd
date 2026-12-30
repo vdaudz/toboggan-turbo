@@ -1,12 +1,14 @@
 class_name Fx
 extends RefCounted
-## Effets naturels seulement : poudreuse et éclats de glace.
+## Effets naturels seulement : formes de la poudreuse et des éclats de glace, panaches du décor et de l'avalanche.
+## La neige soulevée par les pilotes et le vent : snow_fx.gd.
 
 static var _puff_mesh: QuadMesh
 static var _chip_mesh: ArrayMesh
 static var _fade: Gradient
+static var _cloud: ImageTexture
 
-static func _puff() -> QuadMesh:
+static func puff_mesh() -> QuadMesh:
 	if _puff_mesh == null:
 		var g := Gradient.new()
 		g.colors = PackedColorArray([Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
@@ -33,7 +35,7 @@ static func _puff() -> QuadMesh:
 		_fade.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
 	return _puff_mesh
 
-static func _chip() -> ArrayMesh:
+static func chip_mesh() -> ArrayMesh:
 	if _chip_mesh == null:
 		var k := MeshKit.new(0.1)
 		k.cyl(Vector3(0, -0.09, 0), Vector3(0.02, 0.10, 0), 0.07, 0.0, 3, Color("a8e6f7"))
@@ -43,7 +45,7 @@ static func _chip() -> ArrayMesh:
 
 static func powder_trail() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.mesh = _puff()
+	p.mesh = puff_mesh()
 	p.amount = 46
 	p.lifetime = 0.75
 	p.local_coords = false
@@ -60,64 +62,21 @@ static func powder_trail() -> CPUParticles3D:
 	p.emitting = false
 	return p
 
-static func ice_chips() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.mesh = _chip()
-	p.amount = 18
-	p.lifetime = 0.5
-	p.local_coords = false
-	p.position = Vector3(0, 0.1, 0.6)
-	p.direction = Vector3(0, 1, 0.5)
-	p.spread = 55
-	p.initial_velocity_min = 3.0
-	p.initial_velocity_max = 6.0
-	p.gravity = Vector3(0, -16, 0)
-	p.angular_velocity_max = 600
-	p.angle_max = 360
-	p.scale_amount_min = 0.4
-	p.scale_amount_max = 0.95
-	p.emitting = false
-	return p
-
-## Explosion ponctuelle ; se détruit seule.
-static func burst(parent: Node, at: Vector3, puffs: int, chips: int, size := 1.0) -> void:
-	for kind in 2:
-		var amount: int = puffs if kind == 0 else chips
-		if amount <= 0:
-			continue
-		var p := powder_trail() if kind == 0 else ice_chips()
-		p.amount = amount
-		p.one_shot = true
-		p.explosiveness = 0.95
-		p.lifetime = 0.9
-		p.emission_box_extents = Vector3.ONE * 0.4 * size
-		p.direction = Vector3.UP
-		p.spread = 80
-		p.initial_velocity_min = 2.0 * size
-		p.initial_velocity_max = 6.0 * size
-		if kind == 0:
-			p.scale_amount_min = 0.8 * size
-			p.scale_amount_max = 2.0 * size
-		parent.add_child(p)
-		p.global_position = at
-		p.emitting = true
-		p.finished.connect(p.queue_free)
-
-static func snowfall() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.mesh = _puff()
-	p.amount = 160
-	p.lifetime = 2.2
-	p.preprocess = 2.0
-	p.local_coords = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(18, 8, 18)
-	p.direction = Vector3(0.3, -1, 0)
-	p.spread = 20
-	p.initial_velocity_min = 1.0
-	p.initial_velocity_max = 2.5
-	p.gravity = Vector3.ZERO
-	p.scale_amount_min = 0.06
-	p.scale_amount_max = 0.14
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return p
+## Volute de poudreuse : une bouffée au bord irrégulier, pour que les grains se fondent en nuage.
+static func cloud_texture() -> ImageTexture:
+	if _cloud == null:
+		var n := FastNoiseLite.new()
+		n.seed = 4
+		n.frequency = 0.045
+		n.fractal_octaves = 3
+		var im := Image.create(96, 96, true, Image.FORMAT_RGBA8)
+		for y in 96:
+			for x in 96:
+				var p := Vector2(x - 47.5, y - 47.5) / 48.0
+				var r := p.length() + n.get_noise_2d(x, y) * 0.38
+				var a := smoothstep(0.92, 0.15, r) * smoothstep(1.0, 0.85, p.length())
+				var lit := lerpf(0.90, 1.0, clampf(0.5 - p.y * 0.6 + n.get_noise_2d(x + 50, y) * 0.6, 0.0, 1.0))
+				im.set_pixel(x, y, Color(lit * 0.98, lit * 0.99, 1.0, a))
+		im.generate_mipmaps()
+		_cloud = ImageTexture.create_from_image(im)
+	return _cloud

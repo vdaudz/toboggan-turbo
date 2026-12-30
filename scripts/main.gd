@@ -108,8 +108,8 @@ func _input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
-	# captures : avance la course sans rendu jusqu'à ~0,7 s avant chaque image
-	while state == RACE and race and not _shots.is_empty() and _shots[0] - _clock > 0.7 and race.state != "over":
+	# captures : avance la course sans rendu jusqu'à ~1,2 s avant chaque image
+	while state == RACE and race and not _shots.is_empty() and _shots[0] - _clock > 1.2 and race.state != "over":
 		race.step(1.0 / 30.0)
 		_clock += 1.0 / 30.0
 	if _from > 0.0 and state == RACE and race:
@@ -133,9 +133,10 @@ func _process(dt: float) -> void:
 		SELECT: _select()
 		RACE: _race()
 		RESULTS: _on_results()
-	# captures : on ne dessine que les images proches d'une capture (exige --fixed-fps ; à retirer si on ajoute des GPUParticles)
+	# captures : on ne dessine que la dernière seconde avant chacune (exige --fixed-fps) ; il la faut entière, car les
+	# particules n'avancent que sur les images dessinées
 	if not _shots.is_empty():
-		RenderingServer.render_loop_enabled = _shots[0] - _clock < 0.4
+		RenderingServer.render_loop_enabled = _shots[0] - _clock < 1.2
 	if not _shots.is_empty() and _clock >= _shots[0]:
 		if race:
 			print("RENDU s=%.0f triangles=%d appels=%d" % [race.racers[0].s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])

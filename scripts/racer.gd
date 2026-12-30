@@ -4,6 +4,9 @@ extends Node3D
 ## une adhérence limitée (inertie), le tout projeté sur la surface de la piste.
 
 signal event(kind: String, racer: Racer, strength: float)
+## Pour les effets, jamais pour la physique (voir SnowFx) : état à chaque image, et retour sur la neige.
+signal glide(index: int, state: Dictionary)
+signal landed(index: int, at: Vector3, up: Vector3, vel: Vector3, air: float, shock: float, human: bool)
 
 const COLORS := [Color("e5322d"), Color("35b04a"), Color("2f7fe0"), Color("ff9a1f")]
 const GRAVITY := 28.0
@@ -107,8 +110,6 @@ var _stick_t := 0.0   # après une réception, le traîneau reste collé à la n
 
 var model: Node3D
 var tag: Label3D
-var _snow: CPUParticles3D
-var _chips: CPUParticles3D
 var _shield: MeshInstance3D
 var _basis := Basis.IDENTITY
 var _slip := 0.0
@@ -192,15 +193,11 @@ func setup(t: Track, idx: int, k: int, human: bool, name_tag: String) -> void:
 	add_child(tag)
 	drop = DropShadowProjector.new()
 	add_child(drop)
-	_snow = Fx.powder_trail()
-	add_child(_snow)
 	if t.course.trails and DisplayServer.get_name() != "headless":
 		trail = Trail.new()
 		trail.top_level = true
 		trail.setup(t)
 		add_child(trail)
-	_chips = Fx.ice_chips()
-	add_child(_chips)
 	_shield = MeshInstance3D.new()
 	var sp := SphereMesh.new()
 	sp.radius = 1.45
@@ -556,6 +553,8 @@ func tick(dt: float, lead_s: float) -> void:
 				_squash = minf(0.22, air_time * 0.25)
 				shake = maxf(shake, minf(0.25, air_time * 0.2))
 				event.emit("land", self, minf(1.0, air_time))
+				var up := track.normal(ns, nd)
+				landed.emit(index, np, up, along_snow(up), air_time, maxf(0.0, ((g - track.height(s, d)) / dt - vy) * up.y), is_human)
 			# réception sans rebond : on épouse aussitôt la pente au lieu de repartir à plat
 			vy = clampf((g - track.height(s, d)) / dt, -60.0, 26.0)
 			_stick_t = 0.7
@@ -823,8 +822,7 @@ func bury() -> void:
 	vel = Vector3.ZERO
 	drift_dir = 0
 	visible = false
-	_snow.emitting = false
-	_chips.emitting = false
+	_glide(0.0)
 
 func visual(dt: float) -> void:
 	if out:
@@ -833,22 +831,23 @@ func visual(dt: float) -> void:
 		_basis = _basis.slerp(_surface_basis(), 1.0 - exp(-(14.0 if grounded else 5.0) * dt)).orthonormalized()
 	_apply_visual(dt)
 	_ground_cues(dt)
-	var v := speed()
-	var slide := float(drift_dir) if drift_dir != 0 else clampf(-sway_drift() * 2.0, -1.0, 1.0)
-	var strong := absf(slide) > 0.3 or in_powder or boost_t > 0.0
-	_snow.emitting = grounded and v > 6.0
-	_snow.scale_amount_max = 1.7 if strong else 0.65
-	_snow.scale_amount_min = 0.7 if strong else 0.25
-	_snow.initial_velocity_max = 5.0 + 2.5 * absf(slide) if strong else 2.0
-	# en travers, la gerbe part vers l'extérieur du virage
-	_snow.direction = Vector3(-2.2 * slide, 1.0 - 0.35 * absf(slide), 0.6)
-	_snow.spread = 50.0 - 22.0 * absf(slide)
-	_snow.position.x = -0.95 * slide
-	_chips.emitting = grounded and v > 8.0 and on_ice
+	_glide(dt)
 	if trail:
 		trail.push(s, d, grounded and not crashed and track.powder(s, d) > 0.3)
 	_shield.visible = shield_t > 0.0 and (shield_t > 1.0 or fmod(shield_t, 0.2) > 0.08)
 	_shield.rotation.y += dt * 2.0
+
+## Inclinaison en virage, -1..1 (+ = à droite) : direction, drift, reprise après un choc et paroi du virage relevé.
+func lean() -> float:
+	return clampf(steer_smooth * 0.35 + drift_dir * 0.75 - sway_drift() * 2.0 - track.bank_at(s) * 0.4, -1.0, 1.0)
+
+## Vitesse le long de la neige : `vel` est horizontale, la neige soulevée doit suivre la pente.
+func along_snow(up: Vector3) -> Vector3:
+	return Vector3(vel.x, -(vel.x * up.x + vel.z * up.z) / maxf(up.y, 0.3), vel.z)
+
+func _glide(dt: float) -> void:
+	glide.emit(index, {at = Transform3D(_basis, pos), vel = along_snow(_basis.y), dt = dt, ground = grounded and not crashed, lean = lean(),
+		deep = maxf(1.0 if in_powder else 0.0, 0.6 if boost_t > 0.0 else 0.0), ice = on_ice, human = is_human})
 
 ## Ombre à la verticale et, en grand vol, repère du point de chute. Purement visuel.
 func _ground_cues(dt: float) -> void:

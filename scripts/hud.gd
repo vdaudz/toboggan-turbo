@@ -75,7 +75,6 @@ func _draw() -> void:
 	var u := minf(size.y / 540.0, size.x / 720.0)
 	var W := size.x
 	var H := size.y
-	_wind(u)
 	_whiteout()
 	_mirror(u)
 	# étiquette joueur
@@ -264,20 +263,6 @@ func _announce(u: float) -> void:
 		var o := Vector2(W * 0.5 - w * 0.5, py)
 		draw_string_outline(F, o, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), int(sz * 0.26), Color(NAVY, al))
 		draw_string(F, o, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), col)
-
-## Filets de neige soufflée quand la vitesse devient folle.
-func _wind(u: float) -> void:
-	var k := clampf((r.speed() - 38.0) / 18.0, 0.0, 1.0)
-	if k <= 0.0 or r.crashed:
-		return
-	var c := size * Vector2(0.5, 0.42)
-	for i in 34:
-		var h := fmod(sin(i * 91.7) * 4373.0, 1.0)
-		var a := TAU * (i + absf(h)) / 34.0
-		var ph := fmod(_t * (2.2 + absf(h)) + i * 0.37, 1.0)
-		var dir := Vector2(cos(a) * size.x, sin(a) * size.y) * 0.5
-		var r0 := 0.62 + ph * 0.6
-		draw_line(c + dir * r0, c + dir * (r0 + 0.16 * k), Color(1, 1, 1, 0.5 * k * sin(ph * PI)), 3.0 * u, true)
 
 func _flag(p: Vector2, u: float) -> void:
 	draw_line(p, p + Vector2(-5, 36) * u, Color.WHITE, 3 * u, true)
