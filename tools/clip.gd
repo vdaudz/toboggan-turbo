@@ -77,7 +77,7 @@ func _ready() -> void:
 	cam.fov = 46.0
 	add_child(cam)
 	cam.current = true
-	cam.add_child(Fx.snowfall())
+	race.snow.add_view(cam)
 	_shoot(0.0)
 	if not bare:
 		var l := CanvasLayer.new()

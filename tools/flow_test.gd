@@ -1300,6 +1300,101 @@ func grounding_settings() -> void:
 		h += 0.25
 	check(up == 0 and cfg.strength(0.0) > 0.95 and is_equal_approx(cfg.strength(cfg.drop_max_height), cfg.strength(500.0)), "courbe de l'ombre : %.2f au sol, %.2f à %.0f m et au-delà" % [cfg.strength(0.0), cfg.strength(500.0), cfg.drop_max_height])
 
+## Neige qui vole : elle suit la vitesse, l'inclinaison et les réceptions, sous un plafond fixe, sans toucher à la course.
+func snow(t: Track) -> void:
+	var cfg := SnowSettings.settings()
+	var free := []
+	for p in cfg.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.type in [TYPE_FLOAT, TYPE_INT] and p.hint != PROPERTY_HINT_RANGE:
+			free.append(p.name)
+	check(free.is_empty(), "réglages de la neige : bornés %s" % [free if free else ""])
+	# réglages : tout croît avec la vitesse, l'inclinaison, le vol et le choc
+	var wrong := 0
+	for i in 40:
+		var v := i * 2.0
+		if cfg.streak(v + 2.0) < cfg.streak(v) or cfg.landing(1.0, v + 2.0) < cfg.landing(1.0, v) or cfg.landing((i + 1) * 0.05, 20.0) < cfg.landing(i * 0.05, 20.0):
+			wrong += 1
+		for k in 10:
+			var l := k * 0.1
+			if cfg.spray_rate(v + 2.0, -l, 1.0, 0.0) < cfg.spray_rate(v, -l, 1.0, 0.0) or cfg.spray_rate(v, -l - 0.1, 1.0, 0.0) < cfg.spray_rate(v, -l, 1.0, 0.0):
+				wrong += 1
+			if cfg.spray_size(v + 2.0, l, 0.0) < cfg.spray_size(v, l, 0.0) or cfg.spray_jet(v, -l - 0.1, 1.0).x < cfg.spray_jet(v, -l, 1.0).x or cfg.spray_size(v, l + 0.1, 0.0) < cfg.spray_size(v, l, 0.0):
+				wrong += 1
+			if not is_equal_approx(cfg.spray_rate(v, l, -1.0, 0.0), cfg.spray_rate(v, -l, 1.0, 0.0)):
+				wrong += 1
+	check(wrong == 0 and cfg.streak(0.0) == 0.0 and cfg.streak(60.0) > 0.5 and cfg.spray_rate(40.0, 1.0, -1.0, 0.0) > 3.0 * cfg.spray_rate(40.0, 1.0, 1.0, 0.0), "neige : flocons ronds à l'arrêt, gerbe croissante et du côté extérieur (%d écarts)" % wrong)
+	check(cfg.landing(1.4, 20.0) > cfg.landing(0.5, 20.0) + 0.1 and cfg.landing(1.0, 50.0) > cfg.landing(1.0, 15.0) + 0.1, "neige : réception plus forte après un long vol, et après un gros choc")
+	# quatre vues : chacune ses flocons
+	var fx := SnowFx.new()
+	main.world.add_child(fx)
+	var cams := []
+	for i in 4:
+		var c := Camera3D.new()
+		main.world.add_child(c)
+		fx.add_view(c)
+		cams.append(c)
+	var seen_by := fx._winds.map(func(w): return cams.filter(func(c): return c.cull_mask & w.node.layers).size())
+	check(seen_by == [1, 1, 1, 1] and range(4).all(func(i): return cams[i].cull_mask & fx._winds[i].node.layers), "vent : chaque joueur ne voit que ses flocons")
+	# plafond : 200 explosions d'un coup
+	var nodes := fx.get_child_count()
+	for i in 200:
+		fx.on_puff(Vector3.ZERO, 30, 16, 1.0, i % 3 == 0)
+		fx.on_landed(i % 4, Vector3.ZERO, Vector3.UP, Vector3.ZERO, 1.0, 30.0, i % 2 == 0)
+	check(fx.get_child_count() == nodes and fx.reserved() <= fx.ceiling() and fx.ceiling() <= 1328, "neige : 400 explosions d'un coup, %d particules au plus, aucun nœud créé" % fx.reserved())
+	# priorité aux joueurs
+	var pool: Array = fx._pools.burst
+	for q in pool:
+		q.until = 0.0
+	fx.on_puff(Vector3.ZERO, 30, 0, 1.0, true)
+	for i in 30:
+		fx.on_puff(Vector3.ZERO, 30, 0, 1.0, false)
+	var kept: bool = pool.filter(func(q): return q.mine).size() == 1
+	for i in pool.size() + 3:
+		fx.on_puff(Vector3.ZERO, 30, 0, 1.0, true)
+	fx.on_puff(Vector3.ZERO, 30, 0, 1.0, false)
+	check(kept and pool.all(func(q): return q.mine), "neige : pool plein, l'explosion d'un joueur n'est jamais reprise par un CPU")
+	fx.paused = true
+	check(fx.get_children().all(func(p): return p.speed_scale == 0.0) and not fx.is_processing(), "neige : figée pendant la pause")
+	fx.paused = false
+	# même course avec et sans effets ; le jet part à l'extérieur, la réception est signalée une fois
+	var runs := []
+	var log := []
+	var jets := 0
+	var bad := 0
+	for shown in [false, true]:
+		var r := Racer.new()
+		main.world.add_child(r)
+		r.setup(t, 0, 0, false, "")
+		r.locked = false
+		if shown:
+			r.glide.connect(fx.on_glide)
+			r.landed.connect(fx.on_landed)
+			r.landed.connect(func(_i, _at, _up, _v, air, shock, _h): log.append([air, shock]))
+		var lands := [0]
+		r.event.connect(func(k, _r, _x): lands[0] += 1 if k == "land" else 0)
+		r.place_at(40.0, 0.0)
+		r.vel = r.fwd() * 40.0
+		for i in 900:
+			r.in_drift_axis = [0.0, 1.0, 0.0, -1.0][(i / 50) % 4]
+			r.in_steer = r.in_drift_axis
+			r.tick(1.0 / 60.0, 0.0)
+			r.visual(1.0 / 60.0)
+			var l := r.lean()
+			if shown and r.grounded and r.speed() > 20.0 and absf(l) > 0.4:
+				jets += 1
+				var out: GPUParticles3D = fx._sprays[0][0 if l > 0.0 else 1]
+				var inner: GPUParticles3D = fx._sprays[0][1 if l > 0.0 else 0]
+				var jet: Vector3 = out.process_material.get_shader_parameter("jet")
+				if not out.emitting or out.amount_ratio <= inner.amount_ratio or jet.dot(r.global_basis.x) * l >= 0.0:
+					bad += 1
+		runs.append([r.pos, r.vel, r.s, lands[0]])
+		r.free()
+	check(jets > 60 and bad == 0, "gerbe : du côté extérieur du virage, à gauche comme à droite (%d images)" % jets)
+	check(runs[0] == runs[1] and runs[1][3] > 0 and log.size() == runs[1][3] and log.all(func(q): return q[0] > 0.3 and q[1] > 0.0), "neige : course identique avec et sans effets, %d réception(s) signalée(s)" % log.size())
+	for c in cams:
+		c.free()
+	fx.free()
+
 ## Le grain est projeté depuis le monde : il glisserait sur un objet qui bouge.
 func surfaces() -> void:
 	await frames(1)   # les courses des essais précédents finissent de disparaître
@@ -1362,6 +1457,7 @@ func _ready() -> void:
 	relief_settings()
 	grounding_settings()
 	grounding(main.track)
+	snow(main.track)
 	pickups_reachable(main.track)
 	ice_boosts(main.track)
 	no_bounce(main.track)
@@ -1406,6 +1502,7 @@ func _ready() -> void:
 		await frames(1)
 		g += 1
 	check(main.race.state == "race", "3-2-1-GO")
+	check(main.race.snow != null and main.race.snow._winds.size() == 2, "neige : branchée sur la course, un vent par vue")
 	await frames(40)
 	# on écarte les joueurs pour mesurer la direction sans bousculade
 	r1.place_at(22.0, -4.0)
