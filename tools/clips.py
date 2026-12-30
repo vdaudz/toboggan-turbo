@@ -58,7 +58,10 @@ def ffmpeg(*a):
 
 
 def importer(projet):
-    subprocess.run(['godot', '--headless', '--path', projet, '--import'], check=True, capture_output=True, timeout=300)
+    r = subprocess.run(['godot', '--headless', '--verbose', '--path', projet, '--import'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, errors='replace', timeout=300)
+    if r.returncode:   # sans le journal, un arrêt de Godot en CI reste inexplicable
+        raise RuntimeError(f'import de {projet} raté (code {r.returncode})\n' + r.stdout[-6000:])
 
 
 def ecart(avant, apres):
