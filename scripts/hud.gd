@@ -129,8 +129,8 @@ func _draw() -> void:
 	# jauge de drift boost
 	var g := Rect2(116 * u, H - 62 * u, 140 * u, 20 * u)
 	rbox(self, g.grow(3 * u), NAVY, 6 * u, 0.25, 2.5 * u, Color.WHITE)
-	var boosting := r.boost_t > 0.0 and r.drift_dir == 0
-	var amt := clampf(r.boost_t / 1.45, 0, 1) if boosting else r.charge
+	var boosting := maxf(r.boost_t, r.surge_t) > 0.0 and r.drift_dir == 0
+	var amt := clampf(maxf(r.boost_t / 1.45, r.surge_t / Racer.SURGE_LEN), 0, 1) if boosting else r.charge
 	var gc := GOLD if boosting else Color("4fb8f5").lerp(Color("c8f6ff"), r.charge)
 	if r.charge >= 1.0 and fmod(_t, 0.16) < 0.08:
 		gc = Color.WHITE

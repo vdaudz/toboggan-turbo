@@ -8,7 +8,7 @@ extends Node3D
 const BITS := 60          # blocs qui roulent au pied du front
 const LOBES := 120        # volutes de poudreuse, de plus en plus hautes vers l'arrière
 const SEEN := 60.0        # menace visible à partir de cette distance, m
-const PACE := [43.0 / 47.0, 1.0, 52.0 / 47.0]   # rythme selon le niveau : 43, 47 et 52 m/s à Whistler
+const PACE := [43.0 / 47.5, 1.0, 52.0 / 47.5]   # rythme selon le niveau : 43, 47,5 et 52 m/s à Whistler
 const GRACE := [10.0, 8.0, 5.0]   # répit après une erreur selon le niveau, s : elle reste à 12 m au moins
 const FATAL := 4          # nombre d'erreurs qui la lance aux trousses d'un pilote
 const CLOSE := 30.0       # distance à laquelle elle revient alors, m

@@ -1,15 +1,17 @@
-# Boost de figure réussie
+# Boost de réussite : figures et glace bleue
 
-**But :** réussir une figure donne une vraie décharge de vitesse, courte et visible.
+**But :** réussir une figure ou toucher la glace bleue donne une vraie décharge de vitesse, courte et visible.
 
-**État :** à valider. Deux points ouverts en fin de page.
+**État :** validée.
+
+> Choix de l'auteur du dépôt : ×1,4 pendant 1 s, sur les figures réussies **et** sur la glace bleue.
 
 ## Constat
-Aujourd'hui, une figure réussie donne un élan de 0,35 à 0,7 s, de 3 à 6 m/s selon les points. La demande : multiplier la vitesse par 2 pendant 1 s.
+Avant ce changement, une figure réussie donnait un élan de 0,35 à 0,7 s, de 3 à 6 m/s selon les points. La demande : multiplier la vitesse par 2 pendant 1 s.
 
-Essai sur une copie jetable : la vitesse monte en 0,15 s, tient, puis redescend sur le dernier quart de seconde. Courses de CPU difficiles, mêmes seeds, 10 courses au Vieux-Québec et 6 ailleurs : assez pour l'ordre de grandeur, trop peu pour l'équilibre entre bolides.
+Essai sur une copie jetable, figures seulement : la vitesse monte en 0,15 s, tient, puis redescend sur le dernier quart de seconde. Courses de CPU difficiles, mêmes seeds, 10 courses au Vieux-Québec et 6 ailleurs : assez pour l'ordre de grandeur, trop peu pour l'équilibre entre bolides.
 
-| Piste | Aujourd'hui | ×1,4 | ×2 | Course la plus rapide en ×2 |
+| Piste | Avant | ×1,4 | ×2 | Course la plus rapide en ×2 |
 | :-- | --: | --: | --: | --: |
 | Vieux-Québec | 45,9 s | 45,4 s | 43,6 s | 40,2 s |
 | Montréal | 41,6 s | 40,8 s | 40,1 s | 37,5 s |
@@ -19,34 +21,50 @@ Essai sur une copie jetable : la vitesse monte en 0,15 s, tient, puis redescend 
 | Pointe moyenne, toutes pistes | 292 km/h | 350 km/h | 489 km/h | |
 | Murs touchés, toutes pistes | 133 | 146 | 190 | |
 
-* `tools/telemetrie.sh` bloque au-delà de 0,5 s d'écart au Vieux-Québec : ×2 le dépasse nettement, ×1,4 est à la limite.
+* `tools/telemetrie.sh` bloque au-delà de 0,5 s d'écart au Vieux-Québec : ×2 le dépasse nettement, ×1,4 est à la limite avec les figures seules.
 * `tools/check.sh` refuse une course sous 34 s : ×2 passe dessous à Charlevoix et à Whistler. Il faudrait abaisser cette borne.
 
 ## Solution
-* `scripts/racer.gd` : à la réception d'une figure réussie, la vitesse suit une courbe d'une seconde (montée, plateau, retour). Elle remplace l'élan actuel des figures ; elle ne s'y ajoute pas.
-* Le boost peut dépasser la vitesse maximale du bolide, puis la vitesse revient à celle d'avant.
-* Un choc l'arrête. Une seconde figure pendant le boost ne le cumule pas.
+* `scripts/racer.gd`, `surge()` : la vitesse est multipliée par 1,4 ; montée en 0,15 s, plateau, retour sur le dernier quart de seconde. Réglages : `SURGE`, `SURGE_LEN`, `SURGE_IN`, `SURGE_OUT`.
+* Le reste du calcul (pente, neige, vitesse maximale) se fait sans le boost : quand il finit, la vitesse est celle qu'on aurait eue.
+* Figure réussie : il remplace l'ancien élan de 0,35 à 0,7 s. Glace bleue : il s'ajoute à l'élan qu'elle donnait déjà.
+* Un choc l'arrête : obstacle, objet reçu, figure ratée, mur percuté fort. Une bousculade, non.
+* Déclenché de nouveau pendant l'effet, il repart pour 1 s sans dépasser ×1,4.
+* Il ne déporte pas dans les virages : la tenue se calcule avec la vitesse hors boost.
 * L'écran le montre avec ce qui existe : champ de vision élargi, flocons étirés, nuage de poudreuse, jauge dorée.
 * CPU et joueurs ont la même règle.
+* Whistler : l'avalanche passe de 47 à 47,5 m/s au niveau moyen, pour garder la même menace. Facile (43) et difficile (52) ne changent pas.
+
+## Mesures
+Vieux-Québec, 128 courses de CPU difficiles, mêmes seeds (`tools/telemetrie.sh`) :
+
+| Mesure | Avant | Après |
+| :-- | --: | --: |
+| Temps moyen | 45,92 s | 44,03 s (−1,89 s) |
+| Écart par bolide | | de −1,46 à −2,10 s |
+| Pointe moyenne | 289 km/h | 385 km/h |
+| Murs touchés | 619 | 828 |
+| Chutes | 63 | 75 |
+
+Whistler, niveau moyen, 20 courses : l'avalanche emportait 12 pilotes sur 80. Avec le boost seul, 4 ; avec 47,5 m/s, 13.
 
 ## Critères d'acceptation
 | # | Critère | Vérifié par |
 | :-- | :-- | :-- |
-| 1 | Figure réussie : la vitesse atteint le facteur choisi à 5 % près, et l'effet dure 1 s | test |
+| 1 | Vitesse à ×1,4, à 5 % près, pendant le plateau ; l'effet dure 1 s en tout, sans à-coup | test |
 | 2 | Une seconde plus tard, la vitesse est revenue à celle d'avant, à la pente près | test |
-| 3 | Figure ratée : aucun boost ; un choc pendant le boost l'arrête | test |
-| 4 | Deux figures de suite ne se cumulent pas | test |
-| 5 | Temps moyen et écart entre bolides mesurés sur 128 courses et acceptés par l'utilisateur | `tools/telemetrie.sh` |
+| 3 | Déclenché par une figure réussie et par chaque plaque de glace ; jamais par une figure ratée | test |
+| 4 | Un choc l'arrête, et coûte autant qu'il l'aurait fait sans boost | test |
+| 5 | Deux déclenchements de suite ne se cumulent pas | test |
+| 6 | Les bonus cachés restent attrapables, y compris celui de Montréal, juste après une plaque de glace en virage | test |
+| 7 | L'avalanche garde sa menace : 8 à 24 CPU moyens emportés sur 32, et une descente propre lui échappe en facile et en moyen | test |
+| 8 | Temps moyen et écart entre bolides mesurés sur 128 courses et acceptés par l'utilisateur | `tools/telemetrie.sh` |
 
 ## Ne doit pas changer
-* Drift Boost, chocolat chaud, belle ligne, glace bleue
+* Drift Boost, chocolat chaud, belle ligne, boîtes du snowpark
 * Points de style et classement de style
 * Traîneau collé à la glissade de la Terrasse, sans mur traversé à la vitesse maximale
 
 ## Hors sujet
 * Rampes turbo
 * Nouveau son
-
-## À trancher par l'utilisateur
-1. **Force.** Proposé : ×1,4, sensible sans déformer la course. Sinon ×2 comme demandé au départ : plus spectaculaire, mais il faut poser l'étiquette `equilibre-voulu` et abaisser la borne de 34 s de `check.sh`.
-2. **Déclencheur.** Proposé : les figures réussies seulement. Sinon aussi la glace bleue, qui donne déjà un élan : le temps moyen au Vieux-Québec tombe à 42,8 s en ×2.

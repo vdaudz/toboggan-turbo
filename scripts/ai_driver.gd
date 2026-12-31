@@ -52,7 +52,7 @@ func think(dt: float) -> void:
 	var target := lane
 	var open := t.course.wild_b > ts and w > 15.0   # terrain ouvert : pas de paroi à suivre, on coupe le virage
 	if absf(t.bank_at(ts)) > 0.25 and not open:
-		target = t.balance_d(ts, v) + lane * 0.4
+		target = t.balance_d(ts, r.cruise()) + lane * 0.4
 	elif absf(k) > 0.004:
 		target = clampf(-k * 70.0, -1.0, 1.0) * w * 0.42 + lane
 	target += t.course.line(ts)
@@ -132,7 +132,7 @@ func think(dt: float) -> void:
 		elif r.grounded and r.stun_t <= 0.0:
 			r.in_steer = signf(t.bank_at(r.s))
 	var kk := t.curv_at(r.s + 8.0)
-	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, v)) + 0.4 - (r.stats.drift - 0.7) * 2.0):
+	if absf(kk) > 0.012 and not cut and not hunting and v > 20.0 and (absf(t.bank_at(r.s)) < 0.25 or r.d * signf(kk) > absf(t.balance_d(r.s, r.cruise())) + 0.4 - (r.stats.drift - 0.7) * 2.0):
 		if r.drift_dir != 0 or (_rng.randf() < dt * 3.0 and absf(r.d) < w - 2.5):
 			var dd := -signf(kk)
 			if signf(r.in_steer) == dd or absf(r.in_steer) < 0.75:

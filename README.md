@@ -69,7 +69,7 @@ Haut / Bas à l'écran de sélection : **Facile**, **Moyen** (par défaut) ou **
 
 ## Figures aériennes
 Tenir le bouton en plein vol, relâcher pour se replacer. Plus on tient, plus ça rapporte ; toucher la neige trop tôt = vraie chute.
-Une figure réussie donne un élan **et** des points de style. Le classement de style est distinct de la course : le meilleur reçoit le **Prix du style**.
+Une figure réussie multiplie la vitesse par 1,4 pendant 1 s, comme la glace bleue, **et** donne des points de style. Le classement de style est distinct de la course : le meilleur reçoit le **Prix du style**.
 
 ![Les neuf figures](docs/captures/figures.jpg)
 
@@ -118,6 +118,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Faux plat où l'on pousse | `scripts/racer.gd` → `PUSH_V`, `PUSH_GO` |
 | Flottement des sauts | `scripts/racer.gd` → `AIR_G`, `LIFT`, `POP`, `PIPE_MAX` |
 | Tremplins (position, hauteur, courbure) | `scripts/course_<piste>.gd` → `kickers` ; `scripts/track.gd` → `KICK_POW` |
+| Boost d'une figure réussie ou de la glace bleue : force, durée | `scripts/racer.gd` → `SURGE`, `SURGE_LEN` |
 | Figures (durée des tours, mouvement, poses) | `scripts/sled_models.gd` → `TURN`, `trick()` ; `scripts/rider_rig.gd` → `POSE` |
 | Animations de départ | `scripts/rider_rig.gd` → `start_pose()` |
 | Bousculades, bonus, chrono, caméra | `scripts/race.gd` |

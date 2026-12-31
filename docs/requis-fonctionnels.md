@@ -17,12 +17,12 @@
 | **Direction** | **Left Stick** (Gauche/Droite) | Dirige le traîneau avec l'inertie propre au véhicule. |
 | **Drift / Dérapage** | **Right Stick** (Gauche/Droite) | Dérapage contrôlé dans les courbes. Maintenir le drift charge une jauge de **Drift Boost** (relâcher pour accélérer). |
 | **Saut** | **A / Croix** | Grand saut juste avant une lèvre (crête, paroi). Les tremplins lancent seuls ; ailleurs, sans A, le saut reste petit. |
-| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*, Trophée, *Tailwhip*, vrille 360 et plus, *Barrel roll*, *Can can*). Réussie : boost et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
+| **Truc aérien spécial** | **Y / Triangle** (tenir) | Une figure par traîneau (*Superman seat grab Indian air*, périlleux arrière arqué, *Method tweak*, *Kickflip*, Trophée, *Tailwhip*, vrille 360 et plus, *Barrel roll*, *Can can*). Réussie : vitesse ×1,4 pendant 1 s et points de style (classement distinct, « Prix du style »). Trop tard : chute. |
 | **Vue arrière** | **Croix directionnelle bas** (tenir) | Montre ce qui suit ; relâcher ramène la vue avant. Sur toutes les pistes. |
 | **Utiliser un Bonus** | **X / Carré** ou **RB / R1** | Active l'objet arcade ramassé sur la piste. |
 
 ### Mécaniques clés
-* **Glace bleue :** Plaques de glace vive au sol qui procurent une accélération immédiate (cumulable avec le *Drift Boost*).
+* **Glace bleue :** Plaques de glace vive au sol qui procurent une accélération immédiate : vitesse ×1,4 pendant 1 s, puis un élan qui dure (cumulable avec le *Drift Boost*).
 * **Bousculades fortes :** Les contacts entre joueurs provoquent de vraies poussées latérales permettant d'envoyer un adversaire dans un banc de neige ou une barrière.
 * **Perte de contrôle :** après un choc (obstacle, figure ratée, bousculade, mur percuté fort), drifts alternés de plus en plus petits et direction qui revient en 1 à 1,6 s. Un gros choc commence par un tour complet.
 * **Départ & Arrivée :** Départ synchronisé (`3-2-1-GO`) au sommet et zone de freinage comique à l'arrivée (bancs de neige/matelas de sécurité) avec ralenti pour le gagnant.
