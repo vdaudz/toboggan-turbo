@@ -1309,7 +1309,7 @@ func fluency() -> void:
 		g += 1
 	var b: Banc = main.bench
 	check(b.done and b.rows.size() == 10, "banc : 5 pistes à 1 et 4 vues, %d lignes" % b.rows.size())
-	check(b.rows.all(func(q): return q.n >= 12 and q.fps > 0.0 and q.p95 >= q.ms and q.verdict in ["tenu", "juste", "manqué"]), "chaque ligne a ses images, sa médiane, ses saccades et un verdict")
+	check(b.rows.all(func(q): return q.n >= 12 and q.fps > 0.0 and q.p95 >= q.ms and q.worst.p95 >= q.p95 and q.worst.at in Banc.STARTS and q.verdict in ["tenu", "juste", "manqué"]), "chaque ligne a ses images, sa médiane, ses saccades, leur moment et un verdict")
 	var saved := FileAccess.get_file_as_string(b.path)
 	check(saved == b.report and "Whistler" in saved and b.machine()[2] in saved and "%d x " % get_viewport().get_visible_rect().size.x in saved and str(ProjectSettings.get_setting("application/config/version")) in saved, "tableau enregistré, avec la carte, la définition et la version")
 	print(b.report)

@@ -12,7 +12,7 @@ const WARM := 1.0        # s : le temps que la neige vole et que les shaders soi
 
 var main: Node
 var shot := 5.0          # durée d'un extrait, s
-var rows := []           # {piste, vues, fps, ms, p95, gpu, tri, draws, verdict}
+var rows := []           # {piste, vues, fps, ms, p95, gpu, tri, draws, verdict, worst}
 var done := false
 var report := ""
 var path := ""
@@ -34,6 +34,7 @@ func run() -> void:
 			main.diag.note = "Banc d'essai %d sur %d  ·  %s, %d vue%s  ·  Échap : arrêter" % [n, Courses.IDS.size() * VIEWS.size(), main.track.course.place, v, "s" if v > 1 else ""]
 			main.bench_race(v)
 			var images := []
+			var worst := {p95 = -1.0}   # l'extrait qui saccade le plus
 			for t in STARTS:
 				main.skip_to(t)
 				if not await _pause(minf(WARM, shot * 0.2) * (2.0 if t == STARTS[0] else 1.0)):
@@ -41,11 +42,15 @@ func run() -> void:
 				main.diag.start()
 				if not await _pause(shot - minf(WARM, shot * 0.2)):
 					return _close()
+				var part := Diag.summary(main.diag.log)
+				if part.p95 > worst.p95:
+					worst = {p95 = part.p95, at = t, gpu = Diag.centile(main.diag.log.map(func(k): return k.gpu), 0.95)}
 				images.append_array(main.diag.log)
 				main.diag.stop()
 			var q := Diag.summary(images)
 			q.piste = main.track.course.place
 			q.vues = v
+			q.worst = worst
 			q.verdict = verdict(q, GOAL[v])
 			rows.append(q)
 	_finish()
@@ -136,10 +141,14 @@ static func commit() -> String:
 		head = FileAccess.get_file_as_string("res://.git/" + head.trim_prefix("ref: ")).strip_edges()
 	return " (%s)" % head.left(7) if head.length() == 40 else ""
 
-const HEAD := ["Piste", "Vues", "FPS", "Image", "Pire 5 %", "Carte", "Triangles", "Dessins", "Visé", "Verdict"]
+const HEAD := ["Piste", "Vues", "FPS", "Image", "Pire 5 %", "Pire moment", "Carte", "Triangles", "Dessins", "Visé", "Verdict"]
+
+## Où ça saccade le plus, et le temps de la carte à ce moment : proche du pire 5 %, c'est l'image qui coûte.
+static func moment(w: Dictionary) -> String:
+	return "à %.0f s%s" % [w.at, ", carte %.1f ms" % w.gpu if w.gpu > 0.0 else ""]
 
 static func cells(q: Dictionary) -> Array:
-	return [q.piste, str(q.vues), "%.0f" % q.fps, "%.1f ms" % q.ms, "%.1f ms" % q.p95, Diag.gpu_text(q.gpu), "%.2f M" % (q.tri / 1e6), "%d" % q.draws, "%.0f" % GOAL[q.vues], q.verdict].map(func(s): return s.replace(".", ","))
+	return [q.piste, str(q.vues), "%.0f" % q.fps, "%.1f ms" % q.ms, "%.1f ms" % q.p95, moment(q.worst), Diag.gpu_text(q.gpu), "%.2f M" % (q.tri / 1e6), "%d" % q.draws, "%.0f" % GOAL[q.vues], q.verdict].map(func(s): return s.replace(".", ","))
 
 func table() -> String:
 	var out := machine() + ["", "| " + " | ".join(HEAD) + " |", "|" + " :-- |".repeat(HEAD.size())]
@@ -157,9 +166,9 @@ func _draw() -> void:
 	var info := machine()
 	for i in info.size():
 		Hud.text(self, Hud.FB, Vector2(x0, (138 + i * 28) * u), info[i], 21 * u, Color("bcd3e8"), 0)
-	var xs := [0, 250, 330, 420, 560, 710, 880, 1030, 1150, 1240]
+	var xs := [0, 170, 238, 304, 414, 530, 765, 910, 1034, 1144, 1220]
 	for k in HEAD.size():
-		Hud.text(self, Hud.FB, Vector2(x0 + xs[k] * u, 288 * u), HEAD[k], 24 * u, Hud.GOLD, 0)
+		Hud.text(self, Hud.FB, Vector2(x0 + xs[k] * u, 288 * u), HEAD[k], 22 * u, Hud.GOLD, 0)
 	for i in rows.size():
 		var y := 306 + i * 42
 		if i % 4 < 2:
@@ -169,7 +178,7 @@ func _draw() -> void:
 			var col := Color.WHITE
 			if k == c.size() - 1:
 				col = {tenu = Color("6fd08c"), juste = Hud.GOLD}.get(c[k], Color("ff8b7a"))
-			Hud.text(self, Hud.FB, Vector2(x0 + xs[k] * u, (y + 30) * u), c[k], 25 * u, col, 0)
+			Hud.text(self, Hud.FB, Vector2(x0 + xs[k] * u, (y + 30) * u), c[k], 23 * u, col, 0)
 	Hud.text(self, Hud.FB, Vector2(size.x * 0.5, 782 * u), "Tableau copié : colle-le dans la conversation." if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD) else "Tableau enregistré :", 30 * u, Color.WHITE, 1)
 	Hud.text(self, Hud.FB, Vector2(size.x * 0.5, 818 * u), ProjectSettings.globalize_path(path), 19 * u, Color("bcd3e8"), 1)
 	Hud.text(self, Hud.FB, Vector2(size.x * 0.5, 862 * u), "A / Espace / Entrée : écran titre", 26 * u, Color("cfe5f4"), 1)

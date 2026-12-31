@@ -15,6 +15,7 @@
 | :-- | :-- |
 | FPS et temps d'image médian | La fluidité ordinaire |
 | Pire 5 % (95ᵉ centile) | Les saccades, celles qu'on remarque |
+| Pire moment | Où ça saccade le plus, en secondes de course, et ce que la carte y prend |
 | Temps de la carte graphique | S'il est proche du temps d'image, c'est l'image qui coûte ; sinon, le calcul du jeu |
 | Triangles, dessins, mémoire vidéo, particules | Ce qu'il faut alléger |
 
@@ -53,4 +54,22 @@
 * Bloquer une PR sur les FPS : la CI n'a pas de carte graphique, ses temps ne veulent rien dire
 
 ## Relevé du PC de référence
-*À remplir après l'essai.*
+31 décembre 2026, version `3a218d4` : Windows, AMD Ryzen 7 250 avec puce graphique intégrée Radeon 780M, 1600×900, réglages actuels (« Beau »).
+
+| Piste | Vues | FPS | Image | Pire 5 % | Carte | Triangles | Dessins | Visé | Verdict |
+| :-- | --: | --: | --: | --: | --: | --: | --: | --: | :-- |
+| Vieux-Québec | 1 | 83 | 12,0 ms | 14,0 ms | 11,0 ms | 1,21 M | 421 | 60 | tenu |
+| Vieux-Québec | 4 | 46 | 21,8 ms | 24,3 ms | 20,3 ms | 4,53 M | 1489 | 30 | tenu |
+| Montréal | 1 | 82 | 12,2 ms | 14,6 ms | 11,1 ms | 1,70 M | 351 | 60 | tenu |
+| Montréal | 4 | 50 | 20,2 ms | 25,5 ms | 19,0 ms | 6,48 M | 1241 | 30 | tenu |
+| Charlevoix | 1 | 81 | 12,4 ms | 15,1 ms | 11,3 ms | 1,52 M | 334 | 60 | tenu |
+| Charlevoix | 4 | 46 | 22,0 ms | 26,3 ms | 20,8 ms | 5,89 M | 1276 | 30 | tenu |
+| Tremblant | 1 | 80 | 12,6 ms | 14,7 ms | 11,5 ms | 1,76 M | 440 | 60 | tenu |
+| Tremblant | 4 | 46 | 21,7 ms | 26,1 ms | 20,4 ms | 6,52 M | 1528 | 30 | tenu |
+| Whistler | 1 | 72 | 14,0 ms | 25,4 ms | 12,8 ms | 1,28 M | 560 | 60 | **juste** |
+| Whistler | 4 | 40 | 25,0 ms | 42,2 ms | 23,5 ms | 3,48 M | 1499 | 30 | **juste** |
+
+* La carte graphique prend plus de 90 % du temps d'image : c'est le dessin qui coûte, pas le calcul du jeu.
+* Le nombre de triangles ne décide pas : Whistler en a parmi les plus bas, et c'est la piste la plus lente.
+* Les saccades de Whistler ne sont pas encore expliquées ; la colonne « Pire moment », ajoutée depuis, doit les situer.
+* Les 60 FPS visés à 4 vues ne sont atteints nulle part (40 à 50). Le minimum de 30 l'est partout, sauf dans les saccades de Whistler.
