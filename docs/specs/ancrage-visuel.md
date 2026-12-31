@@ -62,7 +62,7 @@ Mais il est vu rasant : une tache au sol y devient un trait. Il faudrait un rep�
 | 4 | Plus haut, l'ombre est plus pâle et plus floue ; au-delà du maximum, valeur de fin de courbe | test |
 | 5 | Grand vol : le repère se pose à moins de 4 m du vrai point, et seul son pilote le voit | test |
 | 6 | Rayon, hauteur maximale et courbe sont dans l'inspecteur, avec des bornes | test |
-| 7 | 60 FPS en 1600×900, à 1 et à 4 joueurs | essai sur une vraie carte graphique |
+| 7 | [Objectif de fluidité](arcade-mid-poly.md#fluidité) tenu en 1600×900, à 1 et à 4 joueurs | essai sur le PC de référence |
 
 ## Ne doit pas changer
 * Physique, CPU, temps : télémétrie identique à `main`
