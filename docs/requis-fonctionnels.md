@@ -3,10 +3,10 @@
 ## 1. Vision & Résumé
 * **Titre de travail :** *Toboggan Turbo* (ou *Glissade Extrême : La Course des Tuques*)
 * **Genre :** Course d'arcade hivernale en descente pure (Point A à Point B, **sans tours**).
-* **Durée d'une descente :** 30 à 45 secondes (rythme frénétique, revanche immédiate).
-* **Plateforme & Multijoueur :** PC, **écran partagé local jusqu'à 4 joueurs**.
-* **Direction artistique :** **Low-Poly moderne et artistique (Indy)** inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux). Les pilotes et traîneaux ont des facettes plus fines et plus de détails que le décor, d'après la planche de concepts.
-* **Effets visuels :** Uniquement naturels et hivernaux — gros nuages de neige poudreuse et éclats de glace (aucun feu, aucune étincelle ni flamme de fusée). Les flocons s'étirent avec la vitesse, la gerbe part vers l'extérieur du virage, et un nuage de poudreuse salue la glace, les réceptions et les figures réussies.
+* **Durée d'une descente :** 37 à 50 secondes (rythme frénétique, revanche immédiate).
+* **Plateforme & Multijoueur :** PC, y compris de base, sans carte graphique dédiée ; **écran partagé local jusqu'à 4 joueurs**. Profils graphiques et écran d'options (à venir) : [objectifs de fluidité](specs/arcade-mid-poly.md#fluidité).
+* **Direction artistique :** **arcade mid-poly**, semi-PBR stylisé et sans contour, inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux). Formes lissées, matières distinctes ; les pilotes et traîneaux sont plus détaillés que le décor, d'après la planche de concepts. Règles : [charte](specs/arcade-mid-poly.md). Le jeu y passe lot par lot.
+* **Effets visuels :** Uniquement naturels et hivernaux — gros nuages de neige poudreuse et éclats de glace (aucun feu, aucune étincelle ni flamme de fusée). Les flocons s'étirent avec la vitesse, la gerbe part vers l'extérieur du virage, et un nuage de poudreuse salue la glace, les réceptions et les figures réussies. Les traîneaux laissent des traces dans la neige, profondes à Whistler, aucune sur la glace bleue ni les sauts construits (à venir sur les pistes damées).
 
 ---
 
@@ -59,7 +59,7 @@ Des boîtes/icônes flottantes sont réparties sur la descente :
 ---
 
 ## 5. Structure des Parties : Mode « Coupe » (à venir)
-* Une coupe enchaîne **4 descentes distinctes (30 à 45 secondes chacune)**.
+* Une coupe enchaîne **4 descentes distinctes (37 à 50 secondes chacune)**.
 * **Points par manche :** `1er = 10 pts`, `2e = 6 pts`, `3e = 4 pts`, `4e = 2 pts`.
 * **Rythme rapide :** Tableau des scores bref entre chaque piste et bouton **Revanche** instantané à la fin de la coupe.
 

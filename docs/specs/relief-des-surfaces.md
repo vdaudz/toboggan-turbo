@@ -27,7 +27,7 @@ Réglages : échelle, octaves, intensité du relief, force et teinte de variatio
 | 2 | Rien ne scintille au loin : le détail s'efface avec la distance | vidéo |
 | 3 | Tous les réglages apparaissent dans l'inspecteur, avec des bornes | test |
 | 4 | 4 octaves au plus ; les plans de projection inutiles ne sont pas calculés | test et relecture |
-| 5 | 60 FPS en 1600×900, à 1 et à 4 joueurs | essai sur une vraie carte graphique |
+| 5 | [Objectif de fluidité](arcade-mid-poly.md#fluidité) tenu en 1600×900, à 1 et à 4 joueurs | essai sur le PC de référence |
 
 ## Ne doit pas changer
 * Physique, tracé, CPU, temps : la télémétrie reste identique à `main`

@@ -58,7 +58,7 @@ Pool plein : la plus vieille explosion d'un CPU est reprise d'abord, celle d'un 
 | 2 | Débit, taille et angle des gerbes croissent avec la vitesse et l'inclinaison ; le jet part à l'extérieur, à gauche comme à droite | test, clip |
 | 3 | À vitesse d'impact égale, un vol plus long donne une plus grosse bouffée, et inversement | test |
 | 4 | 200 explosions demandées d'un coup : le plafond tient et aucun nœud n'est créé | test |
-| 5 | 60 FPS en 1600×900, à 1 et à 4 joueurs | essai sur une vraie carte graphique |
+| 5 | [Objectif de fluidité](arcade-mid-poly.md#fluidité) tenu en 1600×900, à 1 et à 4 joueurs | essai sur le PC de référence |
 
 ## Ne doit pas changer
 * Physique, CPU, temps : télémétrie identique à `main`
