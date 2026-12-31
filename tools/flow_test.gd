@@ -570,11 +570,74 @@ func tricks(t: Track) -> void:
 				r.visual(1.0 / 90.0)
 				if greedy and r.grounded and r._t > 0.8 and fell[0]:
 					break
-				boosted = boosted or (r.style > 0 and r.boost_t > 0.0)
+				boosted = boosted or r.surge_t > 0.0
 			res.append([r.style, fell[0], boosted])
 			r.free()
 		var flip: bool = SledModels.TURN[kind] > 0.0
-		check(res[0][0] > 0 and not res[0][1] and res[0][2] and (res[1][1] or flip), "figure %s : relâchée à temps +%d, entêtée %s" % [SledModels.TRICKS[kind], res[0][0], "chute" if res[1][1] else "tour bouclé par chance (+%d)" % res[1][0]])
+		check(res[0][0] > 0 and not res[0][1] and res[0][2] and (res[1][1] or flip) and res[1][2] == not res[1][1], "figure %s : relâchée à temps +%d, entêtée %s" % [SledModels.TRICKS[kind], res[0][0], "chute" if res[1][1] else "tour bouclé par chance (+%d)" % res[1][0]])
+
+## Boost de réussite : ×1,4 pendant 1 s après une figure réussie ou en touchant la glace bleue, puis retour à la vitesse d'avant.
+func surges(t: Track) -> void:
+	# courbe : comparée à un jumeau parti du même endroit, sans boost ; pente régulière, car le boosté prend 25 m d'avance
+	var runs := []
+	for n in [0, 1, 2]:   # sans boost, un déclenchement, un second 0,5 s plus tard
+		var r := _alone(t, 0, 2000.0, 0.0)
+		var v := []
+		if n > 0:
+			r.surge()
+		for i in 180:
+			if n == 2 and i == 45:
+				r.surge()
+			r.tick(1.0 / 90.0, 0.0)
+			v.append(r.speed())
+		runs.append(v)
+		r.free()
+	var hold := [9.0, 0.0]
+	var jump := 0.0
+	for i in 180:
+		var x: float = runs[1][i] / runs[0][i]
+		if i >= 18 and i < 63:
+			hold = [minf(hold[0], x), maxf(hold[1], x)]
+		if i > 0:
+			jump = maxf(jump, absf(runs[1][i] - runs[1][i - 1]))
+	check(hold[0] > Racer.SURGE * 0.95 and hold[1] < Racer.SURGE * 1.05, "boost : vitesse tenue entre x%.2f et x%.2f" % hold)
+	check(absf(runs[1][92] / runs[0][92] - 1.0) < 0.05 and absf(runs[1][179] / runs[0][179] - 1.0) < 0.05, "boost : 1 s plus tard, vitesse d'avant (x%.2f)" % (runs[1][92] / runs[0][92]))
+	check(jump < 2.5, "boost : la vitesse monte et descend sans à-coup (%.1f m/s d'une image à l'autre)" % jump)
+	var most := 0.0
+	for i in 180:
+		most = maxf(most, runs[2][i] / runs[0][i])
+	check(most < Racer.SURGE * 1.05 and runs[2][110] / runs[0][110] > 1.3 and absf(runs[2][140] / runs[0][140] - 1.0) < 0.05, "boost : un second relance la seconde sans se cumuler (x%.2f au plus)" % most)
+	# un choc l'arrête : obstacle, objet ou mur percuté fort
+	var after := []
+	for on in [false, true]:
+		var r := _alone(t, 0, 2000.0, 0.0)
+		if on:
+			r.surge()
+		for i in 30:
+			r.tick(1.0 / 90.0, 0.0)
+		r.hit(1.0)
+		after.append(r.speed())
+		check(r.surge_t == 0.0, "boost : plus rien après un choc")
+		r.free()
+	check(absf(after[1] / after[0] - 1.0) < 0.05, "boost : un choc coûte autant avec que sans (%.0f et %.0f m/s)" % [after[1], after[0]])
+	var w := _alone(t, 0, CourseQuebec.START_S + 60.0, 0.0)   # muret droit : ailleurs, la paroi relevée se glisse sans choc
+	w.surge()
+	for i in 90:
+		if w.sway_t > 0.0:
+			break
+		w.vel = w.fwd() * 40.0 + t.right(w.s) * 25.0
+		w.tick(1.0 / 90.0, 0.0)
+	check(w.sway_t > 0.0 and w.surge_t == 0.0, "boost : un mur percuté fort l'arrête")
+	w.free()
+	# déclencheurs : la glace, partout où il y en a
+	for q in t.course.ice:
+		var r := _alone(t, 0, q[0] - 3.0, q[2])
+		var got := false
+		while r.s < q[1] and r._t < 3.0:
+			r.tick(1.0 / 90.0, 0.0)
+			got = got or r.surge_t > 0.0
+		check(got, "boost : déclenché par la glace à %d m" % q[0])
+		r.free()
 
 ## Can can : jambes parallèles, tendues des deux côtés tour à tour, sans traverser la luge, mains sur les patins.
 func can_can() -> void:
@@ -1464,6 +1527,7 @@ func _ready() -> void:
 	strengths(main.track)
 	flights(main.track)
 	tricks(main.track)
+	surges(main.track)
 	drifts(main.track)
 	drift_feel(main.track)
 	recoveries(main.track)

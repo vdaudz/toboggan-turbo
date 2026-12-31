@@ -234,6 +234,8 @@ func place_at(s0: float, d0: float) -> void:
 	_hug_t = 0.0
 	_trick_stop()
 	_trick_pts = 0
+	surge_t = 0.0
+	_surge = 1.0
 	lane = -1
 	_stick_t = 0.05   # posé sur la neige : pas de chute au premier instant
 	_pipe = 0.0
@@ -253,6 +255,35 @@ func add_boost(t: float, power: float) -> void:
 	boost_t = maxf(boost_t, t)
 	boost_power = maxf(boost_power, power)
 	vel += fwd() * power * 0.35
+
+# --- boost de réussite (figure réussie, glace bleue)
+const SURGE := 1.4        # la vitesse est multipliée par ce facteur
+const SURGE_LEN := 1.0    # durée totale, s
+const SURGE_IN := 0.15    # montée, s
+const SURGE_OUT := 0.25   # retour à la vitesse d'avant, s
+var surge_t := 0.0        # temps restant
+var _surge := 1.0         # facteur déjà compris dans vel
+
+## Déclenché de nouveau pendant l'effet, il relance la durée sans jamais dépasser SURGE.
+func surge() -> void:
+	if stun_t <= 0.0 and not finished:
+		surge_t = SURGE_LEN
+
+## Un choc l'arrête net : la vitesse redevient celle d'avant.
+func _surge_stop() -> void:
+	vel /= _surge
+	_surge = 1.0
+	surge_t = 0.0
+
+## Vitesse sans le boost de réussite : c'est elle qui compte pour tenir un virage.
+func cruise() -> float:
+	return speed() / _surge
+
+func _surge_step(dt: float) -> void:
+	if surge_t > SURGE_OUT:
+		_surge = minf(SURGE, _surge + (SURGE - 1.0) * dt / SURGE_IN)
+	else:
+		_surge = minf(_surge, lerpf(1.0, SURGE, smoothstep(0.0, SURGE_OUT, surge_t)))
 
 ## Bousculé par un autre traîneau : projeté de côté, en travers, moins dirigeable.
 func shove(push: Vector3, force: float) -> void:
@@ -313,6 +344,7 @@ func hit(sev: float, own := false) -> bool:
 	_sway(3 if big else 2, signf(d), (1.25 if big else 1.0) + 0.29 * stats.rec, big, true)
 	_trick_stop()
 	_trick_pts = 0
+	_surge_stop()
 	vel *= lerpf(0.75, 0.45, sev)
 	boost_t = 0.0
 	drift_dir = 0
@@ -330,7 +362,7 @@ func sorry(span: float) -> bool:
 
 func tick(dt: float, lead_s: float) -> void:
 	_t += dt
-	for q in ["boost_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "sway_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf", "push_t"]:
+	for q in ["boost_t", "surge_t", "ice_t", "stun_t", "slow_t", "shield_t", "bump_t", "sway_t", "_hug_t", "bump_cd", "_wall_cd", "_air_cd", "_stick_t", "_jump_buf", "push_t"]:
 		set(q, maxf(0.0, get(q) - dt))
 	shake = maxf(0.0, shake - dt * 2.5)
 	if boost_t <= 0.0:
@@ -387,6 +419,7 @@ func tick(dt: float, lead_s: float) -> void:
 	# --- vitesse
 	var f := fwd()
 	var side := Vector3(-f.z, 0, f.x)
+	vel /= _surge   # tout se calcule sans le boost de réussite, remis à la fin
 	var vf := vel.dot(f)
 	var vs := vel.dot(side)
 	_slip = atan2(vs, maxf(vf, 1.0))
@@ -396,6 +429,7 @@ func tick(dt: float, lead_s: float) -> void:
 			event.emit("ice", self, 1.0)
 			vf += 3.0 + stats.ice * 0.3   # coup de fouet immédiat
 			shake = maxf(shake, 0.2)
+			surge()
 		on_ice = ice > 0.5
 		if on_ice:
 			ice_t = 1.0
@@ -447,7 +481,8 @@ func tick(dt: float, lead_s: float) -> void:
 		var gr := track.grade_at(s)
 		if gr > 0.25 and stun_t <= 0.0:
 			vf += minf(26.0, 15.0 * dive * dive) * gr * dt * clampf(((stats.vmax * skill + 24.0 * dive) * pace - vf) / 6.0, 0.0, 1.0)
-	vel = f * vf + side * vs
+	_surge_step(dt)
+	vel = (f * vf + side * vs) * _surge
 	if _pipe != 0.0:   # quarter-pipe : on suit la courbe de la paroi et on y retombe
 		var tr := track.right(s)
 		var out_v := vel.dot(tr)
@@ -515,6 +550,7 @@ func tick(dt: float, lead_s: float) -> void:
 				if vr > HARD_WALL and shield_t <= 0.0:
 					var f2 := minf(1.0, (vr - HARD_WALL) / 9.0)
 					_sway(1 if f2 < 0.5 else 2, side_hit, 1.0 + 0.3 * f2)
+					_surge_stop()
 		np = track.center(ns) + track.right(ns) * nd
 	np.y = pos.y
 	var here := track.height(s, d)
@@ -726,17 +762,16 @@ func _tricks(dt: float) -> void:
 					event.emit("wipeout", self, 1.0)
 		if _trick_pts > 0:
 			style += _trick_pts
-			var q := minf(1.0, _trick_pts / 220.0)
-			add_boost(0.35 + 0.35 * q, 3.0 + 3.0 * q)
+			surge()
 			event.emit("trick", self, _trick_pts)
 			_trick_pts = 0
 
 ## Virage relevé : plus la paroi est raide sous le traîneau, plus elle le fait
 ## tourner. Sans rien toucher, on grimpe jusqu'au point d'équilibre et on y reste.
 func _carve(k: float, v: float, steer: float, dt: float) -> void:
-	var need := maxf(0.05, v * v * absf(k) / GRAVITY)
+	var need := maxf(0.05, cruise() * cruise() * absf(k) / GRAVITY)   # le boost de réussite ne déporte pas
 	var out := signf(k)
-	var vr := vel.dot(track.right(s)) * out
+	var vr := vel.dot(track.right(s)) * out / _surge
 	var hold := 0.50 + 0.50 * clampf(track.bank_slope(s, d) / need, 0.0, 1.45) + clampf(vr * 0.035, -0.25, 0.5)
 	if not grounded:
 		hold = 0.75
@@ -847,7 +882,7 @@ func along_snow(up: Vector3) -> Vector3:
 
 func _glide(dt: float) -> void:
 	glide.emit(index, {at = Transform3D(_basis, pos), vel = along_snow(_basis.y), dt = dt, ground = grounded and not crashed, lean = lean(),
-		deep = maxf(1.0 if in_powder else 0.0, 0.6 if boost_t > 0.0 else 0.0), ice = on_ice, human = is_human})
+		deep = maxf(1.0 if in_powder else 0.0, 0.6 if boost_t > 0.0 or surge_t > 0.0 else 0.0), ice = on_ice, human = is_human})
 
 ## Ombre à la verticale et, en grand vol, repère du point de chute. Purement visuel.
 func _ground_cues(dt: float) -> void:

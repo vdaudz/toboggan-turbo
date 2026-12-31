@@ -67,7 +67,7 @@ func _init() -> void:
 	bank_h = 8.0
 	sections = SECTIONS
 	finish_s = 2172.0
-	avalanche = {speed = 47.0, gap = 50.0, delay = 3.0, surge = 12.0}
+	avalanche = {speed = 47.5, gap = 50.0, delay = 3.0, surge = 12.0}
 	kickers = [
 		[160.0, 236.0, 10.8, -10.0, 28.0, "drop"],
 		[468.0, 548.0, 13.0, -40.0, 0.0, "drop"], [490.0, 564.0, 12.0, 3.0, 27.0, "drop"],

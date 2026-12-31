@@ -14,7 +14,7 @@ if grep -A2 "SCRIPT ERROR" "$D/import"; then bad "erreur de script à l'import";
 [ $BAD = 0 ] || exit 1
 
 # chaque travail écrit son journal ; son code de sortie va dans <journal>.code
-job() { f=$1; shift; timeout 170 godot --headless "$@" > "$D/$f" 2>&1; echo $? > "$D/$f.code"; }
+job() { f=$1; shift; timeout 200 godot --headless "$@" > "$D/$f" 2>&1; echo $? > "$D/$f.code"; }
 flow() { job "$1" --fixed-fps 60 res://tools/flow_test.tscn $2 $3; }
 rm -f "$D"/*.code
 # première vague : les tests

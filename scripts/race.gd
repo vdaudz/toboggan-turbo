@@ -646,7 +646,7 @@ func _cameras(dt: float) -> void:
 			var q := r.shake * r.shake * 0.05
 			cam.rotate_object_local(Vector3.FORWARD, sin(clock * 47.0) * q)
 			cam.rotate_object_local(Vector3.RIGHT, cos(clock * 39.0) * q)
-		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 else 0.0)
+		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 or r.surge_t > 0.0 else 0.0)
 		c.fov = lerpf(c.fov, fov, 1.0 - exp(-5.0 * dt))
 		cam.fov = c.fov
 		c.back = looks_back(r)
