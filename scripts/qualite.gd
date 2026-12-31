@@ -50,16 +50,15 @@ static func choice(args: PackedStringArray, headless := false) -> String:
 			if id in IDS:
 				return id
 			push_warning("Profil inconnu : %s. Choix : %s" % [id, ", ".join(IDS)])
-	if headless:
-		return "beau"
-	for a in args:
-		if a.get_slice("=", 0) in ["--auto", "--shots", "--from", "--sim", "--page"]:
-			return "beau"
-	return DEFAULT
+	return "beau" if for_tool(args, headless) else DEFAULT
+
+## Clip, capture, simulation ou test : même image à chaque fois, sans les choix du joueur.
+static func for_tool(args: PackedStringArray, headless := false) -> bool:
+	return headless or Array(args).any(func(a): return a.get_slice("=", 0) in ["--auto", "--shots", "--from", "--sim", "--page"])
 
 ## Change de profil, même en pleine course.
-static func use(id: String, main: Node) -> void:
-	now = load(path(id))
+static func use(q: Qualite, main: Node) -> void:
+	now = q
 	now.shadows()
 	for i in main.sets:
 		now.dress(main.sets[i].root)

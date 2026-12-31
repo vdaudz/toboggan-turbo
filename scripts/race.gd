@@ -606,7 +606,7 @@ func _cameras(dt: float) -> void:
 		if r.out:   # éliminé : 1,8 s dans la neige, puis on suit le meneur
 			c.lost = c.get("lost", 0.0) + dt
 			if c.lost < 1.8:
-				c.cam.rotate_object_local(Vector3.FORWARD, sin(clock * 31.0) * 0.01 * (1.8 - c.lost))
+				c.cam.rotate_object_local(Vector3.FORWARD, sin(clock * 31.0) * 0.01 * (1.8 - c.lost) * Options.shake())
 				continue
 			var l := _leader()
 			if l == null:
@@ -649,7 +649,7 @@ func _cameras(dt: float) -> void:
 		cam.global_position = p
 		cam.look_at(look, c.up)
 		if r.shake > 0.0:
-			var q := r.shake * r.shake * 0.05
+			var q := r.shake * r.shake * 0.05 * Options.shake()
 			cam.rotate_object_local(Vector3.FORWARD, sin(clock * 47.0) * q)
 			cam.rotate_object_local(Vector3.RIGHT, cos(clock * 39.0) * q)
 		var fov := 64.0 + clampf((v - 15.0) / 45.0, 0.0, 1.0) * 24.0 + (6.0 if r.boost_t > 0.0 or r.surge_t > 0.0 else 0.0)

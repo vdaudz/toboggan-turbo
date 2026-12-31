@@ -80,12 +80,18 @@ func add_view(cam: Camera3D) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
 	p.layers = 1 << (LAYER + _winds.size() - 1)
+	p.visible = Options.wind()
 	add_child(p)
 	_winds.append({node = p, cam = cam, mat = m, last = Vector3.INF, wind = Vector3.ZERO})
 	for i in _winds.size():
 		_winds[i].node.amount = maxi(1, cfg.wind_amount / _winds.size())
 		for j in RIDERS:
 			_winds[i].cam.set_cull_mask_value(LAYER + j, i == j)
+
+## Option du joueur : couper les flocons, pas les gerbes ni les impacts.
+func show_wind(on: bool) -> void:
+	for w in _winds:
+		w.node.visible = on
 
 ## Caméra secondaire (miroir) : aucun flocon.
 func hide_wind(cam: Camera3D) -> void:
