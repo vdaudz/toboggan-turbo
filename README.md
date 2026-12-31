@@ -137,7 +137,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 ## Vérifications
 ```sh
 tools/trace.sh --passive                                       # trajectoire d'un pilote sans commande
-tools/check.sh                                                 # tout vérifier sur les 5 pistes (~45 s), sort avec 1 si ça échoue
+tools/check.sh                                                 # tout vérifier : shaders et 5 pistes (~45 s), sort avec 1 si ça échoue ; sans écran, installer xvfb
 godot --headless -- --sim=16 --level=1                         # un bon joueur type contre un niveau de CPU
 godot --windowed --resolution 2000x1600 res://tools/planche.tscn -- --out=planche.png   # planche des persos (--from=4, --start, --tricks)
 tools/clips.py                                                 # clips vidéo avant / après par rapport à main (~1 min par clip et par version)
@@ -148,6 +148,6 @@ godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours comple
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe
 ```
 
-La CI lance `tools/check.sh` et `tools/telemetrie.sh` sur chaque PR, et `tools/clips.py` si le jeu est touché. Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
+La CI lance `tools/check.sh` et `tools/telemetrie.sh` sur chaque PR, et `tools/clips.py` si le jeu est touché (scripts, shaders, matériaux, sons et images). Méthode de travail : `CLAUDE.md` ; modèle de spec : `docs/specs/_modele.md`.
 
 Police : Barlow (licence OFL, `assets/fonts/OFL.txt`).
