@@ -46,6 +46,10 @@ Vieux-Québec, 128 courses de CPU difficiles, mêmes seeds (`tools/telemetrie.sh
 | Murs touchés | 619 | 828 |
 | Chutes | 63 | 75 |
 
+Même pilote, 0,3 s plus tard, en touchant la glace de la Terrasse :
+
+![179 km/h avant la glace, 286 km/h juste après](../captures/boost.jpg)
+
 Whistler, niveau moyen, 20 courses : l'avalanche emportait 12 pilotes sur 80. Avec le boost seul, 4 ; avec 47,5 m/s, 13.
 
 ## Critères d'acceptation
