@@ -7,6 +7,7 @@ static var _puff_mesh: QuadMesh
 static var _chip_mesh: ArrayMesh
 static var _fade: Gradient
 static var _cloud: ImageTexture
+static var _plumes := 0   # panaches déjà créés
 
 static func puff_mesh() -> QuadMesh:
 	if _puff_mesh == null:
@@ -60,6 +61,9 @@ static func powder_trail() -> CPUParticles3D:
 	p.color_ramp = _fade
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = false
+	_plumes += 1
+	p.use_fixed_seed = true   # sinon deux tournages du même clip diffèrent (tools/clips.py)
+	p.seed = _plumes
 	return p
 
 ## Volute de poudreuse : une bouffée au bord irrégulier, pour que les grains se fondent en nuage.

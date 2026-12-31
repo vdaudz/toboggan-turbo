@@ -39,6 +39,15 @@ class Clips(unittest.TestCase):
         for mot in ('-6', 'etape', 'raison'):
             self.assertIn(mot, str(e.exception))
 
+    def test_import_plante_une_fois_est_relance(self):
+        with tempfile.TemporaryDirectory() as d:
+            faux = os.path.join(d, 'godot')
+            with open(faux, 'w', encoding='utf-8') as f:
+                f.write(f'#!/bin/sh\n[ -e "{d}/deja" ] && exit 0\ntouch "{d}/deja"\nkill -ABRT $$\n')
+            os.chmod(faux, 0o755)
+            with mock.patch.dict(os.environ, {'PATH': d + os.pathsep + os.environ['PATH']}):
+                importer('.')
+
     def test_tournage_avec_erreur_est_rate(self):
         for erreur in ('SCRIPT ERROR: x', "SHADER ERROR: Unknown identifier in expression: 'x'."):
             with tempfile.TemporaryDirectory() as d:

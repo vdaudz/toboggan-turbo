@@ -1267,7 +1267,19 @@ func _state_race(rc: Race) -> void:
 		rc.step(1.0 / 60.0)
 		g += 1
 
+## Deux tournages du même clip doivent être identiques : aucun panache du décor ne tire ses particules au hasard.
+func plumes() -> void:
+	var all := main.find_children("*", "CPUParticles3D", true, false)
+	var seeds := {}
+	for p: CPUParticles3D in all:
+		if p.use_fixed_seed:
+			seeds[p.seed] = true
+	check(seeds.size() == all.size(), "panaches du décor reproductibles, chacun sa graine : %d sur %d" % [seeds.size(), all.size()])
+	if main.track.course.id == "charlevoix":
+		check(all.size() > 0, "cheminées qui fument au village")
+
 func piste_tests(t: Track) -> void:
+	plumes()
 	shape(t)
 	grounding(t)
 	pickups_reachable(t)
@@ -1516,6 +1528,7 @@ func _ready() -> void:
 		await surfaces()
 		_end()
 		return
+	plumes()
 	shape(main.track)
 	relief_settings()
 	grounding_settings()

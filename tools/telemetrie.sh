@@ -11,7 +11,7 @@ mkdir -p "$D/avant" "$D/apres"
 git worktree add -q --detach "$W/avant" "$REF" || exit 1
 
 courses() {   # dossier du projet, dossier des journaux
-	timeout 180 godot --headless --path "$1" --import > "$2/import" 2>&1 || { echo "import impossible : $1" >&2; return 1; }
+	tools/importer.sh "$1" > "$2/import" 2>&1 || { echo "import impossible : $1" >&2; return 1; }
 	PIDS=
 	for k in 0 1 2 3; do
 		timeout 300 godot --headless --path "$1" -- --sim=$N --seed0=$((k*100)) > "$2/sim$k" 2>&1 & PIDS="$PIDS $!"

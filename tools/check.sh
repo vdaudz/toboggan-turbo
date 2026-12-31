@@ -9,7 +9,8 @@ mkdir -p "$D" || exit 1
 bad() { echo "ÉCHEC $1"; BAD=1; }
 
 for t in tools/test_*.py; do python3 "$t" > "$D/unitaires" 2>&1 || { cat "$D/unitaires"; bad "tests unitaires ($t)"; }; done
-timeout 180 godot --headless --import > "$D/import" 2>&1 || bad "import du projet (code $?)"
+tools/importer.sh > "$D/import" 2>&1 || bad "import du projet (code $?)"
+grep "^IMPORT RELANCÉ" "$D/import"
 if grep -A2 "SCRIPT ERROR" "$D/import"; then bad "erreur de script à l'import"; fi
 [ $BAD = 0 ] || exit 1
 

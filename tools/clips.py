@@ -60,8 +60,12 @@ def ffmpeg(*a):
 
 
 def importer(projet):
-    r = subprocess.run(['godot', '--headless', '--verbose', '--path', projet, '--import'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       text=True, errors='replace', timeout=300)
+    for _ in range(2):   # Godot plante parfois à l'import : une seule relance, comme tools/importer.sh
+        r = subprocess.run(['godot', '--headless', '--verbose', '--path', projet, '--import'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, errors='replace', timeout=300)
+        if r.returncode >= 0:   # négatif : arrêté par un signal
+            break
+        print(f'import de {projet} : Godot a planté (code {r.returncode})', file=sys.stderr, flush=True)
     if r.returncode:   # sans le journal, un arrêt de Godot en CI reste inexplicable
         raise RuntimeError(f'import de {projet} raté (code {r.returncode})\n' + r.stdout[-6000:])
 
