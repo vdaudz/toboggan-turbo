@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from clips import CLIPS, RACINE, commande, importer, tableau, tourner
+from clips import CLIPS, RACINE, commande, comparer, importer, tableau, tourner, verdict
 
 
 def lire(p):
@@ -67,6 +67,37 @@ class Clips(unittest.TestCase):
         m = re.search(r'paths: \[(.*?)\]', lire('.github/workflows/clips.yml'))
         for dossier in ('scripts', 'shaders', 'materials', 'assets'):
             self.assertIn(dossier + '/**', m[1])
+
+    def juger(self, *prises):
+        """prises : contenu de avant 1, après 1, avant 2, après 2. Rend le résultat et les films montrés."""
+        refilme = []
+
+        def refilmer():
+            refilme.append(1)
+            return ['avant2', 'après2']
+        contenu = dict(zip(('avant1', 'après1', 'avant2', 'après2'), prises))
+        r, films = comparer(['avant1', 'après1'], refilmer, lambda a, b: 0 if contenu[a] == contenu[b] else 0.9)
+        return r, films, len(refilme)
+
+    def test_identique_n_est_pas_refilme(self):
+        r, _, n = self.juger('A', 'A')
+        self.assertEqual((verdict(r), n), ('✅ identique', 0))
+
+    def test_vrai_changement_reste_signale(self):
+        r, films, n = self.juger('A', 'B', 'A', 'B')
+        self.assertEqual((verdict(r), films, n), ('👀 90 % des images changent', ['avant1', 'après1'], 1))
+
+    def test_une_prise_ratee_ne_passe_pas_pour_un_changement(self):
+        for prises, montre in ((('X', 'A', 'A', 'A'), ['avant2', 'après1']), (('A', 'X', 'A', 'A'), ['avant1', 'après2']),
+                               (('X', 'Y', 'A', 'A'), ['avant2', 'après2'])):
+            r, films, _ = self.juger(*prises)
+            self.assertEqual((verdict(r), films), ('✅ identique, après une prise instable', montre), prises)
+
+    def test_changement_et_prise_instable_reste_a_juger(self):
+        for prises in (('X', 'B', 'A', 'B'), ('A', 'X', 'A', 'B'), ('W', 'X', 'Y', 'Z')):
+            r, _, _ = self.juger(*prises)
+            self.assertIn('⚠️ prises instables : 90 %', verdict(r), prises)
+            self.assertNotIn('✅', verdict(r))
 
     def test_tableau(self):
         t = tableau({'depart': {'images': 0.0}, 'terrasse': {'images': 0.5}, 'champlain': {'images': None}},

@@ -5,10 +5,12 @@ Pour juger les clips d'une PR (`tools/clips.py`). C'est un **avis** : il ne bloq
 ## Méthode
 1. Lire le but de la PR et son « Ne doit pas changer ».
 2. Un clip « identique » l'est au pixel près : le noter ainsi, sans le rejuger.
-3. Pour les autres, ouvrir la planche (`.jpg`, avant au-dessus d'après), puis extraire des images de la vidéo en taille réelle là où un doute existe :
+   « Identique, après une prise instable » aussi : les deux versions ont donné exactement le même film, une prise a dérapé.
+3. « Prises instables » : la même version change d'un tournage à l'autre. Ne pas attribuer l'écart à la PR ; juger les images, et le dire dans le commentaire.
+4. Pour les autres, ouvrir la planche (`.jpg`, avant au-dessus d'après), puis extraire des images de la vidéo en taille réelle là où un doute existe :
    `ffmpeg -ss 2.5 -i depart.mp4 -frames:v 1 image.png`
-4. Noter chaque critère. **Toute note sous 2 cite le clip et la seconde.** Ne pas conclure sans avoir vu : écrire « pas visible ».
-5. Séparer ce que la PR a causé de ce qui existait avant.
+5. Noter chaque critère. **Toute note sous 2 cite le clip et la seconde.** Ne pas conclure sans avoir vu : écrire « pas visible ».
+6. Séparer ce que la PR a causé de ce qui existait avant.
 
 ## Critères
 | Critère | 2 | 1 | 0 |
