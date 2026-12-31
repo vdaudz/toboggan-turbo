@@ -52,7 +52,7 @@ Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et g
 | Vue arrière (tenir) | Croix bas | S | É (ou /) |
 | Pause | Start | Échap | – |
 
-`F11` plein écran, `M` musique.
+`F11` plein écran, `M` musique, `F3` fluidité (FPS et coût de l'image). `F4`, à l'écran titre, lance le banc d'essai : 4 min sans rien toucher, puis un tableau à coller.
 
 **Les tremplins lancent tout seuls** : la vitesse décide. Partout ailleurs (crêtes, parois), sans `A` on ne fait qu'un petit saut ; `A` juste avant la lèvre donne le vrai vol.
 **Les parois servent de quarter-pipes** : monter franchement jusqu'à la lèvre avec `A`, et on retombe sur la même paroi.
@@ -132,6 +132,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Neige qui vole : flocons étirés par la vitesse, gerbes, nuages sur la glace, impacts, effectifs du plafond | `materials/particules.tres` : ouvrir dans l'inspecteur ; `scripts/snow_settings.gd` explique chaque réglage, `scripts/snow_fx.gd` écoute la course |
 | Teinte des creux (bosses, virages relevés) | `materials/piste.tres`, groupe « creux » |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
+| Panneau `F3` ; banc d'essai `F4` : extraits, durée, FPS visés | `scripts/diag.gd` ; `scripts/banc.gd` → `STARTS`, `shot`, `GOAL` |
 | Sons et musique (synthétisés) | `tools/gen_audio.py` |
 
 ## Vérifications
@@ -144,6 +145,7 @@ tools/importer.sh                                              # importer le pro
 tools/clips.py                                                 # clips vidéo avant / après par rapport à main (~1 min par clip et par version)
 tools/telemetrie.sh                                            # avant / après par rapport à main, Vieux-Québec (~2 min)
 tools/balance.sh 32 whistler                                   # équilibre des 9 bolides sur 128 courses (3e argument : niveau des CPU)
+godot -- --perf                                                # banc d'essai F4, puis quitter ; ne vaut que sur un PC avec carte graphique
 tools/video.sh build/video.mp4                                  # tourne et monte la vidéo de présentation (~7 min)
 godot --headless --fixed-fps 60 res://tools/flow_test.tscn     # parcours complet, clavier + manette simulés (-- --piste=whistler : tests de cette piste)
 godot --headless --export-release Windows                      # build/windows/TobogganTurbo.exe

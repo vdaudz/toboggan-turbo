@@ -45,8 +45,9 @@ def commande(projet, clip, film):
 
 def tourner(projet, clip, film):
     journal = film + '.log'
+    # whistler prend 8 à 10 min sur une machine lente de la CI (deux versions à la fois) ; le job entier est limité à 20 min
     with open(journal, 'w', encoding='utf-8') as j:
-        code = subprocess.run(commande(projet, clip, film), stdout=j, stderr=subprocess.STDOUT, timeout=600).returncode
+        code = subprocess.run(commande(projet, clip, film), stdout=j, stderr=subprocess.STDOUT, timeout=900).returncode
     with open(journal, encoding='utf-8', errors='replace') as j:
         texte = j.read()
     erreur = re.search('(SCRIPT|SHADER) ERROR', texte)   # Godot sort avec 0 malgré elles

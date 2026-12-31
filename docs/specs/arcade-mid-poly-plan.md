@@ -209,10 +209,10 @@ Deux PR : **1a** contrôle de rendu, **1b** mesure.
 1. **Type** : pipeline-perf. Voir ce que la CI ne voit pas.
 2. **Gain** élevé (il protège tout le reste) · **Effort** faible à moyen.
 3. **Dépend de** : rien ; peut partir avant le lot 0.
-4. **Périmètre** : `check.sh`, `ci.yml`, `clips.yml`, `clips.py` `[ACTUEL]` ; `scripts/diag.gd`, `tools/perf.sh` `[PROPOSITION]`. Hors périmètre : tout changement d'image.
+4. **Périmètre** : `check.sh`, `ci.yml`, `clips.yml`, `clips.py` `[ACTUEL]` ; `scripts/diag.gd`, `scripts/banc.gd`. Hors périmètre : tout changement d'image.
 5. **Détails**
    * 1a : rendre quelques images par piste sous `xvfb`, échouer sur `SHADER ERROR` ; même contrôle dans `clips.py` ; ajouter `materials/**` aux déclencheurs.
-   * 1b : `F3` affiche FPS, temps d'image, appels, triangles, mémoire vidéo et particules réservées. `tools/perf.sh` joue une course fixe à 1 et 4 vues, et sort la médiane et le 95ᵉ centile.
+   * 1b : `F3` affiche FPS, temps d'image, appels, triangles, mémoire vidéo et particules réservées. `F4` (ou `-- --perf`) joue des courses fixes à 1 et 4 vues, et sort la médiane et le 95ᵉ centile. Voir `mesure-fps.md`.
 6. **Exécution** : cloud pour 1a ; **PC de référence** pour la mesure de 1b.
 7. **Validation** : un shader cassé exprès fait échouer la CI ; `F3` éteint, les clips sont identiques. **Fini quand** le tableau de référence FPS (5 pistes × 1 et 4 vues) est rempli.
 
@@ -418,7 +418,7 @@ Deux PR : **8a** extraction à l'identique, **8b** réglages.
    4. Transitions de LOD tramées dans le shader.
    5. Cuisson des pistes, **seulement si** le chargement dépasse 3 s sur le PC de référence. Préférer un cache `user://` à des `.res` versionnés, qui gonfleraient le dépôt.
 6. **Exécution** : cloud pour coder, PC de référence pour mesurer.
-7. **Validation** : `tools/perf.sh` avant / après. **Fini quand** le budget du § 4.1 est tenu à 4 vues sur Tremblant, la piste la plus lourde relevée.
+7. **Validation** : `-- --perf` avant / après. **Fini quand** le budget du § 4.1 est tenu à 4 vues sur Tremblant, la piste la plus lourde relevée.
 
 ---
 

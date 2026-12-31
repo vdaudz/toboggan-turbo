@@ -1267,6 +1267,57 @@ func _state_race(rc: Race) -> void:
 		rc.step(1.0 / 60.0)
 		g += 1
 
+## F3 et F4 : panneau de fluidité et banc d'essai (écourté : extraits de 0,1 s).
+func fluency() -> void:
+	var v := range(1, 101).map(func(i): return float(i))
+	check(Diag.centile(v, 0.5) == 50.0 and Diag.centile(v, 0.95) == 95.0 and Diag.centile([], 0.5) == 0.0, "médiane et pire 5 %")
+	check(Banc.verdict({ms = 20.0, p95 = 33.0}, 30.0) == "tenu" and Banc.verdict({ms = 20.0, p95 = 40.0}, 30.0) == "juste" and Banc.verdict({ms = 40.0, p95 = 50.0}, 30.0) == "manqué", "verdict : tenu, juste, manqué")
+	var d: Diag = main.diag
+	check(not d.visible and not d.is_processing(), "F3 éteint : rien n'est mesuré")
+	await tap(KEY_F3)
+	await frames(5)
+	check(d.visible and not d._parts.is_empty(), "F3 affiche la fluidité : %s" % " · ".join(d._parts))
+	# en course, le panneau tient entre la jauge et le rang de la vue du bas à gauche, à toutes les tailles
+	var was: int = main.state
+	for n in [1, 2, 4]:
+		main.bench_race(n)
+		for sz in [Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(3840, 2160)]:
+			d._panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			d._panel.size = sz
+			d._parts = ["100 FPS", "image 100.0 ms", "pire 5 % : 100.0 ms", "carte 100.0 ms", "10.00 M triangles", "1000 dessins", "1000 Mo vidéo", "10000 particules"]
+			var b: Rect2 = d.layout().box
+			var view := Vector2(sz.x * (0.5 if n > 1 else 1.0), sz.y * (0.5 if n > 2 else 1.0))
+			var u := minf(view.y / 540.0, view.x / 720.0)
+			var pilot: float = sz.y - view.y * 0.22   # le pilote et son traîneau restent au-dessus
+			check(b.position.x >= 260 * u and b.end.x <= view.x - 122 * u and b.end.y <= sz.y and b.position.y >= pilot, "panneau F3 à sa place : %d vue(s), %d x %d" % [n, sz.x, sz.y])
+	d._panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main._goto_title()
+	check(main.state == was, "retour au titre")
+	await tap(KEY_F3)
+	check(not d.visible and not d.is_processing(), "F3 cache le panneau")
+	# banc : arrêt en route, puis en entier
+	main.start_bench(0.1)
+	await frames(30)
+	check(main.state == main.BANC and d.visible, "banc d'essai lancé")
+	await tap(KEY_ESCAPE)
+	await frames(5)
+	check(main.state == main.TITLE and main.bench == null and not d.visible, "Échap arrête le banc et rend l'écran titre")
+	main.start_bench(0.1)
+	var g := 0
+	while not main.bench.done and g < 60000:
+		await frames(1)
+		g += 1
+	var b: Banc = main.bench
+	check(b.done and b.rows.size() == 10, "banc : 5 pistes à 1 et 4 vues, %d lignes" % b.rows.size())
+	check(b.rows.all(func(q): return q.n >= 12 and q.fps > 0.0 and q.p95 >= q.ms and q.worst.p95 >= q.p95 and q.worst.at in Banc.STARTS and q.verdict in ["tenu", "juste", "manqué"]), "chaque ligne a ses images, sa médiane, ses saccades, leur moment et un verdict")
+	var saved := FileAccess.get_file_as_string(b.path)
+	check(saved == b.report and "Whistler" in saved and b.machine()[2] in saved and "%d x " % get_viewport().get_visible_rect().size.x in saved and str(ProjectSettings.get_setting("application/config/version")) in saved, "tableau enregistré, avec la carte, la définition et la version")
+	print(b.report)
+	DirAccess.remove_absolute(b.path)
+	await tap(KEY_SPACE)
+	await frames(3)
+	check(main.state == main.TITLE and main.piste == 0 and not d.visible, "retour au titre, piste d'avant")
+
 ## Deux tournages du même clip doivent être identiques : aucun panache du décor ne tire ses particules au hasard.
 func plumes() -> void:
 	var all := main.find_children("*", "CPUParticles3D", true, false)
@@ -1552,6 +1603,7 @@ func _ready() -> void:
 	can_can()
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
+	await fluency()
 	await surfaces()
 	await choose_piste()
 	await tap(KEY_SPACE)
