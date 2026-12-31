@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Qualite" format=3]
+
+[ext_resource type="Script" path="res://scripts/qualite.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Équilibré"
+scale = 0.85
+msaa = 1
+msaa_split = 1
+shadow_size = 2048
+shadow_distance = 80.0
+shadow_cascades = 2
+shadow_softness = 3
+contact = false
+octaves = 3
+decor = 0.8
+mirror_every = 2

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Qualite" format=3]
+
+[ext_resource type="Script" path="res://scripts/qualite.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Fluide"
+scale = 0.7
+msaa = 1
+msaa_split = 1
+shadow_size = 2048
+shadow_distance = 50.0
+shadow_cascades = 1
+shadow_softness = 2
+contact = false
+octaves = 2
+decor = 0.55
+mirror_every = 2

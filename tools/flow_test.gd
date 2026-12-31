@@ -1339,6 +1339,81 @@ func fluency() -> void:
 	await frames(3)
 	check(main.state == main.TITLE and main.piste == 0 and not d.visible, "retour au titre, piste d'avant")
 
+## Profils graphiques : ils changent l'image, jamais la course, et « Beau » rend tout comme avant.
+func quality() -> void:
+	var pick := func(a: Array, hl := false) -> String: return Qualite.choice(PackedStringArray(a), hl)
+	check(pick.call([]) == "equilibre" and pick.call(["--perf"]) == "equilibre" and pick.call(["--perf", "--qualite=fluide"]) == "fluide", "profil : Équilibré par défaut, --qualite= le remplace")
+	check(["--auto=1", "--shots=a:1", "--sim=2", "--page=select", "--from=3"].all(func(a): return pick.call([a]) == "beau") and pick.call([], true) == "beau", "profil : clips, captures et simulations restent en Beau")
+	check(pick.call(["--auto=1", "--qualite=fluide"]) == "fluide", "profil : une capture peut en demander un autre")
+	var beau: Qualite = load(Qualite.path("beau"))
+	var dir := "rendering/lights_and_shadows/directional_shadow/"
+	check(Qualite.now == beau and beau.shadow_size == ProjectSettings.get_setting(dir + "size") and beau.shadow_softness == ProjectSettings.get_setting(dir + "soft_shadow_filter_quality") and beau.shadow_distance == 0.0 and beau.decor == 1.0 and beau.scale == 1.0, "profil Beau : les réglages du projet")
+	var was: int = main.piste
+	main.load_piste(Courses.IDS.find("whistler"))
+	var before := _look()
+	var runs := []
+	for id in Qualite.IDS:
+		Qualite.use(id, main)
+		main.bench_race(4)
+		var rc: Race = main.race
+		rc.set_process(false)
+		var q := Qualite.now
+		var vps: Array = main.grid.get_children().map(func(b): return b.get_children().filter(func(c): return c is SubViewport)[0])
+		check(vps.size() == 4 and vps.all(func(v): return is_equal_approx(v.scaling_3d_scale, q.scale) and v.msaa_3d == q.msaa_split), "profil %s : appliqué aux 4 vues" % q.title)
+		var shown := 0
+		var drawn := 0
+		var late := 0
+		var open := {}
+		for i in 30 * 24:
+			rc.step(1.0 / 30.0)
+			for h: Hud in rc.huds.values():
+				var due := h.mirror.render_target_update_mode != SubViewport.UPDATE_DISABLED
+				shown += int(h.mirror_on)
+				drawn += int(due)
+				late += int(h.mirror_on and not open.get(h, false) and not due)   # il s'ouvrirait sur une vieille image
+				open[h] = h.mirror_on
+		check(shown > 100 and late == 0 and absf(drawn - shown / float(q.mirror_every)) <= 12.0, "profil %s : miroir dessiné %d fois sur %d, dès l'ouverture" % [q.title, drawn, shown])
+		runs.append(rc.racers.map(func(r): return [r.pos, r.vel, r.style, r.errors]) + [rc.avalanche.s, rc.time])
+	check(runs[0] == runs[1] and runs[0] == runs[2], "profils : la course est identique dans les trois")
+	# arbres : aucun groupe étalé sur toute la piste n'apparaît ou ne disparaît d'un bloc, et aucun arbre ne manque
+	for i in main.sets:
+		var root: Node3D = main.sets[i].root
+		var wide := 0
+		var split := 0
+		var lost := 0
+		for g: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
+			if g.has_meta("pieces"):
+				split += 1
+				lost += g.multimesh.instance_count
+				for p in g.get_meta("pieces").get_children():
+					lost -= p.multimesh.instance_count
+			if not g.is_visible() or g.visibility_range_end <= 0.0 or g.multimesh.instance_count == 0:
+				continue
+			var a := AABB(g.get_meta("xfs")[0].origin, Vector3.ZERO)
+			for x in g.get_meta("xfs"):
+				a = a.expand(x.origin)
+			wide += int(maxf(a.size.x, a.size.z) > Qualite.LONG)
+		check(wide == 0 and lost == 0, "profil Fluide, %s : %d groupes découpés, aucun trop étendu, aucun arbre perdu" % [Courses.IDS[i], split])
+	Qualite.use("beau", main)
+	check(before.size() > 100 and _look() == before, "retour à Beau : lumière, relief et distances d'origine (%d réglages)" % before.size())
+	main._goto_title()
+	main.load_piste(was)
+	main._goto_title()
+
+## Tout ce qu'un profil peut changer dans la piste chargée.
+func _look() -> Array:
+	var root: Node3D = main.sets[main.piste].root
+	var out := [MeshKit.DECOR.get_shader_parameter("octaves"), MeshKit.TERRAIN.get_shader_parameter("octaves"), MeshKit.MURET.get_shader_parameter("octaves")]
+	for w in root.find_children("*", "WorldEnvironment", true, false):
+		out.append(w.environment.ssao_enabled)
+	for s in root.find_children("*", "DirectionalLight3D", true, false):
+		out.append_array([s.directional_shadow_max_distance, s.directional_shadow_mode, s.shadow_enabled])
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if g.visibility_range_end > 0.0 or g.visibility_range_begin > 0.0:
+			if not g.has_meta("piece"):
+				out.append_array([g.visibility_range_begin, g.visibility_range_end, g.visible])
+	return out
+
 ## Deux tournages du même clip doivent être identiques : aucun panache du décor ne tire ses particules au hasard.
 func plumes() -> void:
 	var all := main.find_children("*", "CPUParticles3D", true, false)
@@ -1626,6 +1701,7 @@ func _ready() -> void:
 	saucer(main.track)
 	check(main.state == main.TITLE, "écran titre")
 	await fluency()
+	quality()
 	await surfaces()
 	await choose_piste()
 	await tap(KEY_SPACE)

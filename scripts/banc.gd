@@ -132,7 +132,7 @@ func machine() -> Array:
 	return ["Toboggan Turbo %s%s, banc du %s" % [ProjectSettings.get_setting("application/config/version"), commit(), Time.get_datetime_string_from_system(false, true)],
 		"%s %s, %s, %.0f Go" % [OS.get_distribution_name(), OS.get_version(), OS.get_processor_name(), OS.get_memory_info().physical / 1073741824.0],
 		"%s, OpenGL %s" % [card if card != "" else "Carte inconnue", RenderingServer.get_video_adapter_api_version()],
-		"%d x %d%s, 4 extraits de %s s par course" % [px.x, px.y, " (fenêtre intégrée à Godot)" if Engine.is_embedded_in_editor() else "", String.num(shot, 1).replace(".0", "").replace(".", ",")]]
+		"%d x %d%s, profil %s, 4 extraits de %s s par course" % [px.x, px.y, " (fenêtre intégrée à Godot)" if Engine.is_embedded_in_editor() else "", Qualite.now.title, String.num(shot, 1).replace(".0", "").replace(".", ",")]]
 
 ## Version exacte du code quand on lance depuis le dépôt ; rien dans un exécutable.
 static func commit() -> String:
