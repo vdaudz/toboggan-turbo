@@ -1261,6 +1261,27 @@ func avalanche(t: Track) -> void:
 	rc.free()
 	main._goto_title()
 
+## Ses 180 morceaux se replacent une fois par image, pas à chaque pas de calcul : sinon Whistler saccade de plus en plus.
+func avalanche_drawn_once(t: Track) -> void:
+	main.start_race()
+	var rc: Race = main.race
+	rc.set_process(false)
+	_state_race(rc)
+	for r in rc.racers:   # hors de portée
+		r.place_at(500.0, r.d)
+	rc.time = 20.0
+	rc.avalanche.s = 150.0
+	rc.avalanche.v = 45.0
+	rc.step(1.0 / 60.0)
+	var cloud: Node3D = rc.avalanche._clouds[0]
+	var was := cloud.global_position
+	var from: float = rc.avalanche.s
+	rc._sim(1.0 / 90.0)
+	check(rc.avalanche.s > from and cloud.global_position == was, "avalanche : un pas de calcul l'avance sans la redessiner")
+	rc.step(1.0 / 60.0)
+	check(rc.avalanche.visible and cloud.global_position.distance_to(was) > 0.5, "avalanche : redessinée à chaque image")
+	main._goto_title()
+
 func _state_race(rc: Race) -> void:
 	var g := 0
 	while rc.state == "count" and g < 600:
@@ -1348,6 +1369,7 @@ func piste_tests(t: Track) -> void:
 			chase(t)
 			alpine(t)
 			avalanche(t)
+			avalanche_drawn_once(t)
 
 ## Ancrage visuel : creux teintés, ombre à la verticale, repère du point de chute.
 func grounding(t: Track) -> void:

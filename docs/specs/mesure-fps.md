@@ -71,5 +71,21 @@
 
 * La carte graphique prend plus de 90 % du temps d'image : c'est le dessin qui coûte, pas le calcul du jeu.
 * Le nombre de triangles ne décide pas : Whistler en a parmi les plus bas, et c'est la piste la plus lente.
-* Les saccades de Whistler ne sont pas encore expliquées ; la colonne « Pire moment », ajoutée depuis, doit les situer.
 * Les 60 FPS visés à 4 vues ne sont atteints nulle part (40 à 50). Le minimum de 30 l'est partout, sauf dans les saccades de Whistler.
+
+### Second relevé, même PC, même jour (`eefc93a`)
+| Piste | Vues | FPS | Image | Pire 5 % | Pire moment | Carte | Verdict |
+| :-- | --: | --: | --: | --: | :-- | --: | :-- |
+| Vieux-Québec | 1 | 83 | 12,1 ms | 14,3 ms | à 2 s, carte 13,4 ms | 11,0 ms | tenu |
+| Vieux-Québec | 4 | 48 | 20,7 ms | 23,5 ms | à 20 s, carte 22,4 ms | 19,4 ms | tenu |
+| Montréal | 1 | 83 | 12,1 ms | 14,8 ms | à 20 s, carte 14,1 ms | 11,1 ms | tenu |
+| Montréal | 4 | 50 | 20,0 ms | 25,8 ms | à 20 s, carte 24,8 ms | 18,7 ms | tenu |
+| Charlevoix | 1 | 81 | 12,3 ms | 14,8 ms | à 20 s, carte 14,0 ms | 11,3 ms | tenu |
+| Charlevoix | 4 | 47 | 21,4 ms | 25,6 ms | à 20 s, carte 25,2 ms | 20,2 ms | tenu |
+| Tremblant | 1 | 82 | 12,2 ms | 14,1 ms | à 20 s, carte 13,4 ms | 11,1 ms | tenu |
+| Tremblant | 4 | 47 | 21,2 ms | 26,8 ms | à 20 s, carte 26,3 ms | 19,9 ms | tenu |
+| Whistler | 1 | 73 | 13,7 ms | 24,1 ms | à 20 s, carte 17,5 ms | 12,9 ms | **juste** |
+| Whistler | 4 | 38 | 26,6 ms | 47,2 ms | à 20 s, carte 39,0 ms | 27,1 ms | **juste** |
+
+* Les deux bancs s'accordent à 5 % près sur le temps d'image, sauf Whistler à 4 vues (6,4 %).
+* Whistler saccade quand l'avalanche est aux talons, et la carte n'explique pas tout : l'avalanche était replacée à chaque pas de calcul, 2 à 4 fois par image, et d'autant plus que l'image était lente. Corrigé ; un troisième relevé dira ce qui reste.
