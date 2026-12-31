@@ -155,6 +155,8 @@ func step(delta: float) -> void:
 		_sim(delta / n)
 	for r in racers:
 		r.visual(delta)
+	if avalanche:
+		avalanche.show_now()
 	_cameras(delta)
 	_audio()
 

@@ -93,8 +93,6 @@ func advance(dt: float, prey: Racer, time: float, limit := INF) -> void:
 	v = move_toward(v, want, 30.0 * dt)
 	var to := minf(s + v * dt, _track.course.finish_s - 25.0)   # elle meurt juste avant l'arrivée
 	s = maxf(s, minf(to, limit))
-	if _bits:
-		_show()
 
 func _spot(at: float, x: float) -> Vector3:
 	var hw := _track.half_width(at)
@@ -102,7 +100,10 @@ func _spot(at: float, x: float) -> Vector3:
 	var edge := clampf(d, -hw, hw)
 	return _track.point(at, edge) + _track.right(at) * (d - edge)
 
-func _show() -> void:
+## Replace tout ce qui se voit : une fois par image (Race.step), jamais à chaque pas de calcul.
+func show_now() -> void:
+	if _bits == null:
+		return
 	visible = s > 1.0
 	if not visible:
 		return
