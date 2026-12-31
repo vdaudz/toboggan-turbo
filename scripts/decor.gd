@@ -191,6 +191,8 @@ static func _multi(root: Node3D, mesh: Mesh, xfs: Array, cols: Array = []) -> Mu
 			mm.set_instance_color(i, cols[i])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.set_meta("xfs", xfs)     # Qualite découpe les groupes trop étendus ; sans affichage, le moteur ne les rend pas
+	mi.set_meta("cols", cols)
 	mi.material_override = MeshKit.material()
 	root.add_child(mi)
 	return mi

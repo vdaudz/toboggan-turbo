@@ -34,6 +34,8 @@ Les valeurs vivent dans `materials/qualite_*.tres`, à ouvrir dans l'inspecteur.
 * En plus des réglages du tableau : limite d'images (60, 30, aucune), neige dans le vent, secousse de caméra.
 * Les choix sont gardés d'une partie à l'autre.
 
+![Beau, Équilibré, Fluide sur les cinq pistes](../captures/profils.jpg)
+
 ## Critères d'acceptation
 | # | Critère | Vérifié par |
 | :-- | :-- | :-- |
@@ -58,6 +60,9 @@ Les valeurs vivent dans `materials/qualite_*.tres`, à ouvrir dans l'inspecteur.
 * Choisir le profil tout seul pendant une course
 * Alléger les modèles : lot 11
 
-## À confirmer
-1. **Profil par défaut** : Équilibré (proposé). Il vise 60 FPS à 4 joueurs sur le PC de référence et laisse de la marge aux PC plus modestes ; « Beau » reste à une touche.
-2. **Proposer un profil plus léger après l'arrivée** quand le jeu rame : à faire dans la PR des options, ou plus tard (proposé).
+## Décisions
+1. **Profil par défaut** : Équilibré. Il vise 60 FPS à 4 joueurs sur le PC de référence et laisse de la marge aux PC plus modestes ; « Beau » reste à une touche.
+2. **Proposer un profil plus léger après l'arrivée** quand le jeu rame : plus tard.
+
+## Trouvé en route
+Dans l'image d'aujourd'hui, donc en « Beau », les arbres nus de Montréal, Charlevoix et Tremblant forment des groupes de 1 km : ils n'apparaissent que près du milieu de la piste. Équilibré et Fluide les découpent en bosquets de 90 m, visibles partout. Les corriger aussi en « Beau » changerait l'image de référence : à décider à part.

@@ -586,9 +586,13 @@ func mirror_on(r: Racer) -> bool:
 func _mirror(c: Dictionary, r: Racer) -> void:
 	var hud: Hud = huds[r]
 	var on := mirror_on(r)
-	hud.mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	# profils allégés : une image sur `every`, chacun son tour en écran partagé ; la première tout de suite
+	var every := Qualite.now.mirror_every
+	c.turn = c.get("turn", 0) + 1
+	var due: bool = on and (every == 1 or not hud.mirror_on or (c.turn + r.index) % every == 0)
+	hud.mirror.render_target_update_mode = (SubViewport.UPDATE_ALWAYS if every == 1 else SubViewport.UPDATE_ONCE) if due else SubViewport.UPDATE_DISABLED
 	hud.mirror_on = on
-	if on:
+	if due:
 		c.mirror.global_position = r.pos + Vector3.UP * 2.4
 		c.mirror.look_at(track.point(maxf(1.0, r.s - 26.0), r.d * 0.7, 4.5))
 

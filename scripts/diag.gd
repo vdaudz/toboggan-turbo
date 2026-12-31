@@ -60,7 +60,7 @@ func _views() -> Array:
 		for q in box.get_children():
 			if q is SubViewport:
 				out.append(q.get_viewport_rid())
-			elif q is Hud and q.mirror and q.mirror_on:
+			elif q is Hud and q.mirror and q.mirror.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 				out.append(q.mirror.get_viewport_rid())
 	return out
 
@@ -91,7 +91,7 @@ func _refresh() -> void:
 	var q := summary(log.slice(i))
 	if not rec:
 		log = log.slice(i)
-	_parts = ["%.0f FPS" % q.fps, "image %.1f ms" % q.ms, "pire 5 %% : %.1f ms" % q.p95, "carte %s" % gpu_text(q.gpu),
+	_parts = ["profil %s" % Qualite.now.title, "%.0f FPS" % q.fps, "image %.1f ms" % q.ms, "pire 5 %% : %.1f ms" % q.p95, "carte %s" % gpu_text(q.gpu),
 		"%.2f M triangles" % (log[-1].tri / 1e6), "%d dessins" % log[-1].draws, "%.0f Mo vidéo" % video_mb(), "%d particules" % particles()]
 	_panel.queue_redraw()
 

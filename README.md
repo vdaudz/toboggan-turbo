@@ -130,6 +130,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Grain et relief des surfaces : échelle, intensité, brillance, teinte | `materials/piste.tres`, `terrain.tres`, `muret.tres` (neige et glace), `decor.tres` (pierre, bâtiments) : ouvrir dans l'inspecteur ; bruit partagé dans `shaders/relief.gdshaderinc` |
 | Ombre de saut (hauteur maximale, courbe, opacité), repère de chute, SSAO, ombres du soleil | `materials/ancrage.tres` : ouvrir dans l'inspecteur ; `scripts/grounding.gd` explique chaque réglage |
 | Neige qui vole : flocons étirés par la vitesse, gerbes, nuages sur la glace, impacts, effectifs du plafond | `materials/particules.tres` : ouvrir dans l'inspecteur ; `scripts/snow_settings.gd` explique chaque réglage, `scripts/snow_fx.gd` écoute la course |
+| Profils graphiques Beau, Équilibré, Fluide : finesse, bords lissés, ombres, distance du décor, miroir | `materials/qualite_*.tres` : ouvrir dans l'inspecteur ; `scripts/qualite.gd` explique chaque réglage. Au lancement : `-- --qualite=fluide` |
 | Teinte des creux (bosses, virages relevés) | `materials/piste.tres`, groupe « creux » |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Panneau `F3` ; banc d'essai `F4` : extraits, durée, FPS visés | `scripts/diag.gd` ; `scripts/banc.gd` → `STARTS`, `shot`, `GOAL` |

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Qualite" format=3]
+
+[ext_resource type="Script" path="res://scripts/qualite.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Beau"
+scale = 1.0
+msaa = 2
+msaa_split = 1
+shadow_size = 4096
+shadow_distance = 0.0
+shadow_cascades = 2
+shadow_softness = 4
+contact = true
+octaves = 4
+decor = 1.0
+mirror_every = 1

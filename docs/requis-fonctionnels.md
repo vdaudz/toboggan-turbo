@@ -4,7 +4,7 @@
 * **Titre de travail :** *Toboggan Turbo* (ou *Glissade Extrême : La Course des Tuques*)
 * **Genre :** Course d'arcade hivernale en descente pure (Point A à Point B, **sans tours**).
 * **Durée d'une descente :** 37 à 50 secondes (rythme frénétique, revanche immédiate).
-* **Plateforme & Multijoueur :** PC, y compris de base, sans carte graphique dédiée ; **écran partagé local jusqu'à 4 joueurs**. Profils graphiques et écran d'options (à venir) : [objectifs de fluidité](specs/arcade-mid-poly.md#fluidité).
+* **Plateforme & Multijoueur :** PC, y compris de base, sans carte graphique dédiée ; **écran partagé local jusqu'à 4 joueurs**. [Trois profils graphiques](specs/profils-graphiques.md), Équilibré par défaut ; écran d'options à venir ; [objectifs de fluidité](specs/arcade-mid-poly.md#fluidité).
 * **Direction artistique :** **arcade mid-poly**, semi-PBR stylisé et sans contour, inspiré de l'hiver québécois (neige poudreuse, glace bleue, tuques colorées, bois chaleureux). Formes lissées, matières distinctes ; les pilotes et traîneaux sont plus détaillés que le décor, d'après la planche de concepts. Règles : [charte](specs/arcade-mid-poly.md). Le jeu y passe lot par lot.
 * **Effets visuels :** Uniquement naturels et hivernaux — gros nuages de neige poudreuse et éclats de glace (aucun feu, aucune étincelle ni flamme de fusée). Les flocons s'étirent avec la vitesse, la gerbe part vers l'extérieur du virage, et un nuage de poudreuse salue la glace, les réceptions et les figures réussies. Les traîneaux laissent des traces dans la neige, profondes à Whistler, aucune sur la glace bleue ni les sauts construits (à venir sur les pistes damées).
 

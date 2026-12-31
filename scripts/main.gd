@@ -38,6 +38,7 @@ var _busy := false
 func _ready() -> void:
 	Hud.fonts()
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Qualite.now = load(Qualite.path(Qualite.choice(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless")))
 	world = Node3D.new()
 	add_child(world)
 	if "--sim" in " ".join(OS.get_cmdline_user_args()):   # réglage : la piste seule, sans décor
@@ -56,6 +57,7 @@ func _ready() -> void:
 	layer.add_child(overlay)
 	diag.main = self
 	add_child(diag)
+	Qualite.now.shadows()
 	get_viewport().disable_3d = true
 	get_viewport().size_changed.connect(_fit)
 	for d in [PlayerInput.KB1, PlayerInput.KB2]:
@@ -214,6 +216,7 @@ func load_piste(i: int) -> void:
 		t.build_meshes()
 		t.course.build(r, t)
 		sets[i] = {root = r, track = t}
+		Qualite.now.dress(r)
 	world.add_child(sets[i].root)
 	track = sets[i].track
 
@@ -394,7 +397,7 @@ func _views(rs: Array, with_hud: bool) -> void:
 		grid.add_child(box)
 		var vp := SubViewport.new()
 		vp.world_3d = get_viewport().world_3d
-		vp.msaa_3d = Viewport.MSAA_4X if rs.size() < 3 else Viewport.MSAA_2X
+		Qualite.now.view(vp, rs.size())
 		vp.audio_listener_enable_3d = false
 		box.add_child(vp)
 		var hud: Hud = null
