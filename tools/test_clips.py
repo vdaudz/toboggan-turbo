@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from clips import CLIPS, RACINE, commande, importer, tableau
+from clips import CLIPS, RACINE, commande, importer, tableau, tourner
 
 
 def lire(p):
@@ -38,6 +38,26 @@ class Clips(unittest.TestCase):
                     importer('.')
         for mot in ('-6', 'etape', 'raison'):
             self.assertIn(mot, str(e.exception))
+
+    def test_tournage_avec_erreur_est_rate(self):
+        for erreur in ('SCRIPT ERROR: x', "SHADER ERROR: Unknown identifier in expression: 'x'."):
+            with tempfile.TemporaryDirectory() as d:
+                film = os.path.join(d, 'x.avi')
+                with open(film, 'w', encoding='utf-8'):   # Godot livre un film et sort avec 0 malgré l'erreur
+                    pass
+                faux = os.path.join(d, 'xvfb-run')
+                with open(faux, 'w', encoding='utf-8') as f:
+                    f.write(f'#!/bin/sh\ncat <<FIN\n{erreur}\nFIN\n')
+                os.chmod(faux, 0o755)
+                with mock.patch.dict(os.environ, {'PATH': d + os.pathsep + os.environ['PATH']}):
+                    with self.assertRaises(RuntimeError, msg=erreur) as e:
+                        tourner('.', 'depart', film)
+                self.assertIn(erreur, str(e.exception))
+
+    def test_la_ci_tourne_les_clips_si_le_rendu_change(self):
+        m = re.search(r'paths: \[(.*?)\]', lire('.github/workflows/clips.yml'))
+        for dossier in ('scripts', 'shaders', 'materials', 'assets'):
+            self.assertIn(dossier + '/**', m[1])
 
     def test_tableau(self):
         t = tableau({'depart': {'images': 0.0}, 'terrasse': {'images': 0.5}, 'champlain': {'images': None}},

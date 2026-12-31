@@ -49,8 +49,10 @@ def tourner(projet, clip, film):
         code = subprocess.run(commande(projet, clip, film), stdout=j, stderr=subprocess.STDOUT, timeout=600).returncode
     with open(journal, encoding='utf-8', errors='replace') as j:
         texte = j.read()
-    if code or 'SCRIPT ERROR' in texte or not os.path.exists(film):
-        raise RuntimeError(f'{clip} : tournage raté (code {code})\n' + texte[-2000:])
+    erreur = re.search('(SCRIPT|SHADER) ERROR', texte)   # Godot sort avec 0 malgré elles
+    if code or erreur or not os.path.exists(film):
+        debut = max(0, erreur.start() - 500) if erreur else -2000
+        raise RuntimeError(f'{clip} : tournage raté (code {code})\n' + texte[debut:][:2000])
 
 
 def ffmpeg(*a):

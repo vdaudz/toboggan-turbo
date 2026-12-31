@@ -1,7 +1,7 @@
 name: Clips
 on:
   pull_request:
-    paths: [scripts/**, shaders/**, assets/**, main.tscn, project.godot, tools/clips.py, .github/workflows/clips.yml]
+    paths: [scripts/**, shaders/**, materials/**, assets/**, main.tscn, project.godot, tools/clips.py, .github/workflows/clips.yml]
 permissions:
   contents: read
 concurrency:
