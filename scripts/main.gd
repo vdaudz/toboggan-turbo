@@ -3,7 +3,7 @@ extends Node
 
 const POINTS := [10, 6, 4, 2]
 
-enum { TITLE, SELECT, RACE, RESULTS, COURSE }
+enum { TITLE, SELECT, RACE, RESULTS, COURSE, BANC }
 
 var state := TITLE
 var world: Node3D
@@ -24,6 +24,9 @@ var last_results: Array = []
 var style_results: Array = []
 var grid: Control
 var overlay: Overlay
+var diag := Diag.new()     # F3 : FPS et coût de l'image
+var bench: Banc            # F4, à l'écran titre : banc d'essai
+var quit_after_bench := false
 var _auto := 0
 var _shots := []
 var _shot_dir := ""
@@ -51,6 +54,8 @@ func _ready() -> void:
 	overlay.main = self
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(overlay)
+	diag.main = self
+	add_child(diag)
 	get_viewport().disable_3d = true
 	get_viewport().size_changed.connect(_fit)
 	for d in [PlayerInput.KB1, PlayerInput.KB2]:
@@ -95,6 +100,10 @@ func _ready() -> void:
 			_on_over(race.racers.duplicate())
 	else:
 		_goto_title()
+	for a in OS.get_cmdline_user_args():   # banc d'essai sans toucher au clavier ; --perf=0.5 : extraits de 0,5 s
+		if a == "--perf" or a.begins_with("--perf="):
+			quit_after_bench = true
+			start_bench(float(a.get_slice("=", 1)) if "=" in a else 5.0)
 
 func _input(e: InputEvent) -> void:
 	InputLocations.feed(e)
@@ -102,6 +111,12 @@ func _input(e: InputEvent) -> void:
 		if e.physical_keycode == KEY_F11:
 			var m := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if m == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		elif e.physical_keycode == KEY_F3:
+			if state != BANC:
+				diag.toggle()
+		elif e.physical_keycode == KEY_F4 and not e.alt_pressed:   # Alt+F4 ferme la fenêtre
+			if state == TITLE:
+				start_bench()
 		elif e.physical_keycode == KEY_M:
 			Sfx.music_on = not Sfx.music_on
 			Sfx.music(true)
@@ -113,13 +128,8 @@ func _process(dt: float) -> void:
 		race.step(1.0 / 30.0)
 		_clock += 1.0 / 30.0
 	if _from > 0.0 and state == RACE and race:
-		while race.time < _from and race.state != "over":
-			race.step(1.0 / 60.0)
+		skip_to(_from)
 		_from = 0.0
-		for c in race.cams:
-			c.first = true
-		for h in race.huds.values():   # messages lancés pendant l'avance rapide
-			h._pops.clear()
 	for j in Input.get_connected_joypads():
 		if not devices.has(j):
 			devices[j] = PlayerInput.new(j)
@@ -133,6 +143,9 @@ func _process(dt: float) -> void:
 		SELECT: _select()
 		RACE: _race()
 		RESULTS: _on_results()
+		BANC:
+			if _any("pause") or (bench.done and (_any("ok") or _any("back"))):
+				bench.stop()
 	# captures : on ne dessine que la dernière seconde avant chacune (exige --fixed-fps) ; il la faut entière, car les
 	# particules n'avancent que sur les images dessinées
 	if not _shots.is_empty():
@@ -145,6 +158,15 @@ func _process(dt: float) -> void:
 		get_viewport().get_texture().get_image().save_png("%s/shot_%05.1f.png" % [_shot_dir, t])
 		if _shots.is_empty():
 			get_tree().quit()
+
+## Avance la course sans la dessiner jusqu'à ce moment.
+func skip_to(t: float) -> void:
+	while race.time < t and race.state != "over":
+		race.step(1.0 / 60.0)
+	for c in race.cams:
+		c.first = true
+	for h in race.huds.values():   # messages lancés pendant l'avance rapide
+		h._pops.clear()
 
 func _any(a: String) -> PlayerInput:
 	for d in devices:
@@ -315,6 +337,36 @@ func start_race() -> void:
 		for r in race.drivers:
 			race.drivers[r].shortcut = true
 	Sfx.music(true)
+
+# ------------------------------------------------------------ banc d'essai
+
+func start_bench(shot := 5.0) -> void:
+	state = BANC
+	bench = Banc.new()
+	bench.main = self
+	bench.shot = shot
+	overlay.get_parent().add_child(bench)
+	bench.run()
+
+## Une course de CPU, toujours la même, sur `n` vues.
+func bench_race(n: int) -> void:
+	var old := [_auto, _seed]
+	_auto = n
+	_seed = Banc.SEED
+	seed(_seed)
+	cpu_kinds = range(SledModels.NAMES.size())
+	start_race()
+	race.over.disconnect(_on_over)
+	_auto = old[0]
+	_seed = old[1]
+	state = BANC
+
+func end_bench(back_to: int) -> void:
+	bench = null
+	randomize()
+	_clear_race()
+	load_piste(back_to)
+	_goto_title()
 
 func _new_race(entries: Array, demo: bool) -> void:
 	_clear_race()

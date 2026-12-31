@@ -95,7 +95,7 @@ func _title(u: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 	if fmod(_t, 1.1) < 0.8:
 		_txt(Vector2(c.x, size.y - 105 * u), "APPUIE SUR  A  •  ESPACE  •  ENTRÉE", 46 * u, Color.WHITE)
-	_txt(Vector2(c.x, size.y - 48 * u), "1 à 4 joueurs en écran partagé      M : musique      F11 : plein écran      Échap : quitter", 24 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(c.x, size.y - 48 * u), "1 à 4 joueurs en écran partagé      M : musique      F3 : fluidité      F4 : banc d'essai (4 min)      F11 : plein écran      Échap : quitter", 24 * u, Color("bcd3e8"), 1, 0.0, true)
 
 ## Fiche de chaque piste : vignette, longueur, dénivelé et tracé vu du ciel.
 func _load_cards() -> void:
