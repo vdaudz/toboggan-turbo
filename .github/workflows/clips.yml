@@ -13,7 +13,7 @@ env:
 jobs:   # avis seulement : ne pas exiger ces jobs dans la protection de main
   clip:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35   # un clip qui change est tourné deux fois ; whistler peut prendre 10 min à chaque fois
     strategy:
       fail-fast: false
       matrix:

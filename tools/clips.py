@@ -4,7 +4,7 @@
 Usage : tools/clips.py [clip ...] [--ref origin/main] [--sortie build/clips]   (tous les clips par défaut)
 Pour chaque clip : <clip>.mp4 (avant | après), <clip>.jpg (8 instants, avant au-dessus d'après), <clip>.json.
         tools/clips.py --tableau dossier   imprime le tableau Markdown des <clip>.json
-Sans carte graphique, compter ~1 min par clip et par version.
+Sans carte graphique, compter ~1 min par clip et par version, le double si le clip change (chaque version est refilmée).
 """
 import argparse
 import glob
@@ -45,7 +45,7 @@ def commande(projet, clip, film):
 
 def tourner(projet, clip, film):
     journal = film + '.log'
-    # whistler prend 8 à 10 min sur une machine lente de la CI (deux versions à la fois) ; le job entier est limité à 20 min
+    # whistler prend 8 à 10 min sur une machine lente de la CI (deux versions à la fois) ; le job entier est limité à 35 min
     with open(journal, 'w', encoding='utf-8') as j:
         code = subprocess.run(commande(projet, clip, film), stdout=j, stderr=subprocess.STDOUT, timeout=900).returncode
     with open(journal, encoding='utf-8', errors='replace') as j:
@@ -78,6 +78,24 @@ def ecart(avant, apres):
     return sum(x < 1.0 for x in v) / len(v)
 
 
+def comparer(films, refilmer, ecart=ecart):
+    """Un écart ne compte que si chaque version, refilmée, redonne la même image.
+
+    films : [avant, après] ; refilmer() rend deux nouvelles prises, appelé seulement si les premières diffèrent.
+    Rend (résultat, les deux films à montrer)."""
+    images = ecart(*films)
+    if images == 0:
+        return {'images': 0}, films
+    autres = refilmer()
+    bruit = [ecart(films[i], autres[i]) for i in (0, 1)]   # avant contre avant, après contre après
+    r = {'images': images, 'bruit': bruit}
+    if any(bruit):
+        for paire in ((autres[0], films[1]), (films[0], autres[1]), tuple(autres)):
+            if ecart(*paire) == 0:   # les deux versions donnent exactement le même film
+                return {**r, 'images': 0}, list(paire)
+    return r, films
+
+
 def monter(clip, films, sortie):
     """films : [(étiquette, chemin)], avant puis après, ou après seul."""
     duree = CLIPS[clip][2]
@@ -97,12 +115,19 @@ def monter(clip, films, sortie):
     ffmpeg(*entrees, '-filter_complex', g, '-frames:v', '1', '-update', '1', '-q:v', '3', f'{sortie}/{clip}.jpg')
 
 
+def pct(x):
+    return f'{max(1, round(x * 100)) if x else 0} %'
+
+
 def verdict(r):
     if r['images'] is None:
         return '🆕 pas de version avant'
+    bruit = r.get('bruit', [0, 0])
     if r['images'] == 0:
-        return '✅ identique'
-    return f"👀 {max(1, round(r['images'] * 100))} % des images changent"
+        return '✅ identique, après une prise instable' if any(bruit) else '✅ identique'
+    if any(bruit):
+        return f"⚠️ prises instables : {pct(r['images'])} des images changent, mais aussi sans changer de version (avant {pct(bruit[0])}, après {pct(bruit[1])})"
+    return f"👀 {pct(r['images'])} des images changent"
 
 
 def tableau(resultats, liens=None):
@@ -153,21 +178,23 @@ def main():
             for _, v in versions:
                 importer(v)
 
-            def film(clip, i):
-                f = os.path.join(d, f'{clip}{i}.avi')
+            def film(clip, i, prise=1):
+                f = os.path.join(d, f'{clip}{i}-{prise}.avi')
                 tourner(versions[i][1], clip, f)
-                return versions[i][0], f
+                return f
 
             with ThreadPoolExecutor(2) as pool:   # le rendu sans carte graphique prend déjà plusieurs cœurs
                 plans = [(c, [pool.submit(film, c, i) for i in range(len(versions))]) for c in clips]
                 for clip, prises in plans:
                     try:
                         films = [t.result() for t in prises]
-                        r = {'images': ecart(films[0][1], films[1][1]) if len(films) == 2 else None}
-                        monter(clip, films, a.sortie)
+                        r = {'images': None}
+                        if len(films) == 2:
+                            r, films = comparer(films, lambda: list(pool.map(lambda i: film(clip, i, 2), (0, 1))))
+                        monter(clip, [(e, f) for (e, _), f in zip(versions, films)], a.sortie)
                         with open(os.path.join(a.sortie, clip + '.json'), 'w', encoding='utf-8') as h:
                             json.dump(r, h)
-                        for _, f in films:
+                        for f in glob.glob(os.path.join(d, f'{clip}[01]-*.avi')):
                             os.remove(f)
                         print(clip, ':', verdict(r), flush=True)
                     except (RuntimeError, subprocess.SubprocessError) as e:

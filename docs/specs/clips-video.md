@@ -10,6 +10,7 @@
 | 3 | Quatre clips au Vieux-Québec, un sur chacune des autres pistes | test unitaire |
 | 4 | `docs/grille-video.md` note 5 critères de 0 à 2, avec le clip et la seconde | relecture |
 | 5 | Un pilote volontairement enfoncé dans la neige est repéré sur les images | essai |
+| 6 | Un écart n'est attribué à la PR que si chaque version, filmée deux fois, redonne la même image | test unitaire, essai |
 
 Les clips ne tournent que si la PR touche au jeu ou à l'outil lui-même.
 
