@@ -88,4 +88,25 @@
 | Whistler | 4 | 38 | 26,6 ms | 47,2 ms | à 20 s, carte 39,0 ms | 27,1 ms | **juste** |
 
 * Les deux bancs s'accordent à 5 % près sur le temps d'image, sauf Whistler à 4 vues (6,4 %).
-* Whistler saccade quand l'avalanche est aux talons, et la carte n'explique pas tout : l'avalanche était replacée à chaque pas de calcul, 2 à 4 fois par image, et d'autant plus que l'image était lente. Corrigé ; un troisième relevé dira ce qui reste.
+* Whistler saccade quand l'avalanche est aux talons, et la carte n'explique pas tout : l'avalanche était replacée à chaque pas de calcul, 2 à 4 fois par image, et d'autant plus que l'image était lente. Corrigé ; le troisième relevé dit ce qui reste.
+
+### Troisième relevé, même PC, 2 janvier 2027 (`25f6ddf`)
+Profil **Équilibré**, avalanche corrigée. « Avant » : second relevé, en « Beau ».
+
+| Piste | Vues | FPS avant | FPS | Image | Pire 5 % | Pire moment | Carte | Triangles | Dessins | Verdict |
+| :-- | --: | --: | --: | --: | --: | :-- | --: | --: | --: | :-- |
+| Vieux-Québec | 1 | 83 | 135 | 7,4 ms | 9,1 ms | à 2 s, carte 7,9 ms | 6,4 ms | 1,15 M | 339 | tenu |
+| Vieux-Québec | 4 | 48 | 66 | 15,2 ms | 17,8 ms | à 2 s, carte 17,0 ms | 14,0 ms | 4,21 M | 1405 | tenu |
+| Montréal | 1 | 83 | 129 | 7,8 ms | 9,4 ms | à 2 s, carte 8,2 ms | 6,7 ms | 1,07 M | 352 | tenu |
+| Montréal | 4 | 50 | 64 | 15,6 ms | 18,2 ms | à 2 s, carte 17,5 ms | 14,5 ms | 4,17 M | 1393 | tenu |
+| Charlevoix | 1 | 81 | 122 | 8,2 ms | 9,9 ms | à 29 s, carte 8,3 ms | 7,0 ms | 0,93 M | 331 | tenu |
+| Charlevoix | 4 | 47 | 59 | 16,8 ms | 18,6 ms | à 2 s, carte 17,5 ms | 15,6 ms | 3,47 M | 1263 | tenu |
+| Tremblant | 1 | 82 | 123 | 8,1 ms | 9,9 ms | à 29 s, carte 8,9 ms | 7,0 ms | 1,06 M | 466 | tenu |
+| Tremblant | 4 | 47 | 47 | 21,2 ms | 25,1 ms | à 20 s, carte 23,6 ms | 20,0 ms | 3,98 M | 1642 | tenu |
+| Whistler | 1 | 73 | 87 | 11,4 ms | 17,0 ms | à 29 s, carte 12,1 ms | 9,9 ms | 1,23 M | 490 | **juste** |
+| Whistler | 4 | 38 | 56 | 17,9 ms | 27,9 ms | à 11 s, carte 19,2 ms | 16,5 ms | 3,43 M | 1449 | tenu |
+
+* **30 FPS à 4 vues, saccades comprises : tenu partout**, Whistler compris (27,9 ms au lieu de 47,2 pour 33,3 visés).
+* **60 FPS à 1 vue, saccades comprises : tenu partout sauf à Whistler**, à 0,3 ms près (17,0 pour 16,7 visés). C'est moins que l'écart entre deux bancs (5 %).
+* **60 FPS visés à 4 vues** : atteints au Vieux-Québec et à Montréal, presque à Charlevoix et à Whistler, pas à Tremblant.
+* **Tremblant à 4 vues n'a rien gagné, sans explication.** Le profil s'y applique (triangles en baisse de 39 %) et, sans carte graphique, le gain y est le même qu'à Charlevoix (-20 % et -19 %). À revoir au prochain banc : soit un incident de mesure, soit quelque chose de propre à cette piste sur une vraie carte.

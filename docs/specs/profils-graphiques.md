@@ -42,7 +42,7 @@ Les valeurs vivent dans `materials/qualite_*.tres`, à ouvrir dans l'inspecteur.
 | 3 | Aucun groupe d'arbres ne disparaît d'un coup en Équilibré | clips et captures des 5 pistes |
 | 4 | Le choix est gardé ; un fichier absent ou abîmé redonne le profil par défaut | test |
 | 5 | Tout se règle au clavier et à la manette, au titre et en pause | test |
-| 6 | 60 FPS à 1 vue et 30 à 4, saccades comprises, sur les 5 pistes dans le profil par défaut | `F4` sur le PC de référence |
+| 6 | 60 FPS à 1 vue et 30 à 4, saccades comprises, sur les 5 pistes dans le profil par défaut | `F4` sur le PC de référence : tenu, sauf 0,3 ms de trop dans les saccades de Whistler à 1 vue ([troisième relevé](mesure-fps.md)) |
 
 ## Ne doit pas changer
 * La conduite, les CPU, le hasard des courses
