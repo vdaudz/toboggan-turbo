@@ -9,7 +9,7 @@ Le détail, les mesures et l'ordre des travaux sont dans [le plan par lots](arca
 | :-- | :-- |
 | Style | Semi-PBR stylisé, **sans contour**. Formes lissées, arêtes franches seulement là où l'objet en a (toits, skis, planches) |
 | Géométrie | Tout reste construit par le code (`MeshKit`). Ni `.glb` ni texture en fichier |
-| Ambiances | Les cinq sont gardées ; on corrige l'exposition |
+| Ambiances | Une météo par piste : couchant à Québec, tempête à Montréal, grand ciel bleu ailleurs ([spec](ambiances.md)) |
 | PC visé | PC de base, **sans carte graphique dédiée** |
 
 ## Règles

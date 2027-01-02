@@ -10,7 +10,7 @@ Audit du commit `aacb1fa`, Godot 4.7.2. Les essais ont tourné sur des copies je
 | :-- | :-- |
 | Style | Semi-PBR stylisé, sans contour |
 | Étincelles, traits de vitesse 2D, rampes turbo | Refus maintenu |
-| Ambiances | Les cinq sont gardées, on corrige l'exposition |
+| Ambiances | Une météo par piste, demandée le 2 janvier 2027 : [spec](ambiances.md). Remplace « les cinq sont gardées » |
 | Traces dans la neige | Sur toutes les pistes, plus profondes à Whistler ; aucune sur la glace bleue, les modules et les sauts construits |
 | PC visé | **PC de base, sans carte graphique dédiée**, avec des options pour couper ce qui coûte cher |
 | Fluidité, profil Fluide | 60 FPS à 1 et 2 joueurs, 30 FPS au minimum à 3 et 4 |
@@ -49,7 +49,7 @@ Audit du commit `aacb1fa`, Godot 4.7.2. Les essais ont tourné sur des copies je
 * Les effets écoutent des signaux et n'écrivent jamais dans la physique (`particules.md`).
 * Plafond de 1 328 particules, réservées d'avance.
 * Clips reproductibles au pixel près.
-* Glace bleue, poudreuse, bois et parois reconnaissables d'un coup d'œil ; l'ambiance de chaque piste est conservée.
+* Glace bleue, poudreuse, bois et parois reconnaissables d'un coup d'œil.
 * 60 FPS en 1600×900, à 1 et à 4 joueurs.
 * Spec validée avant code, une PR par sujet, jamais de test assoupli.
 
@@ -252,6 +252,8 @@ Deux PR : **profils** (sans menu, testables en ligne de commande), puis **écran
 ![Trois profils à l'essai : Tremblant en haut, Vieux-Québec en bas](../captures/mid-poly-profils.jpg)
 
 ## Lot 2 · Lumière et couleur
+**La [spec des ambiances](ambiances.md) fait foi** : une météo par piste. Ce qui suit est le plan d'origine.
+
 1. **Type** : environnement. Relief lisible, neige non brûlée, ombres teintées.
 2. **Gain** élevé, sur 100 % de l'image · **Effort** moyen.
 3. **Dépend de** : 0 et 1.
