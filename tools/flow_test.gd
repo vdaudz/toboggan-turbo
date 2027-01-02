@@ -1353,7 +1353,9 @@ func quality() -> void:
 	var before := _look()
 	var runs := []
 	for id in Qualite.IDS:
-		Qualite.use(id, main)
+		Qualite.use(load(Qualite.path(id)), main)
+		if id == "fluide":   # le confort non plus ne change pas la course
+			Options.comfort = {images = 0, vent = 0, secousse = 0}
 		main.bench_race(4)
 		var rc: Race = main.race
 		rc.set_process(false)
@@ -1374,6 +1376,7 @@ func quality() -> void:
 				open[h] = h.mirror_on
 		check(shown > 100 and late == 0 and absf(drawn - shown / float(q.mirror_every)) <= 12.0, "profil %s : miroir dessiné %d fois sur %d, dès l'ouverture" % [q.title, drawn, shown])
 		runs.append(rc.racers.map(func(r): return [r.pos, r.vel, r.style, r.errors]) + [rc.avalanche.s, rc.time])
+	Options.reset("beau")
 	check(runs[0] == runs[1] and runs[0] == runs[2], "profils : la course est identique dans les trois")
 	# arbres : aucun groupe étalé sur toute la piste n'apparaît ou ne disparaît d'un bloc, et aucun arbre ne manque
 	for i in main.sets:
@@ -1394,11 +1397,96 @@ func quality() -> void:
 				a = a.expand(x.origin)
 			wide += int(maxf(a.size.x, a.size.z) > Qualite.LONG)
 		check(wide == 0 and lost == 0, "profil Fluide, %s : %d groupes découpés, aucun trop étendu, aucun arbre perdu" % [Courses.IDS[i], split])
-	Qualite.use("beau", main)
+	Qualite.use(beau, main)
 	check(before.size() > 100 and _look() == before, "retour à Beau : lumière, relief et distances d'origine (%d réglages)" % before.size())
 	main._goto_title()
 	main.load_piste(was)
 	main._goto_title()
+
+## Écran d'options : au titre et en pause, au clavier et à la manette, effet immédiat, choix gardés.
+func options() -> void:
+	const TMP := "user://test-options.cfg"
+	var o: OptionsScreen = main.options
+	DirAccess.remove_absolute(TMP)
+	check(Options.file == "" and Options.profil == "beau" and Options.quality() == load(Qualite.path("beau")), "options : les outils partent de Beau et n'écrivent rien")
+	Options.start(PackedStringArray(), false, TMP)
+	check(Options.profil == Qualite.DEFAULT and Options.custom.is_empty() and Options.fps() == 0 and Options.shake() == 1.0 and Options.wind(), "options : sans fichier, le profil par défaut")
+	main.apply_options()
+	# titre, clavier
+	await tap(KEY_O)
+	check(o.visible and not main.overlay.visible and main.state == main.TITLE, "O ouvre les options au titre")
+	await tap(KEY_D)
+	check(Options.profil == "beau" and Qualite.now.title == "Beau", "Droite : profil Beau, appliqué tout de suite")
+	await tap(KEY_D)
+	check(Options.profil == "beau", "pas de profil au-delà de Beau")
+	await tap(KEY_DOWN)
+	await tap(KEY_LEFT)
+	var vp: SubViewport = main.grid.get_child(0).get_child(0)
+	check(Options.shown("profil") == "Personnalisé" and is_equal_approx(vp.scaling_3d_scale, load(Qualite.path("equilibre")).scale), "clavier 2 : finesse baissée, profil « Personnalisé », vue mise à jour")
+	check("Beau (finesse de l'image : 85 %)" in Options.describe(), "le banc d'essai dira : %s" % Options.describe())
+	await tap(KEY_RIGHT)
+	check(Options.shown("profil") == "Beau", "réglage remis : le profil retrouve son nom")
+	await tap(KEY_F4)
+	check(main.state == main.TITLE, "F4 ne part pas depuis les options")
+	await tap(KEY_ESCAPE)
+	check(not o.visible and main.overlay.visible and main.state == main.TITLE, "Échap ferme les options et reste au titre")
+	# chaque ligne, chaque valeur
+	var bad := []
+	for q in Options.rows():
+		for i in q.picks.size():
+			Options.change(q.key, i)
+			main.apply_options()
+			if Options.value(q.key) != i or Options.shown(q.key) == "" or not q.picks[i][1].keys().all(func(f): return Qualite.now.get(f) == q.picks[i][1][f]):
+				bad.append([q.key, i])
+	check(bad.is_empty() and Engine.max_fps == Options.fps(), "options : chaque valeur de chaque ligne s'applique %s" % str(bad))
+	# en pause, manette
+	Options.reset("beau")
+	main.apply_options()
+	main.slots = [{input = main.devices[0], kind = 0, ready = true}]
+	main.start_race()
+	await frames(5)
+	await tapb(JOY_BUTTON_START)
+	await tapb(JOY_BUTTON_Y)
+	check(main.race.paused and o.visible, "Y ouvre les options en pause")
+	await tapb(JOY_BUTTON_DPAD_LEFT)
+	for i in 9:
+		await tapb(JOY_BUTTON_DPAD_DOWN)
+	await tapb(JOY_BUTTON_DPAD_LEFT)
+	var lit: Array = main.race.snow._winds.map(func(w): return w.node.visible)
+	check(Options.profil == "equilibre" and not Options.wind() and lit == [false], "manette : profil et neige dans le vent, sans quitter la pause")
+	await tapb(JOY_BUTTON_DPAD_DOWN)
+	await tapb(JOY_BUTTON_DPAD_LEFT)
+	check(is_equal_approx(Options.shake(), 0.5), "manette : secousse à 50 %")
+	await tapb(JOY_BUTTON_B)
+	check(not o.visible and main.state == main.RACE and main.race.paused, "B ferme les options, la pause reste")
+	await tapb(JOY_BUTTON_START)
+	check(not main.race.paused, "la course reprend")
+	# fichier : relu tel quel, puis abîmé de plusieurs façons
+	Options.change("ombres", 0)
+	Options.change("images", 1)
+	var want := [Options.profil, Options.custom.duplicate(), Options.comfort.duplicate()]
+	Options.start(PackedStringArray(), false, TMP)
+	check([Options.profil, Options.custom, Options.comfort] == want and Options.custom == {ombres = 0} and Options.fps() == 60, "options gardées d'une partie à l'autre %s" % str(want))
+	Options.start(PackedStringArray(["--qualite=fluide"]), false, TMP)
+	check(Options.profil == "fluide" and Options.custom.is_empty() and Options.fps() == 60, "--qualite= l'emporte sur le profil gardé, pas sur le confort")
+	Options.start(PackedStringArray(["--auto=1"]), false, TMP)
+	check(Options.profil == "beau" and Options.file == "" and Options.wind(), "un clip ignore les choix du joueur")
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string("[image]\nprofil=\"geant\"\nombres=99\ndecor=\"x\"\nrelief=0\n[confort]\nvent=-3\nsecousse=0\nimages=null\n")
+	f.close()
+	Options.start(PackedStringArray(), false, TMP)
+	check(Options.profil == Qualite.DEFAULT and Options.custom == {relief = 0} and Options.comfort == {images = 2, vent = 1, secousse = 0}, "fichier : valeurs impossibles ignorées, les bonnes gardées")
+	for junk in ["", "[[[ ceci n'est pas = un fichier", "\u0001\u0002\u0003"]:
+		f = FileAccess.open(TMP, FileAccess.WRITE)
+		f.store_string(junk)
+		f.close()
+		Options.start(PackedStringArray(), false, TMP)
+		check(Options.profil == Qualite.DEFAULT and Options.custom.is_empty() and Options.comfort == Options.COMFORT, "fichier abîmé (%d octets) : profil par défaut" % junk.length())
+	DirAccess.remove_absolute(TMP)
+	Options.start(PackedStringArray(), true)
+	main.apply_options()
+	main._goto_title()
+	await frames(3)
 
 ## Tout ce qu'un profil peut changer dans la piste chargée.
 func _look() -> Array:
@@ -1702,6 +1790,7 @@ func _ready() -> void:
 	check(main.state == main.TITLE, "écran titre")
 	await fluency()
 	quality()
+	await options()
 	await surfaces()
 	await choose_piste()
 	await tap(KEY_SPACE)

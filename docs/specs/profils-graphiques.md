@@ -2,9 +2,7 @@
 
 **But :** le jeu reste fluide sur un PC de base, et chacun peut couper ce qui lui coûte trop cher.
 
-![Maquette de l'écran d'options](../captures/options-maquette.jpg)
-
-*Maquette : l'écran n'existe pas encore.*
+![Titre, pause et écran d'options](../captures/options.jpg)
 
 ## D'où on part
 Sur le PC de référence (Radeon 780M intégrée, réglages actuels, [relevés](mesure-fps.md)) : 80 FPS à 1 vue, 46 à 50 à 4 vues. Le minimum est tenu, sauf à Whistler. Trois raisons de faire les profils quand même :
@@ -31,8 +29,8 @@ Les valeurs vivent dans `materials/qualite_*.tres`, à ouvrir dans l'inspecteur.
 ## L'écran d'options
 * Depuis le titre et la pause : touche `O`, ou `Y` à la manette. Effet immédiat.
 * Un profil, puis chaque réglage séparément ; en changer un affiche « Personnalisé ».
-* En plus des réglages du tableau : limite d'images (60, 30, aucune), neige dans le vent, secousse de caméra.
-* Les choix sont gardés d'une partie à l'autre.
+* En plus des réglages du tableau : limite d'images (60, 30, ou celle de l'écran, par défaut), neige dans le vent, secousse de caméra.
+* Les choix sont gardés d'une partie à l'autre dans `user://options.cfg`. Le tableau de `F4` cite les réglages qui s'écartent du profil.
 
 ![Beau, Équilibré, Fluide sur les cinq pistes](../captures/profils.jpg)
 

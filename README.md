@@ -52,6 +52,10 @@ Dans les sections lentes, la neige foulée use l'élan : drift, belle ligne et g
 | Vue arrière (tenir) | Croix bas | S | É (ou /) |
 | Pause | Start | Échap | – |
 
+`O` ou `Y` à la manette, au titre et en pause : **options** (profil graphique, chaque réglage, limite d'images, neige dans le vent, secousse de caméra). Effet immédiat, choix gardés.
+
+![Titre, pause et écran d'options](docs/captures/options.jpg)
+
 `F11` plein écran, `M` musique, `F3` fluidité (FPS et coût de l'image). `F4`, à l'écran titre, lance le banc d'essai : 4 min sans rien toucher, puis un tableau à coller.
 
 **Les tremplins lancent tout seuls** : la vitesse décide. Partout ailleurs (crêtes, parois), sans `A` on ne fait qu'un petit saut ; `A` juste avant la lèvre donne le vrai vol.
@@ -130,7 +134,7 @@ Le manteau prend la couleur du joueur ; casque, gants et motifs restent propres 
 | Grain et relief des surfaces : échelle, intensité, brillance, teinte | `materials/piste.tres`, `terrain.tres`, `muret.tres` (neige et glace), `decor.tres` (pierre, bâtiments) : ouvrir dans l'inspecteur ; bruit partagé dans `shaders/relief.gdshaderinc` |
 | Ombre de saut (hauteur maximale, courbe, opacité), repère de chute, SSAO, ombres du soleil | `materials/ancrage.tres` : ouvrir dans l'inspecteur ; `scripts/grounding.gd` explique chaque réglage |
 | Neige qui vole : flocons étirés par la vitesse, gerbes, nuages sur la glace, impacts, effectifs du plafond | `materials/particules.tres` : ouvrir dans l'inspecteur ; `scripts/snow_settings.gd` explique chaque réglage, `scripts/snow_fx.gd` écoute la course |
-| Profils graphiques Beau, Équilibré, Fluide : finesse, bords lissés, ombres, distance du décor, miroir | `materials/qualite_*.tres` : ouvrir dans l'inspecteur ; `scripts/qualite.gd` explique chaque réglage. Au lancement : `-- --qualite=fluide` |
+| Profils graphiques Beau, Équilibré, Fluide : finesse, bords lissés, ombres, distance du décor, miroir | `materials/qualite_*.tres` : ouvrir dans l'inspecteur ; `scripts/qualite.gd` explique chaque réglage. Lignes de l'écran d'options : `scripts/options.gd`. Au lancement : `-- --qualite=fluide` |
 | Teinte des creux (bosses, virages relevés) | `materials/piste.tres`, groupe « creux » |
 | HUD / menus | `scripts/hud.gd`, `scripts/overlay.gd` |
 | Panneau `F3` ; banc d'essai `F4` : extraits, durée, FPS visés | `scripts/diag.gd` ; `scripts/banc.gd` → `STARTS`, `shot`, `GOAL` |

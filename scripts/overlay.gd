@@ -82,7 +82,7 @@ func _draw() -> void:
 			if main.race and main.race.paused:
 				draw_rect(Rect2(Vector2.ZERO, size), Color(NAVY, 0.6))
 				_txt(size * 0.5, "PAUSE", 120 * u, Color.WHITE, 1, 26 * u)
-				_txt(size * 0.5 + Vector2(0, 70 * u), "Start / Échap : reprendre      B / Q : menu principal", 30 * u, Color.WHITE, 1, 8 * u, true)
+				_txt(size * 0.5 + Vector2(0, 70 * u), "Start / Échap : reprendre      Y / O : options      B / Q : menu principal", 30 * u, Color.WHITE, 1, 8 * u, true)
 		main.RESULTS: _results(u)
 
 func _title(u: float) -> void:
@@ -95,7 +95,7 @@ func _title(u: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 	if fmod(_t, 1.1) < 0.8:
 		_txt(Vector2(c.x, size.y - 105 * u), "APPUIE SUR  A  •  ESPACE  •  ENTRÉE", 46 * u, Color.WHITE)
-	_txt(Vector2(c.x, size.y - 48 * u), "1 à 4 joueurs en écran partagé      M : musique      F3 : fluidité      F4 : banc d'essai (4 min)      F11 : plein écran      Échap : quitter", 24 * u, Color("bcd3e8"), 1, 0.0, true)
+	_txt(Vector2(c.x, size.y - 48 * u), "1 à 4 joueurs en écran partagé      O / Y : options      M : musique      F3 : fluidité      F4 : banc d'essai      F11 : plein écran      Échap : quitter", 24 * u, Color("bcd3e8"), 1, 0.0, true)
 
 ## Fiche de chaque piste : vignette, longueur, dénivelé et tracé vu du ciel.
 func _load_cards() -> void:

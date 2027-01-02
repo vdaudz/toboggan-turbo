@@ -24,6 +24,7 @@ var last_results: Array = []
 var style_results: Array = []
 var grid: Control
 var overlay: Overlay
+var options: OptionsScreen  # O ou Y, au titre et en pause
 var diag := Diag.new()     # F3 : FPS et coût de l'image
 var bench: Banc            # F4, à l'écran titre : banc d'essai
 var quit_after_bench := false
@@ -38,7 +39,8 @@ var _busy := false
 func _ready() -> void:
 	Hud.fonts()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Qualite.now = load(Qualite.path(Qualite.choice(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless")))
+	Options.start(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless")
+	Qualite.now = Options.quality()
 	world = Node3D.new()
 	add_child(world)
 	if "--sim" in " ".join(OS.get_cmdline_user_args()):   # réglage : la piste seule, sans décor
@@ -55,9 +57,14 @@ func _ready() -> void:
 	overlay.main = self
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(overlay)
+	options = OptionsScreen.new()
+	options.main = self
+	options.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(options)
 	diag.main = self
 	add_child(diag)
 	Qualite.now.shadows()
+	Engine.max_fps = Options.fps()
 	get_viewport().disable_3d = true
 	get_viewport().size_changed.connect(_fit)
 	for d in [PlayerInput.KB1, PlayerInput.KB2]:
@@ -83,6 +90,9 @@ func _ready() -> void:
 			page = a.get_slice("=", 1)
 	if _auto > 0:
 		start_race()
+	elif page == "options":
+		_goto_title()
+		options.open()
 	elif page == "course":
 		_goto_title()
 		slots.append({input = PlayerInput.new(-1), kind = 0, ready = false})
@@ -117,7 +127,7 @@ func _input(e: InputEvent) -> void:
 			if state != BANC:
 				diag.toggle()
 		elif e.physical_keycode == KEY_F4 and not e.alt_pressed:   # Alt+F4 ferme la fenêtre
-			if state == TITLE:
+			if state == TITLE and not options.visible:
 				start_bench()
 		elif e.physical_keycode == KEY_M:
 			Sfx.music_on = not Sfx.music_on
@@ -138,6 +148,9 @@ func _process(dt: float) -> void:
 	for d in devices:
 		devices[d].update()
 	if _busy:
+		return
+	if options.visible:   # rien d'autre n'écoute les touches ; la course du titre continue derrière
+		options.control(devices)
 		return
 	match state:
 		TITLE: _title()
@@ -176,6 +189,13 @@ func _any(a: String) -> PlayerInput:
 			return devices[d]
 	return null
 
+## Choix du joueur, appliqués à ce qui est déjà à l'écran.
+func apply_options() -> void:
+	Qualite.use(Options.quality(), self)
+	Engine.max_fps = Options.fps()
+	if race and race.snow:
+		race.snow.show_wind(Options.wind())
+
 # ------------------------------------------------------------ états
 
 func _goto_title() -> void:
@@ -199,6 +219,8 @@ func _title() -> void:
 		Sfx.play("ui")
 		slots.append({input = p, kind = 0, ready = false})
 		_goto_course()
+	elif _any("options"):
+		options.open()
 	elif devices[PlayerInput.KB1].just("pause"):
 		get_tree().quit()
 
@@ -436,7 +458,9 @@ func _race() -> void:
 		Sfx.quiet()
 		Sfx.play("ui")
 	if race.paused:
-		if _any("back"):
+		if _any("options"):
+			options.open()
+		elif _any("back"):
 			_goto_title()
 		return
 	race.poll_buttons()
